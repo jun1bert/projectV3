@@ -46,7 +46,7 @@ class ReportController extends Controller
         $search = trim((string) $request->query('search', ''));
         $status = $request->query('status', 'completed');
 
-        $appointmentsQuery = Appointment::with(['client', 'service', 'services', 'assignedStaffMembers', 'invoice'])
+        $appointmentsQuery = Appointment::with(['client', 'service', 'services', 'participants.services', 'participants.serviceAssignments.staff', 'serviceAssignments.staff', 'assignedStaffMembers', 'invoice'])
             ->whereBetween('date', [$from->toDateString(), $to->toDateString()])
             ->when($status !== 'all', fn ($query) => $query->where('status', $status))
             ->when($search !== '', function ($query) use ($search) {
@@ -97,6 +97,7 @@ class ReportController extends Controller
                         'time' => $appointment->formatted_time,
                         'service' => $appointment->service_names,
                         'staff' => $appointment->assigned_staff_names,
+                        'service_assignments' => $appointment->service_assignment_summary,
                         'status' => $appointment->status,
                         'payment_status' => str_replace('_', ' ', $appointment->payment_status ?? 'unpaid'),
                         'booking_type' => $appointment->booking_type ?? 'online',
@@ -152,7 +153,7 @@ class ReportController extends Controller
             ->get()
             ->map(fn ($service) => (object) ['service' => $service, 'total' => $service->total]);
 
-        $appointments = Appointment::with(['client', 'service', 'services', 'assignedStaffMembers', 'invoice'])
+        $appointments = Appointment::with(['client', 'service', 'services', 'participants.services', 'participants.serviceAssignments.staff', 'serviceAssignments.staff', 'assignedStaffMembers', 'invoice'])
             ->whereBetween('date', [$dateFrom, $dateTo])
             ->orderBy('date')
             ->orderBy('time')

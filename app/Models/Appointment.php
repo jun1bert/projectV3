@@ -37,6 +37,16 @@ class Appointment extends Model
         return $this->belongsToMany(User::class, 'appointment_staff')->withTimestamps();
     }
 
+    public function serviceAssignments()
+    {
+        return $this->hasManyThrough(
+            AppointmentServiceAssignment::class,
+            AppointmentParticipant::class,
+            'appointment_id',
+            'appointment_participant_id'
+        );
+    }
+
     public function getFormattedTimeAttribute(): string
     {
         return Carbon::parse((string) $this->time)->format('g:i A');
@@ -49,11 +59,39 @@ class Appointment extends Model
 
     public function getAssignedStaffNamesAttribute(): string
     {
-        $staff = $this->relationLoaded('assignedStaffMembers')
-            ? $this->assignedStaffMembers
-            : $this->assignedStaffMembers()->get();
+        $staff = $this->relationLoaded('serviceAssignments')
+            ? $this->serviceAssignments->pluck('staff')->filter()->unique('id')
+            : $this->serviceAssignments()->with('staff')->get()->pluck('staff')->filter()->unique('id');
+
+        if ($staff->isEmpty()) {
+            $staff = $this->relationLoaded('assignedStaffMembers')
+                ? $this->assignedStaffMembers
+                : $this->assignedStaffMembers()->get();
+        }
 
         return $staff->pluck('name')->join(', ') ?: 'Unassigned';
+    }
+
+    public function getServiceAssignmentSummaryAttribute(): string
+    {
+        $participants = $this->relationLoaded('participants')
+            ? $this->participants
+            : $this->participants()->with(['services', 'serviceAssignments.staff'])->get();
+
+        return $participants->flatMap(function ($participant) {
+            return $participant->services->map(function ($service) use ($participant) {
+                $names = $participant->serviceAssignments
+                    ->where('service_id', $service->id)
+                    ->pluck('staff.name')->filter()->join(', ');
+
+                $status = ucfirst(str_replace('_', ' ', $service->pivot->status ?? 'scheduled'));
+                $schedule = $service->pivot->scheduled_date
+                    ? ' · '.$service->pivot->scheduled_date.' '.substr((string) $service->pivot->scheduled_time, 0, 5)
+                    : '';
+
+                return $participant->display_name.' — '.$service->name.': '.($names ?: 'Needs assignment').' · '.$status.$schedule;
+            });
+        })->join("\n");
     }
 
     public function getPaymentStatusAttribute(): string

@@ -229,6 +229,109 @@ it('allows reception to assign multiple staff members to a confirmed appointment
         ->toEqualCanonicalizing([$staff->id, $secondStaff->id]);
 });
 
+it('records different staff for each client service in a group appointment', function () {
+    $reception = systemUser('reception');
+    $firstStaff = systemUser('staff');
+    $secondStaff = systemUser('staff');
+    $firstService = systemService(['name' => 'Facial']);
+    $secondService = systemService(['name' => 'Massage']);
+    $appointment = Appointment::create([
+        'full_name' => 'Group Client',
+        'contact_number' => '09175550123',
+        'email' => 'group@example.com',
+        'party_size' => 2,
+        'service_id' => $firstService->id,
+        'price_at_booking' => $firstService->price + $secondService->price,
+        'date' => now()->addDay()->toDateString(),
+        'time' => '10:00',
+        'status' => 'confirmed',
+        'booking_type' => 'online',
+    ]);
+    $appointment->services()->sync([
+        $firstService->id => ['price_at_booking' => $firstService->price],
+        $secondService->id => ['price_at_booking' => $secondService->price],
+    ]);
+    foreach ([1, 2] as $position) {
+        $participant = $appointment->participants()->create(['name' => "Client {$position}", 'position' => $position]);
+        $participant->services()->sync([
+            $firstService->id => ['price_at_booking' => $firstService->price],
+            $secondService->id => ['price_at_booking' => $secondService->price],
+        ]);
+    }
+
+    $payload = [
+        'full_name' => $appointment->full_name,
+        'contact_number' => $appointment->contact_number,
+        'email' => $appointment->email,
+        'party_size' => 2,
+        'service_ids' => [$firstService->id, $secondService->id],
+        'participants' => [
+            ['name' => 'Client 1', 'service_ids' => [$firstService->id, $secondService->id]],
+            ['name' => 'Client 2', 'service_ids' => [$firstService->id, $secondService->id]],
+        ],
+        'date' => $appointment->date,
+        'time' => substr((string) $appointment->time, 0, 5),
+        'status' => 'confirmed',
+        'service_assignments' => [
+            1 => [$firstService->id => [$firstStaff->id], $secondService->id => [$secondStaff->id]],
+            2 => [$firstService->id => [$secondStaff->id], $secondService->id => []],
+        ],
+    ];
+
+    $this->actingAs($reception)->putJson(route('appointments.update', $appointment), $payload)->assertOk();
+
+    $appointment->refresh()->load('participants.serviceAssignments');
+    $clientOne = $appointment->participants->firstWhere('position', 1);
+    $clientTwo = $appointment->participants->firstWhere('position', 2);
+    expect($clientOne->serviceAssignments->where('service_id', $firstService->id)->pluck('user_id')->all())->toBe([$firstStaff->id])
+        ->and($clientOne->serviceAssignments->where('service_id', $secondService->id)->pluck('user_id')->all())->toBe([$secondStaff->id])
+        ->and($clientTwo->serviceAssignments->where('service_id', $firstService->id)->pluck('user_id')->all())->toBe([$secondStaff->id])
+        ->and($clientTwo->serviceAssignments->where('service_id', $secondService->id))->toBeEmpty()
+        ->and($appointment->assignedStaffMembers()->pluck('users.id')->all())
+        ->toEqualCanonicalizing([$firstStaff->id, $secondStaff->id]);
+});
+
+it('tracks each service result and reschedules only unfinished services', function () {
+    $reception = systemUser('reception');
+    $service = systemService(['name' => 'Service Result Test']);
+    $appointment = Appointment::create([
+        'full_name' => 'Result Client',
+        'contact_number' => '09176660123',
+        'party_size' => 1,
+        'service_id' => $service->id,
+        'price_at_booking' => $service->price,
+        'date' => now()->addDay()->toDateString(),
+        'time' => '10:00',
+        'status' => 'confirmed',
+        'booking_type' => 'online',
+    ]);
+    $appointment->services()->sync([$service->id => ['price_at_booking' => $service->price]]);
+    $participant = $appointment->participants()->create(['name' => 'Result Client', 'position' => 1]);
+    $participant->services()->sync([$service->id => ['price_at_booking' => $service->price]]);
+
+    $route = route('appointments.services.status', [$appointment, $participant->id, $service->id]);
+    $this->actingAs($reception)->patchJson($route, ['status' => 'not_completed'])->assertOk();
+    expect($appointment->fresh()->status)->toBe('confirmed');
+
+    $newDate = now()->addDays(3)->toDateString();
+    $this->actingAs($reception)->patchJson($route, [
+        'status' => 'scheduled',
+        'scheduled_date' => $newDate,
+        'scheduled_time' => '14:30',
+        'notes' => 'Client requested another date.',
+    ])->assertOk();
+
+    $line = \App\Models\AppointmentParticipantService::where('appointment_participant_id', $participant->id)
+        ->where('service_id', $service->id)->firstOrFail();
+    expect($line->status)->toBe('scheduled')
+        ->and($line->scheduled_date->toDateString())->toBe($newDate)
+        ->and($line->reschedule_count)->toBe(1);
+
+    $this->actingAs($reception)->patchJson($route, ['status' => 'completed'])->assertOk();
+    expect($appointment->fresh()->status)->toBe('completed');
+    $this->assertDatabaseCount('appointment_service_status_logs', 3);
+});
+
 it('prevents staff from viewing or charging appointments assigned to someone else', function () {
     $service = systemService();
     $staff = systemUser('staff');

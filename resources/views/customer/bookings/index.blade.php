@@ -29,7 +29,7 @@
                     <h4 class="text-lg font-semibold text-[var(--ink)]">{{ $appointment->service_names }}</h4>
                     <p class="mt-1 text-sm text-[var(--muted)]">{{ \Carbon\Carbon::parse($appointment->date)->format('M d, Y') }} at {{ $appointment->formatted_time }}</p>
                     <p class="mt-1 text-xs font-semibold text-[var(--desert-rock)]">{{ $appointment->party_size }} client{{ $appointment->party_size === 1 ? '' : 's' }}</p>
-                    @if($appointment->party_size > 1)<div class="mt-2 space-y-1 text-xs text-[var(--muted)]">@foreach($appointment->participants as $participant)<p><strong>{{ $participant->display_name }}:</strong> {{ $participant->services->pluck('name')->join(', ') }}</p>@endforeach</div>@endif
+                    <div class="mt-2 space-y-1 text-xs text-[var(--muted)]">@foreach($appointment->participants as $participant) @foreach($participant->services as $service)<p><strong>{{ $participant->display_name }} · {{ $service->name }}:</strong> {{ ucfirst(str_replace('_', ' ', $service->pivot->status ?? 'scheduled')) }}@if($service->pivot->scheduled_date) · {{ $service->pivot->scheduled_date }} at {{ \Carbon\Carbon::parse($service->pivot->scheduled_time)->format('g:i A') }}@endif</p>@endforeach @endforeach</div>
                 </div>
                 <span class="rounded-full bg-[var(--creamed-oat)] px-3 py-1 text-xs font-semibold capitalize text-[var(--ink)]">{{ $appointment->status }}</span>
             </div>
@@ -58,7 +58,7 @@
                     <p class="font-semibold text-[var(--ink)]">{{ $appointment->service_names }}</p>
                     <p class="mt-1 text-xs text-[var(--muted)]">{{ \Carbon\Carbon::parse($appointment->date)->format('M d, Y') }} at {{ $appointment->formatted_time }}</p>
                     <p class="mt-1 text-xs font-semibold text-[var(--desert-rock)]">{{ $appointment->party_size }} client{{ $appointment->party_size === 1 ? '' : 's' }}</p>
-                    @if($appointment->party_size > 1)<div class="mt-2 space-y-1 text-xs text-[var(--muted)]">@foreach($appointment->participants as $participant)<p><strong>{{ $participant->display_name }}:</strong> {{ $participant->services->pluck('name')->join(', ') }}</p>@endforeach</div>@endif
+                    <div class="mt-2 space-y-1 text-xs text-[var(--muted)]">@foreach($appointment->participants as $participant) @foreach($participant->services as $service)<p><strong>{{ $participant->display_name }} · {{ $service->name }}:</strong> {{ ucfirst(str_replace('_', ' ', $service->pivot->status ?? 'scheduled')) }}@if($service->pivot->scheduled_date) · {{ $service->pivot->scheduled_date }} at {{ \Carbon\Carbon::parse($service->pivot->scheduled_time)->format('g:i A') }}@endif</p>@endforeach @endforeach</div>
                 </div>
                 <div class="flex items-center gap-2 text-xs">
                     <span class="rounded-full bg-[var(--creamed-oat)] px-3 py-1 font-semibold capitalize">{{ $appointment->status }}</span>
@@ -94,7 +94,7 @@
                     <div><label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Category</label><select id="customerBookCategory" class="theme-field px-3 py-2.5" required><option value="">Select category</option>@foreach($services->pluck('category')->unique() as $category)<option value="{{ $category }}">{{ $category }}</option>@endforeach</select></div>
                     <div><label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Client 1 services</label><input type="hidden" name="participants[0][name]" value="{{ auth()->user()->name }}"><select id="customerBookService" data-customer-participant-services name="participants[0][service_ids][]" multiple size="5" class="theme-field px-3 py-2.5" required>@foreach($services as $service)<option value="{{ $service->id }}" data-category="{{ $service->category }}" data-consent="{{ $service->requires_consent ? '1' : '0' }}" data-price="{{ $service->price }}">{{ $service->name }} — PHP {{ number_format($service->price, 2) }}</option>@endforeach</select><p class="mt-1 text-xs text-[var(--muted)]">Select one or more services.</p></div>
                 </div>
-                <div><label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Number of clients</label><input id="customerPartySize" type="number" name="party_size" min="1" max="50" value="{{ old('party_size', 1) }}" class="theme-field px-3 py-2.5" required><p class="mt-1 text-xs text-[var(--muted)]">Each client can choose different services.</p></div>
+                <div><label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Number of clients</label><input id="customerPartySize" type="number" name="party_size" min="1" max="10" value="{{ old('party_size', 1) }}" class="theme-field px-3 py-2.5" required><p class="mt-1 text-xs text-[var(--muted)]">Each client can choose different services.</p></div>
                 <div id="customerAdditionalParticipants" class="space-y-3"></div>
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div><label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Date</label><input type="date" name="date" min="{{ now()->toDateString() }}" value="{{ old('date') }}" class="theme-field px-3 py-2.5" required></div>

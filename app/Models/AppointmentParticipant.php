@@ -13,13 +13,24 @@ class AppointmentParticipant extends Model
     public function services()
     {
         return $this->belongsToMany(Service::class, 'appointment_participant_service')
-            ->withPivot('price_at_booking')->withTimestamps()->withTrashed();
+            ->withPivot('id', 'price_at_booking', 'status', 'scheduled_date', 'scheduled_time', 'reschedule_count', 'completed_at')
+            ->withTimestamps()->withTrashed();
+    }
+
+    public function serviceLines()
+    {
+        return $this->hasMany(AppointmentParticipantService::class);
     }
 
     public function payments()
     {
         return $this->belongsToMany(InvoicePayment::class, 'invoice_payment_participant')
             ->withPivot('amount')->withTimestamps();
+    }
+
+    public function serviceAssignments()
+    {
+        return $this->hasMany(AppointmentServiceAssignment::class);
     }
 
     public function getTotalAttribute(): float

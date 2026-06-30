@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\Appointment;
+use App\Models\AppointmentServiceAssignment;
+use App\Models\AppointmentParticipantService;
 use App\Models\Client;
 use App\Models\ConsentForm;
 use App\Models\Service;
@@ -62,10 +64,10 @@ class AppointmentController extends Controller
             'full_name' => 'required|string|min:2|max:255',
             'contact_number' => ['required', 'string', 'max:20', 'regex:/^(\+63|0)9\d{9}$/'],
             'email' => 'nullable|email|max:255',
-            'party_size' => 'required|integer|min:1|max:50',
+            'party_size' => 'required|integer|min:1|max:10',
             'service_ids' => 'required|array|min:1',
             'service_ids.*' => ['integer', 'distinct', Rule::exists('services', 'id')->where('is_active', true)],
-            'participants' => 'nullable|array|min:1|max:50',
+            'participants' => 'nullable|array|min:1|max:10',
             'participants.*.name' => 'nullable|string|max:255',
             'participants.*.service_ids' => 'required_with:participants|array|min:1',
             'participants.*.service_ids.*' => ['integer', Rule::exists('services', 'id')->where('is_active', true)],
@@ -87,7 +89,7 @@ class AppointmentController extends Controller
                 'service_ids' => 'A multi-session package must be booked alone for one client.',
             ]);
         }
-        if ($this->confirmedCountForDate($validated['date']) >= self::DAILY_CONFIRMED_LIMIT) {
+        if ($this->confirmedCountForDate($validated['date']) + $validated['party_size'] > self::DAILY_CONFIRMED_LIMIT) {
             return back()
                 ->withInput()
                 ->withErrors([
@@ -170,7 +172,7 @@ class AppointmentController extends Controller
             abort(403);
         }
 
-        $appointments = Appointment::with(['service', 'services', 'participants.services', 'participants.payments', 'servicePackage', 'assignedStaffMembers', 'invoice.payments', 'consentForm'])
+        $appointments = Appointment::with(['service', 'services', 'participants.services', 'participants.serviceAssignments.staff', 'participants.payments', 'serviceAssignments.staff', 'servicePackage', 'assignedStaffMembers', 'invoice.payments', 'consentForm'])
             ->when(Auth::user()->role === 'staff', function ($query) {
                 $query->whereHas('assignedStaffMembers', fn ($staff) => $staff->where('users.id', Auth::id()));
             })
@@ -203,8 +205,24 @@ class AppointmentController extends Controller
                     ?->where('payment_scope', 'per_client')->sum('client_count') ?? 0),
                 'participants' => $appointment->participants->map(fn ($participant) => [
                     'id' => $participant->id,
+                    'position' => $participant->position,
                     'name' => $participant->display_name,
                     'services' => $participant->services->pluck('name')->join(', '),
+                    'service_items' => $participant->services->map(function ($service) use ($participant) {
+                        $assignments = $participant->serviceAssignments->where('service_id', $service->id);
+
+                        return [
+                            'id' => $service->id,
+                            'line_id' => $service->pivot->id,
+                            'name' => $service->name,
+                            'status' => $service->pivot->status ?? 'scheduled',
+                            'scheduled_date' => $service->pivot->scheduled_date,
+                            'scheduled_time' => $service->pivot->scheduled_time ? substr((string) $service->pivot->scheduled_time, 0, 5) : null,
+                            'reschedule_count' => (int) ($service->pivot->reschedule_count ?? 0),
+                            'staff_ids' => $assignments->pluck('user_id')->values(),
+                            'staff_names' => $assignments->pluck('staff.name')->filter()->values(),
+                        ];
+                    })->values(),
                     'total' => $participant->total,
                     'paid' => (float) $participant->payments->sum(fn ($payment) => (float) $payment->pivot->amount),
                 ])->values(),
@@ -264,31 +282,48 @@ class AppointmentController extends Controller
             'full_name' => 'required|string|min:2|max:255',
             'contact_number' => ['required', 'string', 'max:20', 'regex:/^(\+63|0)9\d{9}$/'],
             'email' => 'nullable|email|max:255',
-            'party_size' => 'required|integer|min:1|max:50',
+            'party_size' => 'required|integer|min:1|max:10',
             'service_ids' => 'required|array|min:1',
             'service_ids.*' => 'integer|distinct|exists:services,id',
+            'participants' => 'nullable|array|min:1|max:10',
+            'participants.*.name' => 'nullable|string|max:255',
+            'participants.*.service_ids' => 'required_with:participants|array|min:1',
+            'participants.*.service_ids.*' => 'integer|exists:services,id',
             'date' => 'required|date',
             'time' => 'required|date_format:H:i',
             'notes' => 'nullable|string|max:1000',
             'status' => 'required|in:pending,confirmed,cancelled,completed',
+            'service_assignments' => 'nullable|array',
+            'service_assignments.*' => 'array',
+            'service_assignments.*.*' => 'array',
+            'service_assignments.*.*.*' => 'integer|exists:users,id',
             'assigned_staff_ids' => 'nullable|array',
             'assigned_staff_ids.*' => 'integer|distinct|exists:users,id',
         ], [
             'contact_number.regex' => 'Please enter a valid PH mobile number, for example 09171234567.',
         ]);
 
-        if (! $this->areStaffMembers($validated['assigned_staff_ids'] ?? [])) {
+        $assignmentStaffIds = collect($validated['service_assignments'] ?? [])
+            ->flatten()
+            ->merge($validated['assigned_staff_ids'] ?? [])
+            ->unique()->values()->all();
+        if (! $this->areStaffMembers($assignmentStaffIds)) {
             return response()->json(['success' => false, 'message' => 'Selected user is not a staff member.'], 422);
         }
 
         try {
             $completedAppointment = DB::transaction(function () use ($id, $validated) {
-                $appointment = Appointment::with(['invoice', 'services', 'consentForm'])->findOrFail($id);
+                $appointment = Appointment::with(['invoice', 'services', 'participants.services', 'consentForm'])->findOrFail($id);
                 $oldStatus = $appointment->status;
                 $serviceIds = collect($validated['service_ids'])->map(fn ($id) => (int) $id)->sort()->values();
                 $oldServiceIds = $appointment->services->pluck('id')->map(fn ($id) => (int) $id)->sort()->values();
                 if ($validated['status'] === 'completed' && $appointment->services->contains('requires_consent', true) && ! $appointment->consentForm) {
                     throw new \RuntimeException('CONSENT_REQUIRED');
+                }
+                if ($validated['status'] === 'completed' && AppointmentParticipantService::whereHas(
+                    'participant', fn ($query) => $query->where('appointment_id', $appointment->id)
+                )->where('status', '!=', 'completed')->exists()) {
+                    throw new \RuntimeException('UNFINISHED_SERVICES');
                 }
 
                 if ($appointment->invoice && $oldServiceIds->all() !== $serviceIds->all()) {
@@ -302,7 +337,7 @@ class AppointmentController extends Controller
                 if (
                     $validated['status'] === 'confirmed' &&
                     $appointment->status !== 'confirmed' &&
-                    $this->confirmedCountForDate($validated['date'], $appointment->id) >= self::DAILY_CONFIRMED_LIMIT
+                    $this->confirmedCountForDate($validated['date'], $appointment->id) + $validated['party_size'] > self::DAILY_CONFIRMED_LIMIT
                 ) {
                     throw new \RuntimeException('DAILY_CONFIRMED_LIMIT_REACHED');
                 }
@@ -320,7 +355,7 @@ class AppointmentController extends Controller
                     'status' => $validated['status'],
                 ]);
 
-                $appointment->price_at_booking = $services->sum('price') * $validated['party_size'];
+                $appointment->price_at_booking = $this->participantBookingTotal($validated, $services);
 
                 $appointment->client_id = $this->resolveClient($validated)->id;
 
@@ -330,7 +365,13 @@ class AppointmentController extends Controller
                     $this->syncAppointmentParticipants($appointment, $validated, $services);
                 }
                 $this->syncPackageConsumption($appointment, $oldStatus);
-                $this->syncAssignedStaff($appointment, $validated['status'] === 'cancelled' ? [] : ($validated['assigned_staff_ids'] ?? []));
+                $this->syncServiceAssignments(
+                    $appointment,
+                    $validated['status'] === 'cancelled' ? [] : ($validated['service_assignments'] ?? []),
+                    $validated['status'] !== 'cancelled' && ! array_key_exists('service_assignments', $validated)
+                        ? ($validated['assigned_staff_ids'] ?? [])
+                        : null
+                );
 
                 return $oldStatus !== 'completed' && $appointment->status === 'completed'
                     ? $appointment->fresh(['service', 'services'])
@@ -352,6 +393,7 @@ class AppointmentController extends Controller
                 'PACKAGE_SERVICE_CHANGE_BLOCKED' => 'The service cannot be changed because this appointment belongs to a package.',
                 'PACKAGE_SESSIONS_EXHAUSTED' => 'This package has no remaining sessions.',
                 'CONSENT_REQUIRED' => 'Client consent must be signed at the store before completing this appointment.',
+                'UNFINISHED_SERVICES' => 'Complete every client service first. The appointment will then complete automatically.',
             ];
 
             return response()->json([
@@ -401,11 +443,16 @@ class AppointmentController extends Controller
                 if ($request->status === 'completed' && $appointment->services->contains('requires_consent', true) && ! $appointment->consentForm) {
                     throw new \RuntimeException('CONSENT_REQUIRED');
                 }
+                if ($request->status === 'completed' && AppointmentParticipantService::whereHas(
+                    'participant', fn ($query) => $query->where('appointment_id', $appointment->id)
+                )->where('status', '!=', 'completed')->exists()) {
+                    throw new \RuntimeException('UNFINISHED_SERVICES');
+                }
 
                 if (
                     $request->status === 'confirmed' &&
                     $oldStatus !== 'confirmed' &&
-                    $this->confirmedCountForDate($appointment->date, $appointment->id) >= self::DAILY_CONFIRMED_LIMIT
+                    $this->confirmedCountForDate($appointment->date, $appointment->id) + max(1, (int) $appointment->party_size) > self::DAILY_CONFIRMED_LIMIT
                 ) {
                     throw new \RuntimeException('DAILY_CONFIRMED_LIMIT_REACHED');
                 }
@@ -419,10 +466,21 @@ class AppointmentController extends Controller
                 */
                 $appointment->save();
                 $this->syncPackageConsumption($appointment, $oldStatus);
-                $this->syncAssignedStaff(
-                    $appointment,
-                    $request->status === 'cancelled' ? [] : $request->input('assigned_staff_ids', [])
-                );
+                if ($request->status === 'cancelled') {
+                    $this->syncServiceAssignments($appointment, []);
+                } elseif ($request->has('assigned_staff_ids')) {
+                    if (! $appointment->participants()->exists()) {
+                        $services = $appointment->services->isNotEmpty()
+                            ? $appointment->services
+                            : collect([$appointment->service])->filter();
+                        $this->syncAppointmentServices($appointment, $services);
+                        $this->syncAppointmentParticipants($appointment, [
+                            'full_name' => $appointment->full_name,
+                            'party_size' => max(1, (int) $appointment->party_size),
+                        ], $services);
+                    }
+                    $this->syncServiceAssignments($appointment, [], $request->input('assigned_staff_ids', []));
+                }
 
                 return [
                     $appointment,
@@ -456,6 +514,13 @@ class AppointmentController extends Controller
                 ], 422);
             }
 
+            if ($e->getMessage() === 'UNFINISHED_SERVICES') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Complete every client service first. The appointment will then complete automatically.',
+                ], 422);
+            }
+
             Log::error('Failed to update appointment status', [
                 'appointment_id' => $id,
                 'error' => $e->getMessage(),
@@ -482,6 +547,80 @@ class AppointmentController extends Controller
             'success' => true,
             'status' => $appointment->status,
             'message' => 'Status updated successfully.',
+        ]);
+    }
+
+    public function updateServiceStatus(Request $request, Appointment $appointment, int $participant, int $service)
+    {
+        $validated = $request->validate([
+            'status' => 'required|in:scheduled,completed,not_completed',
+            'scheduled_date' => 'nullable|required_if:status,scheduled|date|after_or_equal:today',
+            'scheduled_time' => 'nullable|required_if:status,scheduled|date_format:H:i',
+            'notes' => 'nullable|string|max:500',
+        ]);
+
+        abort_unless(in_array($appointment->status, ['confirmed', 'completed'], true), 422, 'Confirm the appointment before updating individual services.');
+
+        $participantModel = $appointment->participants()->whereKey($participant)->firstOrFail();
+        $line = AppointmentParticipantService::where('appointment_participant_id', $participantModel->id)
+            ->where('service_id', $service)->firstOrFail();
+        $user = Auth::user();
+        $canManage = in_array($user->role, ['admin', 'management', 'reception'], true);
+        $isAssignedStaff = $user->role === 'staff' && AppointmentServiceAssignment::where([
+            'appointment_participant_id' => $participantModel->id,
+            'service_id' => $service,
+            'user_id' => $user->id,
+        ])->exists();
+        abort_unless($canManage || $isAssignedStaff, 403);
+
+        $serviceModel = Service::withTrashed()->findOrFail($service);
+        if ($validated['status'] === 'completed' && $serviceModel->requires_consent && ! $appointment->consentForm()->exists()) {
+            return response()->json(['success' => false, 'message' => 'Client consent must be signed before completing this service.'], 422);
+        }
+        if ($validated['status'] === 'scheduled' && $line->status !== 'not_completed') {
+            return response()->json(['success' => false, 'message' => 'Only a service marked Not completed can be rescheduled.'], 422);
+        }
+
+        $oldStatus = $appointment->status;
+        $fromStatus = $line->status;
+        DB::transaction(function () use ($validated, $appointment, $line, $fromStatus, $oldStatus, $user) {
+            $line->status = $validated['status'];
+            $line->completed_at = $validated['status'] === 'completed' ? now() : null;
+            if ($validated['status'] === 'scheduled') {
+                $line->scheduled_date = $validated['scheduled_date'];
+                $line->scheduled_time = $validated['scheduled_time'];
+                $line->increment('reschedule_count');
+            }
+            $line->save();
+
+            DB::table('appointment_service_status_logs')->insert([
+                'appointment_participant_service_id' => $line->id,
+                'user_id' => $user->id,
+                'from_status' => $fromStatus,
+                'to_status' => $validated['status'],
+                'scheduled_date' => $validated['scheduled_date'] ?? $line->scheduled_date,
+                'scheduled_time' => $validated['scheduled_time'] ?? $line->scheduled_time,
+                'notes' => $validated['notes'] ?? null,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            $allCompleted = ! AppointmentParticipantService::whereHas(
+                'participant', fn ($query) => $query->where('appointment_id', $appointment->id)
+            )->where('status', '!=', 'completed')->exists();
+            $appointment->status = $allCompleted ? 'completed' : 'confirmed';
+            $appointment->save();
+            $this->syncPackageConsumption($appointment, $oldStatus);
+        });
+
+        if ($oldStatus !== 'completed' && $appointment->fresh()->status === 'completed') {
+            app(AppointmentCompletionNotifier::class)->notify($appointment->fresh(['service', 'services']));
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => $validated['status'] === 'scheduled' ? 'Service rescheduled successfully.' : 'Service status updated.',
+            'appointment_status' => $appointment->fresh()->status,
         ]);
     }
 
@@ -544,7 +683,7 @@ class AppointmentController extends Controller
             return response()->json([]);
         }
 
-            return response()->json(
+        return response()->json(
             Client::query()
                 ->with(['servicePackages' => fn ($query) => $query
                     ->where('status', 'active')
@@ -586,7 +725,7 @@ class AppointmentController extends Controller
             'full_name' => 'required|string|min:2|max:255',
             'contact_number' => ['required', 'string', 'max:20', 'regex:/^(\+63|0)9\d{9}$/'],
             'email' => 'nullable|email|max:255',
-            'party_size' => 'required|integer|min:1|max:50',
+            'party_size' => 'required|integer|min:1|max:10',
             'client_id' => 'nullable|integer|exists:clients,id',
             'service_package_id' => 'nullable|integer|exists:service_packages,id',
             'service_ids' => 'required|array|min:1',
@@ -664,7 +803,7 @@ class AppointmentController extends Controller
                     isset($validated['service_package_id']) ? (int) $validated['service_package_id'] : null
                 );
 
-                $this->syncAssignedStaff($appointment, $validated['assigned_staff_ids'] ?? []);
+                $this->syncServiceAssignments($appointment, [], $validated['assigned_staff_ids'] ?? []);
 
                 if ($consentService) {
                     $this->storeConsentIfRequired($appointment, $consentService, $validated['consent_signature'] ?? null);
@@ -725,7 +864,7 @@ class AppointmentController extends Controller
                     ->orWhereNull('booking_type');
             })
             ->when($excludeAppointmentId, fn ($query) => $query->where('id', '!=', $excludeAppointmentId))
-            ->count();
+            ->sum(DB::raw('COALESCE(party_size, 1)'));
     }
 
     private function isStaffMember(int $userId): bool
@@ -792,6 +931,7 @@ class AppointmentController extends Controller
                 'service_package_id' => $package->id,
                 'price_at_booking' => 0,
             ]);
+
             return;
         }
 
@@ -840,6 +980,40 @@ class AppointmentController extends Controller
         $appointment->assignedStaffMembers()->sync($userIds);
     }
 
+    private function syncServiceAssignments(Appointment $appointment, array $assignments, ?array $fallbackStaffIds = null): void
+    {
+        $appointment->load('participants.services');
+        AppointmentServiceAssignment::whereHas(
+            'participant',
+            fn ($query) => $query->where('appointment_id', $appointment->id)
+        )->delete();
+        $allStaffIds = collect();
+
+        foreach ($appointment->participants as $participant) {
+            $participantAssignments = $assignments[$participant->position] ?? [];
+            foreach ($participant->services as $service) {
+                $staffIds = $fallbackStaffIds !== null
+                    ? $fallbackStaffIds
+                    : ($participantAssignments[$service->id] ?? []);
+                $staffIds = collect($staffIds)->map(fn ($id) => (int) $id)->unique()->values();
+
+                foreach ($staffIds as $staffId) {
+                    AppointmentServiceAssignment::create([
+                        'appointment_participant_id' => $participant->id,
+                        'service_id' => $service->id,
+                        'user_id' => $staffId,
+                    ]);
+                }
+
+                $allStaffIds = $allStaffIds->merge($staffIds);
+            }
+        }
+
+        // Compatibility summary for existing dashboards, staff authorization,
+        // invoices, and reports. Detailed records live in service assignments.
+        $this->syncAssignedStaff($appointment, $allStaffIds->unique()->values()->all());
+    }
+
     private function syncAppointmentServices(Appointment $appointment, $services): void
     {
         $appointment->services()->sync($services->mapWithKeys(fn ($service) => [
@@ -851,8 +1025,7 @@ class AppointmentController extends Controller
     {
         $prices = $services->pluck('price', 'id');
         if (! empty($validated['participants'])) {
-            return (float) collect($validated['participants'])->sum(fn ($participant) =>
-                collect($participant['service_ids'])->unique()->sum(fn ($id) => (float) ($prices[(int) $id] ?? 0))
+            return (float) collect($validated['participants'])->sum(fn ($participant) => collect($participant['service_ids'])->unique()->sum(fn ($id) => (float) ($prices[(int) $id] ?? 0))
             );
         }
 

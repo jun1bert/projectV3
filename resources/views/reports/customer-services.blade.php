@@ -153,7 +153,7 @@
                         <tr>
                             <td class="px-5 py-3 font-medium text-[var(--ink)]">{{ $appointment->service_names }}</td>
                             <td class="px-5 py-3 text-[var(--muted)]">{{ $appointment->date }} at {{ $appointment->formatted_time }}</td>
-                            <td class="px-5 py-3 text-[var(--muted)]">{{ $appointment->assigned_staff_names }}</td>
+                            <td class="px-5 py-3 text-[var(--muted)]"><span class="font-medium text-[var(--ink)]">{{ $appointment->assigned_staff_names }}</span><span class="mt-1 block whitespace-pre-line text-xs">{{ $appointment->service_assignment_summary }}</span></td>
                             <td class="px-5 py-3">
                                 <span class="rounded-full bg-[rgba(230,218,200,.5)] px-2.5 py-1 text-xs font-semibold capitalize text-[var(--ink)]">
                                     {{ $appointment->status }}
@@ -177,6 +177,7 @@
                         <span class="text-right text-sm font-semibold text-[var(--desert-rock)]">PHP {{ number_format($appointment->invoice?->grand_total ?? $appointment->services_total, 2) }}</span>
                     </div>
                     <p class="mt-2 text-xs text-[var(--muted)]">Staff: {{ $appointment->assigned_staff_names }}</p>
+                    <p class="mt-1 whitespace-pre-line text-xs text-[var(--muted)]">{{ $appointment->service_assignment_summary }}</p>
                     <span class="mt-3 inline-flex rounded-full bg-[rgba(230,218,200,.5)] px-2.5 py-1 text-xs font-semibold capitalize text-[var(--ink)]">
                         {{ $appointment->status }}
                     </span>
@@ -293,7 +294,7 @@ function openTransactionsModal(index) {
             <tr>
                 <td class="px-5 py-3 text-[var(--muted)]">${escapeHtml(transaction.date)} at ${escapeHtml(transaction.time)}</td>
                 <td class="px-5 py-3 font-medium text-[var(--ink)]">${escapeHtml(transaction.service)}</td>
-                <td class="px-5 py-3 text-[var(--muted)]">${escapeHtml(transaction.staff)}</td>
+                <td class="px-5 py-3 text-[var(--muted)]"><span class="font-medium text-[var(--ink)]">${escapeHtml(transaction.staff)}</span><span class="mt-1 block whitespace-pre-line text-xs">${escapeHtml(transaction.service_assignments || '')}</span></td>
                 <td class="px-5 py-3">
                     <span class="rounded-full bg-[rgba(230,218,200,.5)] px-2.5 py-1 text-xs font-semibold capitalize text-[var(--ink)]">${escapeHtml(transaction.status)}</span>
                 </td>
@@ -319,6 +320,7 @@ function openTransactionsModal(index) {
                 </div>
                 <div class="mt-3 grid gap-1 text-xs text-[var(--muted)]">
                     <span>Staff: ${escapeHtml(transaction.staff)}</span>
+                    <span class="whitespace-pre-line">${escapeHtml(transaction.service_assignments || '')}</span>
                     <span>Booking: ${escapeHtml(transaction.booking_type)}</span>
                     <span>Payment: ${receiptLink}</span>
                 </div>

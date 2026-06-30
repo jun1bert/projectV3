@@ -48,7 +48,7 @@ class WelcomeController extends Controller
                 $query->where('booking_type', 'online')
                     ->orWhereNull('booking_type');
             })
-            ->selectRaw('date, COUNT(*) as total')
+            ->selectRaw('date, SUM(COALESCE(party_size, 1)) as total')
             ->groupBy('date')
             ->pluck('total', 'date');
 

@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Appointment;
+use App\Models\AppointmentServiceAssignment;
 use App\Models\Client;
 use App\Models\ConsentForm;
 use App\Models\Invoice;
@@ -168,6 +169,25 @@ class AppointmentSeeder extends Seeder
                 ]
             );
 
+            $savedAppointment->services()->sync([
+                $service->id => ['price_at_booking' => $service->price],
+            ]);
+            $participant = $savedAppointment->participants()->updateOrCreate(
+                ['position' => 1],
+                ['name' => $savedAppointment->full_name]
+            );
+            $savedAppointment->participants()->where('position', '>', 1)->delete();
+            $participant->services()->sync([
+                $service->id => ['price_at_booking' => $service->price],
+            ]);
+            AppointmentServiceAssignment::where('appointment_participant_id', $participant->id)->delete();
+            if ($assignedStaff) {
+                AppointmentServiceAssignment::create([
+                    'appointment_participant_id' => $participant->id,
+                    'service_id' => $service->id,
+                    'user_id' => $assignedStaff->id,
+                ]);
+            }
             $savedAppointment->assignedStaffMembers()->sync($assignedStaff ? [$assignedStaff->id] : []);
 
             if ($appointment['payment_status'] === 'paid') {

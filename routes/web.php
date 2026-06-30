@@ -60,6 +60,9 @@ Route::middleware(['auth', 'role:admin,staff,reception,management'])->group(func
     Route::post('/appointments/{id}/consent', [AppointmentController::class, 'storeConsent'])
         ->name('appointments.consent.store');
 
+    Route::patch('/appointments/{appointment}/participants/{participant}/services/{service}', [AppointmentController::class, 'updateServiceStatus'])
+        ->name('appointments.services.status');
+
     Route::get('/appointments/{id}', [AppointmentController::class, 'show'])
         ->name('appointments.show');
 

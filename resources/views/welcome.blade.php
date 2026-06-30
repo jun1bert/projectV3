@@ -262,7 +262,19 @@
                     View Gallery
                 </a>
             </div>
-            <div class="mt-10 grid max-w-xl grid-cols-3 gap-3 text-center text-xs text-[var(--porcelain-mist)]">
+
+            {{-- DOT Accreditation Badge --}}
+            <div class="mt-6 inline-flex items-center gap-4 rounded-2xl bg-[var(--feather-white)]/14 backdrop-blur border border-[var(--feather-white)]/25 px-5 py-4">
+                <img src="{{ asset('images/dot2.png') }}"
+                     alt="Department of Tourism Accredited"
+                     class="h-24 w-auto object-contain shrink-0">
+                <p class="text-xs sm:text-sm leading-5 text-[var(--porcelain-mist)]">
+                    DOT Accredited<br>
+                    <span class="font-semibold text-[var(--feather-white)]">Tourism-Compliant Establishment</span>
+                </p>
+            </div>
+
+            <div class="mt-10 grid max-w-xl grid-cols-1 sm:grid-cols-3 gap-3 text-center text-xs text-[var(--porcelain-mist)]">
                 <div class="mini-stat rounded-2xl px-3 py-4 backdrop-blur">
                     <strong class="block text-lg text-[var(--feather-white)]">{{ $services->count() }}</strong>
                     Services
@@ -483,18 +495,17 @@
                 </div>
 
                 <div class="rounded-2xl bg-[var(--feather-white)]/70 p-4">
-                    <p class="text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
-                        Address
-                    </p>
+    <p class="text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
+        Address
+    </p>
 
-                    <p class="mt-2 text-sm leading-6 text-[var(--ink)]">
-                        2nd Floor, Alvarez Building<br>
-                        Above FICOBank<br>
-                        Corner Burgos & Luna Street<br>
-                        Brgy. Quirino, Solano, Nueva Vizcaya 3709
-                    </p>
-                </div>
-
+    <p class="mt-2 text-sm leading-6 text-[var(--ink)]">
+        2nd Floor, Alvarez Building<br>
+        Above FICOBank<br>
+        Corner Burgos & Luna Street<br>
+        Brgy. Quirino, Solano, Nueva Vizcaya 3709
+    </p>
+</div>
             </div>
 
             <div class="mt-6 grid gap-3 sm:grid-cols-2">
@@ -649,7 +660,11 @@
                         <option value="{{ $category }}" {{ $oldService?->category === $category ? 'selected' : '' }}>{{ $category }}</option>
                     @endforeach
                 </select>
-                <p class="mb-2 text-sm font-semibold text-[var(--ink)]">2. Choose a category</p>
+                <label for="serviceSearch" class="mb-2 block text-sm font-semibold text-[var(--ink)]">2. Find a service</label>
+                <div class="relative mb-3">
+                    <input id="serviceSearch" type="search" class="form-field w-full rounded-xl py-3 pl-4 pr-10" placeholder="Search by service or category" autocomplete="off">
+                    <span class="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-[var(--muted)]" aria-hidden="true">⌕</span>
+                </div>
                 <div id="serviceCategoryFilters" class="mb-4 flex max-w-full flex-wrap gap-2">
                     <button type="button" data-service-filter="all" class="service-filter shrink-0 rounded-full border border-[var(--desert-rock)] bg-[var(--desert-rock)] px-4 py-2 text-xs font-semibold text-white">All</button>
                     @foreach($services->pluck('category')->unique() as $category)
@@ -668,23 +683,41 @@
                         </option>
                     @endforeach
                 </select>
-                <p class="mb-2 text-sm font-semibold text-[var(--ink)]">3. Tap one or more services</p>
+                <p class="mb-2 text-sm font-semibold text-[var(--ink)]">Tap a service to add it</p>
                 <div class="rounded-2xl border border-[var(--soft-sandstone)]/45 bg-white/35 p-3 sm:p-4">
-                    <div id="primaryClientHeader" class="mb-3 {{ old('party_size', 1) > 1 ? 'flex' : 'hidden' }} items-center justify-between gap-3"><strong class="text-sm text-[var(--ink)]">Client 1</strong><span class="text-xs text-[var(--muted)]">Primary client</span></div>
-                    <input type="hidden" id="participantPrimaryName" name="participants[0][name]" value="{{ old('full_name') }}">
+                    <div class="mb-3 flex items-center justify-between gap-3"><strong id="currentParticipantTitle" class="text-sm text-[var(--ink)]">Client 1</strong><span id="currentParticipantBadge" class="text-xs text-[var(--muted)]">Primary client</span></div>
+                    <div id="currentParticipantNameField" class="mb-3 hidden">
+                        <label for="currentParticipantName" class="mb-1 block text-xs font-semibold text-[var(--muted)]">Client name</label>
+                        <input id="currentParticipantName" class="form-field w-full rounded-xl p-3" placeholder="Enter client name">
+                    </div>
+                <div id="currentClientCart" class="mb-4 rounded-xl border border-[var(--desert-rock)]/25 bg-[var(--creamed-oat)]/55 p-3">
+                    <div class="flex items-center justify-between gap-3">
+                        <strong class="text-sm text-[var(--ink)]">Your selections</strong>
+                        <span id="currentClientCartTotal" class="text-xs font-bold text-[var(--desert-rock)]">PHP 0.00</span>
+                    </div>
+                    <p id="currentClientCartEmpty" class="mt-2 text-xs text-[var(--muted)]">Your cart is empty. Tap a service below to add it.</p>
+                    <div id="currentClientCartItems" class="mt-2 space-y-2"></div>
+                </div>
                 <div id="serviceChoiceGrid" class="grid max-h-80 gap-3 overflow-y-auto pr-1 sm:grid-cols-2">
                     @foreach($services as $service)
-                    <label class="service-choice min-w-0 cursor-pointer overflow-hidden rounded-xl border border-[var(--soft-sandstone)]/55 bg-white/65 p-3 transition sm:p-4" data-service-category="{{ $service->category }}">
-                        <input type="checkbox" name="participants[0][service_ids][]" value="{{ $service->id }}" data-price="{{ $service->price }}" data-session-count="{{ $service->session_count }}" class="service-choice-input sr-only" {{ $firstServiceIds->contains($service->id) ? 'checked' : '' }}>
+                    <label class="service-choice min-w-0 cursor-pointer overflow-hidden rounded-xl border border-[var(--soft-sandstone)]/55 bg-white/65 p-3 transition hover:border-[var(--desert-rock)] hover:bg-white sm:p-4" data-service-category="{{ $service->category }}" data-service-name="{{ Str::lower($service->name.' '.$service->category) }}">
+                        <input type="checkbox" value="{{ $service->id }}" data-price="{{ $service->price }}" data-session-count="{{ $service->session_count }}" class="service-choice-input sr-only">
                         <span class="flex items-start justify-between gap-3">
                             <span class="min-w-0"><span class="block break-words text-sm font-semibold text-[var(--ink)]">{{ $service->name }}</span><span class="mt-1 block text-xs text-[var(--muted)]">{{ $service->category }}{{ $service->session_count > 1 ? ' · '.$service->session_count.' sessions · Solo only' : '' }}</span></span>
-                            <span class="shrink-0 text-xs font-bold text-[var(--desert-rock)] sm:text-sm">PHP {{ number_format($service->price, 2) }}</span>
+                            <span class="shrink-0 text-right"><span class="block text-xs font-bold text-[var(--desert-rock)] sm:text-sm">PHP {{ number_format($service->price, 2) }}</span><span class="mt-2 inline-block rounded-full bg-[var(--desert-rock)] px-2 py-1 text-[10px] font-bold text-white">+ Add</span></span>
                         </span>
                     </label>
                     @endforeach
                 </div>
+                <p id="serviceCatalogEmpty" class="hidden py-6 text-center text-sm text-[var(--muted)]">No available services match your search.</p>
                 </div>
-                <div id="additionalParticipants" class="mt-3 space-y-3"></div>
+                <p id="hint_participant" class="field-hint hidden"></p>
+                <div class="mt-3 grid gap-2 sm:grid-cols-2">
+                    <button id="saveAndAddParticipant" type="button" class="hidden rounded-xl border border-[var(--desert-rock)]/35 bg-white px-4 py-3 text-sm font-semibold text-[var(--ink)]">Done &amp; add another client</button>
+                    <button id="finishParticipants" type="button" class="btn-gold rounded-xl px-4 py-3 text-sm font-semibold">Done with clients</button>
+                </div>
+                <div id="participantSummary" class="mt-4 space-y-2"></div>
+                <div id="participantInputs"></div>
                 <p id="packageBookingNotice" class="mt-3 hidden rounded-xl bg-violet-50 p-3 text-xs font-semibold text-violet-700">Multi-session packages are reserved for one client and cannot be combined with other services.</p>
                 <p id="hint_service" class="field-hint hidden"></p>
             </div>
@@ -696,11 +729,8 @@
                     <button type="button" data-booking-type="solo" aria-pressed="{{ old('party_size', 1) == 1 ? 'true' : 'false' }}" class="booking-type-button rounded-xl border border-[var(--soft-sandstone)] px-4 py-3 text-sm font-semibold">Solo</button>
                     <button type="button" data-booking-type="group" aria-pressed="{{ old('party_size', 1) > 1 ? 'true' : 'false' }}" class="booking-type-button rounded-xl border border-[var(--soft-sandstone)] px-4 py-3 text-sm font-semibold">Group</button>
                 </div>
-                <div id="groupSizeField" class="mt-3 {{ old('party_size', 1) > 1 ? '' : 'hidden' }}">
-                <label for="field_party_size" class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">How many clients?</label>
-                <input type="number" id="field_party_size" name="party_size" min="1" max="50"
-                       value="{{ old('party_size', 1) }}" class="form-field w-full rounded-xl p-4" required>
-                </div>
+                <input type="hidden" id="field_party_size" name="party_size" value="{{ old('party_size', 1) }}">
+                <p class="mt-3 text-xs text-[var(--muted)]">Solo books one client. Group lets you finish one client before adding the next.</p>
             </div>
 
             <div class="order-3 rounded-2xl bg-[var(--creamed-oat)]/45 p-4">
@@ -756,6 +786,11 @@
                         <div class="flex justify-between gap-4"><span class="text-[var(--muted)]">Schedule</span><strong id="wizardReviewSchedule" class="text-right"></strong></div>
                         <div class="flex justify-between gap-4 border-t border-[var(--soft-sandstone)]/45 pt-3"><span class="font-semibold">Estimated total</span><strong id="wizardReviewTotal" class="text-[var(--desert-rock)]"></strong></div>
                     </div>
+                    <div id="wizardReviewParticipantList" class="mt-4 space-y-2 border-t border-[var(--soft-sandstone)]/45 pt-4"></div>
+                    <div class="mt-4 grid grid-cols-2 gap-2">
+                        <button type="button" onclick="showBookingStep(1)" class="rounded-xl border border-[var(--soft-sandstone)] px-3 py-2 text-xs font-semibold text-[var(--ink)]">Edit contact</button>
+                        <button type="button" onclick="showBookingStep(3)" class="rounded-xl border border-[var(--soft-sandstone)] px-3 py-2 text-xs font-semibold text-[var(--ink)]">Edit schedule</button>
+                    </div>
                 </div>
             <button type="button" onclick="openConfirmModal()"
                     class="w-full btn-gold py-3.5 rounded-xl tracking-wide transition-all duration-200 active:scale-[.98]">
@@ -770,6 +805,92 @@
         </form>
         </div>
     </div>
+{{-- Footer --}}
+<footer class="relative mt-10 bg-[var(--ink)] text-[var(--porcelain-mist)]">
+    <div class="absolute inset-0 bg-gradient-to-b from-[var(--desert-rock)]/10 to-transparent pointer-events-none"></div>
+
+    <div class="relative mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-10">
+        <div class="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
+
+            {{-- Brand --}}
+            <div class="sm:col-span-2 lg:col-span-1">
+                <img src="{{ asset('images/martinis-logo-white.png') }}"
+                     alt="Martinis and Manicures"
+                     class="h-12 w-auto object-contain">
+                <p class="mt-4 max-w-xs text-sm leading-6 text-[var(--soft-sandstone)]">
+                    A calm beauty space for nails, body care, and restorative treatments in the heart of Solano, Nueva Vizcaya.
+                </p>
+                <div class="mt-5 inline-flex items-center gap-3 rounded-xl bg-white/5 px-4 py-3">
+                    <img src="{{ asset('images/dot2.png') }}" alt="DOT Accredited" class="h-9 w-auto object-contain">
+                    <span class="text-[11px] leading-4 text-[var(--soft-sandstone)]">
+                        DOT Accredited<br>Tourism-Compliant Establishment
+                    </span>
+                </div>
+            </div>
+
+            {{-- Quick links --}}
+            <div>
+                <h3 class="text-sm font-bold uppercase tracking-[.18em] text-[var(--feather-white)]">Explore</h3>
+                <ul class="mt-4 space-y-3 text-sm text-[var(--soft-sandstone)]">
+                    <li><a href="#services" class="hover:text-[var(--feather-white)] transition">Services</a></li>
+                    <li><a href="#gallery" class="hover:text-[var(--feather-white)] transition">Gallery</a></li>
+                    <li><a href="#location" class="hover:text-[var(--feather-white)] transition">Location</a></li>
+                    <li><a href="#book" class="hover:text-[var(--feather-white)] transition">Book Appointment</a></li>
+                </ul>
+            </div>
+
+            {{-- Contact --}}
+            <div>
+                <h3 class="text-sm font-bold uppercase tracking-[.18em] text-[var(--feather-white)]">Visit Us</h3>
+                <ul class="mt-4 space-y-3 text-sm text-[var(--soft-sandstone)]">
+                    <li>
+                        <a href="tel:+639190943803" class="hover:text-[var(--feather-white)] transition">
+                            0919 094 3803
+                        </a>
+                    </li>
+                    <li class="leading-6">
+                        2nd Floor, Alvarez Building<br>
+                        Above FICOBank, Corner Burgos &amp; Luna St.<br>
+                        Brgy. Quirino, Solano, Nueva Vizcaya 3709
+                    </li>
+                    <li>
+                        <a href="https://www.google.com/maps/dir/?api=1&destination=16.514140308362894,121.18155211569338&travelmode=driving"
+                           target="_blank" rel="noopener"
+                           class="hover:text-[var(--feather-white)] transition">
+                            Get Directions →
+                        </a>
+                    </li>
+                </ul>
+            </div>
+
+            {{-- Hours & social --}}
+            <div>
+                <h3 class="text-sm font-bold uppercase tracking-[.18em] text-[var(--feather-white)]">Hours</h3>
+                <ul class="mt-4 space-y-2 text-sm text-[var(--soft-sandstone)]">
+                    <li class="flex justify-between gap-4"><span>Mon – Sat</span><span>9:00 AM – 7:00 PM</span></li>
+                    <li class="flex justify-between gap-4"><span>Sunday</span><span>By appointment</span></li>
+                </ul>
+
+                <h3 class="mt-6 text-sm font-bold uppercase tracking-[.18em] text-[var(--feather-white)]">Follow</h3>
+                <div class="mt-3 flex gap-3">
+                    <a href="#" aria-label="Facebook"
+                       class="flex h-9 w-9 items-center justify-center rounded-full bg-white/8 text-sm font-bold transition hover:bg-[var(--desert-rock)]">f</a>
+                    <a href="#" aria-label="Instagram"
+                       class="flex h-9 w-9 items-center justify-center rounded-full bg-white/8 text-sm font-bold transition hover:bg-[var(--desert-rock)]">ig</a>
+                </div>
+            </div>
+
+        </div>
+
+        {{-- Bottom bar --}}
+        <div class="mt-12 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-6 text-xs text-[var(--soft-sandstone)] sm:flex-row">
+            <p>&copy; {{ now()->year }} Martinis &amp; Manicures. All rights reserved.</p>
+            <p class="flex items-center gap-1">
+                <span class="rounded-full bg-[var(--desert-rock)]/20 px-2.5 py-1 font-semibold text-[var(--creamed-oat)]">🅿 Parking available for clients</span>
+            </p>
+        </div>
+    </div>
+</footer>
 </section>
 
 {{-- Gallery modal --}}
@@ -806,12 +927,12 @@
             <p><strong class="text-[var(--ink)]">Notes:</strong>   <span id="previewNotes"></span></p>
         </div>
         <div class="flex justify-end gap-3 mt-7">
-            <button onclick="closeConfirmModal()"
+            <button type="button" onclick="closeConfirmModal()"
                     class="px-5 py-2.5 border border-[var(--desert-rock)]/40 rounded-xl
                            text-[var(--ink)] text-sm font-semibold hover:bg-[var(--creamed-oat)] transition">
-                Cancel
+                Edit booking
             </button>
-            <button onclick="confirmSubmit()"
+            <button type="button" onclick="confirmSubmit()"
                     class="btn-gold px-5 py-2.5 rounded-xl text-sm transition-all active:scale-[.97]">
                 Confirm &amp; Book
             </button>
@@ -887,7 +1008,7 @@ document.querySelectorAll('[data-book-service]').forEach((link) => {
         filterClientServices(categoryField.value);
         const option = Array.from(serviceField.options).find(item => item.value === link.dataset.bookService);
         if (option) option.selected = true;
-        const firstClientChoice = document.querySelector(`input[name="participants[0][service_ids][]"][value="${link.dataset.bookService}"]`);
+        const firstClientChoice = document.querySelector(`#serviceChoiceGrid .service-choice-input[value="${link.dataset.bookService}"]`);
         if (firstClientChoice) {
             firstClientChoice.checked = true;
             firstClientChoice.dispatchEvent(new Event('change', { bubbles: true }));
@@ -901,62 +1022,121 @@ document.querySelectorAll('[data-book-service]').forEach((link) => {
 function filterClientServices(category, preserveSelection = false) {
     const serviceField = document.getElementById('field_service');
     if (!serviceField) return;
+    const query = (document.getElementById('serviceSearch')?.value || '').trim().toLocaleLowerCase();
+    let visibleCount = 0;
     Array.from(serviceField.options).forEach(option => option.disabled = false);
     document.querySelectorAll('[data-service-category]').forEach(card => {
         const selected = card.querySelector('.service-choice-input')?.checked;
-        card.classList.toggle('hidden', category && category !== 'all' && card.dataset.serviceCategory !== category && !selected);
+        const categoryMismatch = category && category !== 'all' && card.dataset.serviceCategory !== category;
+        const searchMismatch = query && !card.dataset.serviceName.includes(query);
+        const hidden = selected || categoryMismatch || searchMismatch;
+        card.classList.toggle('hidden', hidden);
+        if (!hidden) visibleCount++;
     });
+    document.getElementById('serviceCatalogEmpty')?.classList.toggle('hidden', visibleCount > 0);
+}
+
+function renderCurrentClientCart() {
+    const participant = participantState[currentParticipantIndex] || { service_ids: [] };
+    const selectedIds = new Set(participant.service_ids.map(String));
+    const selectedServices = bookingServiceCatalog.filter(service => selectedIds.has(String(service.id)));
+    const items = document.getElementById('currentClientCartItems');
+    const empty = document.getElementById('currentClientCartEmpty');
+    if (!items || !empty) return;
+    empty.classList.toggle('hidden', selectedServices.length > 0);
+    items.innerHTML = selectedServices.map(service => `<div class="flex items-center justify-between gap-3 rounded-lg bg-white/80 px-3 py-2">
+        <div class="min-w-0"><p class="truncate text-xs font-semibold text-[var(--ink)]">${bookingEscape(service.name)}</p><p class="text-[11px] text-[var(--muted)]">PHP ${Number(service.price).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p></div>
+        <button type="button" data-remove-cart-service="${bookingEscape(service.id)}" class="shrink-0 rounded-lg border border-red-200 px-2 py-1 text-xs font-semibold text-red-600">Remove</button>
+    </div>`).join('');
+    const total = selectedServices.reduce((sum, service) => sum + Number(service.price), 0);
+    document.getElementById('currentClientCartTotal').textContent = `${selectedServices.length} item${selectedServices.length === 1 ? '' : 's'} · PHP ${total.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    items.querySelectorAll('[data-remove-cart-service]').forEach(button => button.addEventListener('click', () => {
+        const input = document.querySelector(`#serviceChoiceGrid .service-choice-input[value="${CSS.escape(button.dataset.removeCartService)}"]`);
+        if (input) {
+            input.checked = false;
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+    }));
 }
 
 function syncParticipantServices() {
-    const selected = new Set(Array.from(document.querySelectorAll('.service-choice-input:checked')).map(input => input.value));
+    const selected = new Set(participantState.flatMap(participant => participant.service_ids.map(String)));
     Array.from(document.getElementById('field_service').options).forEach(option => option.selected = selected.has(option.value));
+    document.getElementById('participantInputs').innerHTML = participantState.map((participant, index) => `
+        <input type="hidden" name="participants[${index}][name]" value="${bookingEscape(participant.name)}">
+        ${participant.service_ids.map(id => `<input type="hidden" name="participants[${index}][service_ids][]" value="${bookingEscape(id)}">`).join('')}
+    `).join('');
+    document.getElementById('field_party_size').value = participantState.length;
 }
 
 function updateBookingEstimate() {
-    const checkedServices = Array.from(document.querySelectorAll('.service-choice-input:checked'));
-    const clients = Math.max(1, Number(document.getElementById('field_party_size')?.value) || 1);
-    const total = checkedServices.reduce((sum, input) => sum + Number(input.dataset.price || 0), 0);
-    document.getElementById('estimateServiceCount').textContent = checkedServices.length;
-    document.getElementById('estimateClientCount').textContent = clients;
+    const prices = new Map(bookingServiceCatalog.map(service => [String(service.id), Number(service.price)]));
+    const selectedIds = participantState.flatMap(participant => participant.service_ids.map(String));
+    const total = selectedIds.reduce((sum, id) => sum + (prices.get(id) || 0), 0);
+    document.getElementById('estimateServiceCount').textContent = selectedIds.length;
+    document.getElementById('estimateClientCount').textContent = participantState.length;
     document.getElementById('estimateTotal').textContent = `PHP ${total.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 const bookingServiceCatalog = @json($bookingServiceCatalog);
 const previousParticipants = @json(array_values(old('participants', [])));
+const initialPrimaryServiceIds = @json($firstServiceIds->values());
+let participantState = previousParticipants.length
+    ? previousParticipants.map((participant, index) => ({ name: participant.name || (index === 0 ? @json(old('full_name', '')) : ''), service_ids: (participant.service_ids || []).map(String) }))
+    : [{ name: @json(old('full_name', '')), service_ids: initialPrimaryServiceIds.map(String) }];
+let currentParticipantIndex = 0;
+let isGroupBooking = participantState.length > 1 || Number(@json(old('party_size', 1))) > 1;
 
 function bookingEscape(value) {
     return String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[char]));
 }
 
-function renderAdditionalParticipants(count) {
-    const container = document.getElementById('additionalParticipants');
-    const current = {};
-    container.querySelectorAll('[data-participant-card]').forEach(card => {
-        const index = Number(card.dataset.participantCard);
-        current[index] = {
-            name: card.querySelector('[data-participant-name]')?.value || '',
-            service_ids: Array.from(card.querySelectorAll('.service-choice-input:checked')).map(input => input.value),
-        };
-    });
-    container.innerHTML = '';
+function serviceNamesFor(ids) {
+    const selected = new Set(ids.map(String));
+    return bookingServiceCatalog.filter(service => selected.has(String(service.id))).map(service => service.name);
+}
 
-    for (let index = 1; index < count; index++) {
-        const saved = current[index] || previousParticipants[index] || {};
-        const selected = new Set((saved.service_ids || []).map(String));
-        const services = bookingServiceCatalog.map(service => `
-            <label class="service-choice min-w-0 cursor-pointer overflow-hidden rounded-xl border border-[var(--soft-sandstone)]/55 bg-white/65 p-3 transition" data-service-category="${bookingEscape(service.category)}">
-                <input type="checkbox" name="participants[${index}][service_ids][]" value="${service.id}" data-price="${service.price}" data-session-count="${service.session_count}" class="service-choice-input sr-only" ${selected.has(String(service.id)) ? 'checked' : ''}>
-                <span class="flex items-start justify-between gap-3"><span class="min-w-0"><span class="block break-words text-sm font-semibold text-[var(--ink)]">${bookingEscape(service.name)}</span><span class="mt-1 block text-xs text-[var(--muted)]">${bookingEscape(service.category)}${service.session_count > 1 ? ` · ${service.session_count} sessions · Solo only` : ''}</span></span><span class="shrink-0 text-xs font-bold text-[var(--desert-rock)]">PHP ${Number(service.price).toFixed(2)}</span></span>
-            </label>`).join('');
-        container.insertAdjacentHTML('beforeend', `
-            <div data-participant-card="${index}" class="rounded-2xl border border-[var(--soft-sandstone)]/45 bg-white/35 p-3 sm:p-4">
-                <div class="mb-3"><label class="mb-1 block text-xs font-semibold text-[var(--muted)]">Client ${index + 1} name (optional)</label><input data-participant-name name="participants[${index}][name]" value="${bookingEscape(saved.name || '')}" class="form-field w-full rounded-xl p-3" placeholder="Client ${index + 1}"></div>
-                <div class="grid max-h-72 gap-3 overflow-y-auto pr-1 sm:grid-cols-2">${services}</div>
-            </div>`);
+function commitCurrentParticipant(showErrors = true) {
+    const name = currentParticipantIndex === 0 ? document.getElementById('field_name').value.trim() : document.getElementById('currentParticipantName').value.trim();
+    const serviceIds = Array.from(document.querySelectorAll('#serviceChoiceGrid .service-choice-input:checked')).map(input => input.value);
+    if (currentParticipantIndex > 0 && !name) {
+        if (showErrors) setHint('hint_participant', 'Enter this client’s name before continuing.', 'error');
+        return false;
     }
+    if (!serviceIds.length) {
+        if (showErrors) setHint('hint_participant', 'Choose at least one service for this client.', 'error');
+        return false;
+    }
+    setHint('hint_participant', '', '');
+    participantState[currentParticipantIndex] = { name, service_ids: serviceIds };
     syncParticipantServices();
+    toggleConsentSection();
+    renderParticipantSummary();
     updateBookingEstimate();
+    return true;
+}
+
+function renderParticipantEditor(index) {
+    currentParticipantIndex = Math.max(0, Math.min(index, participantState.length - 1));
+    const participant = participantState[currentParticipantIndex];
+    document.getElementById('currentParticipantTitle').textContent = `Client ${currentParticipantIndex + 1}`;
+    document.getElementById('currentParticipantBadge').textContent = currentParticipantIndex === 0 ? 'Primary client' : 'Group member';
+    document.getElementById('currentParticipantNameField').classList.toggle('hidden', currentParticipantIndex === 0);
+    document.getElementById('currentParticipantName').value = currentParticipantIndex === 0 ? '' : participant.name;
+    const selected = new Set(participant.service_ids.map(String));
+    document.querySelectorAll('#serviceChoiceGrid .service-choice-input').forEach(input => input.checked = selected.has(input.value));
+    filterClientServices(document.getElementById('field_service_category')?.value || 'all');
+    renderCurrentClientCart();
+    renderParticipantSummary();
+}
+
+function renderParticipantSummary() {
+    const container = document.getElementById('participantSummary');
+    container.innerHTML = participantState.map((participant, index) => `<div class="flex items-start justify-between gap-3 rounded-xl border ${index === currentParticipantIndex ? 'border-[var(--desert-rock)] bg-[rgba(230,218,200,.3)]' : 'border-[var(--soft-sandstone)]/45 bg-white/55'} p-3">
+        <div class="min-w-0"><p class="text-sm font-semibold text-[var(--ink)]">${bookingEscape(participant.name || `Client ${index + 1}`)}</p><p class="mt-1 break-words text-xs text-[var(--muted)]">${bookingEscape(serviceNamesFor(participant.service_ids).join(', ') || 'No service selected')}</p></div>
+        <button type="button" data-edit-participant="${index}" class="shrink-0 text-xs font-semibold text-[var(--desert-rock)]">Edit</button>
+    </div>`).join('');
+    container.querySelectorAll('[data-edit-participant]').forEach(button => button.addEventListener('click', () => renderParticipantEditor(Number(button.dataset.editParticipant))));
 }
 
 /* Capacity check */
@@ -966,7 +1146,7 @@ const bookedSlots = @json($bookedSlots ?? []);
 const MAX_CAPACITY = 10;
 
 function isFullyBooked(dateStr) {
-    return (bookedSlots[dateStr] ?? 0) >= MAX_CAPACITY;
+    return Number(bookedSlots[dateStr] ?? 0) + participantState.length > MAX_CAPACITY;
 }
 
 function updateAvailableTimes() {
@@ -1016,17 +1196,14 @@ document.addEventListener('DOMContentLoaded', function () {
             const field = document.getElementById(id); if (field) field.value = '';
         });
         document.getElementById('field_time').value = '';
-        document.getElementById('field_party_size').value = 1;
-        document.getElementById('participantPrimaryName').value = '';
         document.querySelectorAll('.service-choice-input').forEach(input => input.checked = false);
         Array.from(document.getElementById('field_service').options).forEach(option => option.selected = false);
-        document.querySelectorAll('[data-booking-type]').forEach(button => button.setAttribute('aria-pressed', button.dataset.bookingType === 'solo' ? 'true' : 'false'));
-        document.getElementById('groupSizeField').classList.add('hidden');
-        document.getElementById('primaryClientHeader').classList.add('hidden');
-        document.getElementById('primaryClientHeader').classList.remove('flex');
+        participantState = [{ name: '', service_ids: [] }];
+        isGroupBooking = false;
     }
     const categoryField = document.getElementById('field_service_category');
     filterClientServices('all', true);
+    document.getElementById('serviceSearch')?.addEventListener('input', () => filterClientServices(categoryField?.value || 'all'));
     categoryField?.addEventListener('change', () => {
         filterClientServices(categoryField.value);
         document.getElementById('field_service')?.dispatchEvent(new Event('change', { bubbles: true }));
@@ -1049,58 +1226,87 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!event.target.classList.contains('service-choice-input')) return;
         const changed = event.target;
         if (changed.checked && Number(changed.dataset.sessionCount || 1) > 1) {
-            document.querySelectorAll('.service-choice-input').forEach(input => { if (input !== changed) input.checked = false; });
-            document.getElementById('field_party_size').value = 1;
+            document.querySelectorAll('#serviceChoiceGrid .service-choice-input').forEach(input => { if (input !== changed) input.checked = false; });
+            participantState = [participantState[0]];
+            currentParticipantIndex = 0;
+            isGroupBooking = false;
             document.querySelectorAll('[data-booking-type]').forEach(button => button.setAttribute('aria-pressed', button.dataset.bookingType === 'solo' ? 'true' : 'false'));
-            document.getElementById('groupSizeField').classList.add('hidden');
-            document.getElementById('primaryClientHeader').classList.add('hidden');
-            document.getElementById('primaryClientHeader').classList.remove('flex');
-            renderAdditionalParticipants(1);
+            document.getElementById('saveAndAddParticipant').classList.add('hidden');
             document.getElementById('packageBookingNotice').classList.remove('hidden');
         } else if (changed.checked) {
-            document.querySelectorAll('.service-choice-input[data-session-count]').forEach(input => {
+            document.querySelectorAll('#serviceChoiceGrid .service-choice-input[data-session-count]').forEach(input => {
                 if (Number(input.dataset.sessionCount || 1) > 1) input.checked = false;
             });
             document.getElementById('packageBookingNotice').classList.add('hidden');
-        } else if (!document.querySelector('.service-choice-input[data-session-count]:checked')) {
+        } else if (!document.querySelector('#serviceChoiceGrid .service-choice-input[data-session-count]:checked')) {
             document.getElementById('packageBookingNotice').classList.add('hidden');
         }
-        syncParticipantServices();
+        participantState[currentParticipantIndex] = {
+            name: currentParticipantIndex === 0 ? document.getElementById('field_name').value.trim() : document.getElementById('currentParticipantName').value.trim(),
+            service_ids: Array.from(document.querySelectorAll('#serviceChoiceGrid .service-choice-input:checked')).map(input => input.value),
+        };
         filterClientServices(categoryField?.value || 'all');
-        document.getElementById('field_service').dispatchEvent(new Event('change', { bubbles: true }));
+        syncParticipantServices();
+        renderCurrentClientCart();
+        renderParticipantSummary();
+        updateBookingEstimate();
     });
 
     document.querySelectorAll('[data-booking-type]').forEach(button => button.addEventListener('click', () => {
         const group = button.dataset.bookingType === 'group';
         if (group) {
-            document.querySelectorAll('.service-choice-input').forEach(input => {
+            const packageIds = new Set(bookingServiceCatalog.filter(service => Number(service.session_count || 1) > 1).map(service => String(service.id)));
+            participantState = participantState.map(participant => ({ ...participant, service_ids: participant.service_ids.filter(id => !packageIds.has(String(id))) }));
+            document.querySelectorAll('#serviceChoiceGrid .service-choice-input').forEach(input => {
                 if (Number(input.dataset.sessionCount || 1) > 1) input.checked = false;
             });
             document.getElementById('packageBookingNotice').classList.add('hidden');
-            syncParticipantServices();
+        } else {
+            participantState = [participantState[0] || { name: document.getElementById('field_name').value.trim(), service_ids: [] }];
+            currentParticipantIndex = 0;
         }
+        isGroupBooking = group;
         document.querySelectorAll('[data-booking-type]').forEach(item => item.setAttribute('aria-pressed', item === button ? 'true' : 'false'));
-        document.getElementById('groupSizeField').classList.toggle('hidden', !group);
-        document.getElementById('primaryClientHeader').classList.toggle('hidden', !group);
-        document.getElementById('primaryClientHeader').classList.toggle('flex', group);
-        document.getElementById('field_party_size').value = group ? Math.max(2, Number(document.getElementById('field_party_size').value) || 2) : 1;
-        renderAdditionalParticipants(Number(document.getElementById('field_party_size').value));
+        document.getElementById('saveAndAddParticipant').classList.toggle('hidden', !group);
+        renderParticipantEditor(currentParticipantIndex);
+        syncParticipantServices();
         updateBookingEstimate();
     }));
 
-    document.getElementById('field_party_size')?.addEventListener('input', event => {
-        const count = Math.max(1, Math.min(50, Number(event.target.value) || 1));
-        event.target.value = count;
-        if (count === 1) {
-            document.querySelectorAll('[data-booking-type]').forEach(button => button.setAttribute('aria-pressed', button.dataset.bookingType === 'solo' ? 'true' : 'false'));
-            document.getElementById('groupSizeField').classList.add('hidden');
-            document.getElementById('primaryClientHeader').classList.add('hidden');
-            document.getElementById('primaryClientHeader').classList.remove('flex');
+    document.getElementById('saveAndAddParticipant')?.addEventListener('click', () => {
+        if (!commitCurrentParticipant()) return;
+        if (participantState.length >= 10) {
+            setHint('hint_participant', 'A group booking can include up to 10 clients.', 'error');
+            return;
         }
-        renderAdditionalParticipants(count);
+        participantState.push({ name: '', service_ids: [] });
+        renderParticipantEditor(participantState.length - 1);
+        document.getElementById('serviceChoiceGrid').scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
-    document.getElementById('field_name')?.addEventListener('input', event => document.getElementById('participantPrimaryName').value = event.target.value);
-    renderAdditionalParticipants(Math.max(1, Number(document.getElementById('field_party_size')?.value) || 1));
+
+    document.getElementById('finishParticipants')?.addEventListener('click', () => {
+        if (!commitCurrentParticipant()) return;
+        if (isGroupBooking && participantState.length < 2) {
+            setHint('hint_participant', 'Add at least one more client for a group booking.', 'error');
+            return;
+        }
+        showBookingStep(3);
+        document.getElementById('book')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
+    document.getElementById('field_name')?.addEventListener('input', event => {
+        participantState[0].name = event.target.value.trim();
+        syncParticipantServices();
+        renderParticipantSummary();
+    });
+    document.getElementById('currentParticipantName')?.addEventListener('input', event => {
+        if (currentParticipantIndex > 0) participantState[currentParticipantIndex].name = event.target.value;
+        syncParticipantServices();
+        renderParticipantSummary();
+    });
+    document.querySelectorAll('[data-booking-type]').forEach(button => button.setAttribute('aria-pressed', button.dataset.bookingType === (isGroupBooking ? 'group' : 'solo') ? 'true' : 'false'));
+    document.getElementById('saveAndAddParticipant').classList.toggle('hidden', !isGroupBooking);
+    renderParticipantEditor(0);
     syncParticipantServices();
     updateBookingEstimate();
 
@@ -1196,10 +1402,7 @@ function validateEmail() {
 
 function validateService() {
     const selected = document.getElementById('field_service').selectedOptions;
-    const clientCount = Math.max(1, Number(document.getElementById('field_party_size')?.value) || 1);
-    const everyClientHasService = Array.from({ length: clientCount }, (_, index) =>
-        document.querySelectorAll(`input[name="participants[${index}][service_ids][]"]:checked`).length > 0
-    ).every(Boolean);
+    const everyClientHasService = participantState.every(participant => participant.service_ids.length > 0);
     if (!selected.length || !everyClientHasService) {
         setHint('hint_service', 'Please select at least one service for every client.', 'error');
         setFieldState('field_service', false);
@@ -1215,7 +1418,7 @@ function validateService() {
 function validatePartySize() {
     const field = document.getElementById('field_party_size');
     const value = Number(field.value);
-    const valid = Number.isInteger(value) && value >= 1 && value <= 50;
+    const valid = Number.isInteger(value) && value >= 1 && value <= 10;
     setFieldState('field_party_size', valid);
     return valid;
 }
@@ -1296,8 +1499,8 @@ function showBookingStep(step) {
     document.getElementById('bookingStepProgress').style.width = `${currentBookingStep * 25}%`;
     document.getElementById('bookingStepTitle').textContent = `Step ${currentBookingStep} of 4 — ${bookingStepTitles[currentBookingStep - 1]}`;
     document.getElementById('bookingStepBack').classList.toggle('invisible', currentBookingStep === 1);
-    document.getElementById('bookingStepNext').classList.toggle('hidden', currentBookingStep === 4);
-    if (currentBookingStep === 4) updateWizardReview();
+    document.getElementById('bookingStepNext').classList.toggle('hidden', currentBookingStep === 2 || currentBookingStep === 4);
+    if (currentBookingStep === 4) updateWizardReviewV2();
 }
 
 function validateBookingStep(step) {
@@ -1307,12 +1510,21 @@ function validateBookingStep(step) {
     return true;
 }
 
-function updateWizardReview() {
+function updateWizardReviewV2() {
     document.getElementById('wizardReviewContact').textContent = `${document.getElementById('field_name').value} · ${document.getElementById('field_contact').value}`;
-    document.getElementById('wizardReviewClients').textContent = document.getElementById('field_party_size').value;
-    document.getElementById('wizardReviewServices').textContent = document.querySelectorAll('.service-choice-input:checked').length;
+    document.getElementById('wizardReviewClients').textContent = participantState.length;
+    document.getElementById('wizardReviewServices').textContent = participantState.reduce((count, participant) => count + participant.service_ids.length, 0);
     document.getElementById('wizardReviewSchedule').textContent = `${formatDateFriendly(document.getElementById('field_date').value)} · ${formatTime(document.getElementById('field_time').value)}`;
     document.getElementById('wizardReviewTotal').textContent = document.getElementById('estimateTotal').textContent;
+    const reviewList = document.getElementById('wizardReviewParticipantList');
+    reviewList.innerHTML = participantState.map((participant, index) => `<div class="flex items-start justify-between gap-3 rounded-xl bg-white/65 p-3">
+        <div><p class="text-sm font-semibold text-[var(--ink)]">${bookingEscape(participant.name || `Client ${index + 1}`)}</p><p class="mt-1 text-xs text-[var(--muted)]">${bookingEscape(serviceNamesFor(participant.service_ids).join(', '))}</p></div>
+        <button type="button" data-review-edit="${index}" class="text-xs font-semibold text-[var(--desert-rock)]">Edit</button>
+    </div>`).join('');
+    reviewList.querySelectorAll('[data-review-edit]').forEach(button => button.addEventListener('click', () => {
+        showBookingStep(2);
+        renderParticipantEditor(Number(button.dataset.reviewEdit));
+    }));
 }
 
 document.getElementById('bookingStepNext')?.addEventListener('click', () => {

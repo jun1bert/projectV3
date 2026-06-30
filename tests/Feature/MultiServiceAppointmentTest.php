@@ -113,3 +113,31 @@ it('defers required consent until the client arrives at the store', function () 
 
     expect($appointment->fresh()->consentForm)->not->toBeNull();
 });
+
+it('counts every group member against the daily online capacity', function () {
+    $service = Service::create(['name' => 'Group Capacity Service', 'category' => 'Spa', 'price' => 500, 'is_active' => true]);
+    $date = now()->addDay()->toDateString();
+
+    Appointment::create([
+        'full_name' => 'Existing Group',
+        'contact_number' => '09170000111',
+        'service_id' => $service->id,
+        'party_size' => 8,
+        'date' => $date,
+        'time' => '09:00',
+        'status' => 'confirmed',
+        'booking_type' => 'online',
+    ]);
+
+    $this->post(route('appointments.store'), [
+        'full_name' => 'New Group',
+        'contact_number' => '09170000222',
+        'participants' => [
+            ['name' => 'New Group', 'service_ids' => [$service->id]],
+            ['name' => 'Guest Two', 'service_ids' => [$service->id]],
+            ['name' => 'Guest Three', 'service_ids' => [$service->id]],
+        ],
+        'date' => $date,
+        'time' => '10:00',
+    ])->assertSessionHasErrors('date');
+});
