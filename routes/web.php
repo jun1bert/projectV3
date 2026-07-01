@@ -22,6 +22,9 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [WelcomeController::class, 'index'])
     ->name('welcome');
 
+Route::get('/service-catalog', [WelcomeController::class, 'catalog'])
+    ->name('service-catalog');
+
 /*
 |--------------------------------------------------------------------------
 | AUTH DASHBOARD
@@ -82,6 +85,8 @@ Route::middleware(['auth', 'role:admin,management,reception'])->group(function (
 
     Route::put('/appointments/{id}', [AppointmentController::class, 'update'])
         ->name('appointments.update');
+    Route::patch('/appointments/{appointment}/participants/{participant}/services/{service}/assignment', [AppointmentController::class, 'updateServiceAssignment'])
+        ->name('appointments.services.assignment');
 });
 
 /*

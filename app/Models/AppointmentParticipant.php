@@ -13,7 +13,7 @@ class AppointmentParticipant extends Model
     public function services()
     {
         return $this->belongsToMany(Service::class, 'appointment_participant_service')
-            ->withPivot('id', 'price_at_booking', 'status', 'scheduled_date', 'scheduled_time', 'reschedule_count', 'completed_at')
+            ->withPivot('id', 'price_at_booking', 'status', 'scheduled_date', 'scheduled_time', 'reschedule_count', 'rescheduled_to_appointment_id', 'completed_at')
             ->withTimestamps()->withTrashed();
     }
 
@@ -36,7 +36,9 @@ class AppointmentParticipant extends Model
     public function getTotalAttribute(): float
     {
         $services = $this->relationLoaded('services') ? $this->services : $this->services()->get();
-        return (float) $services->sum(fn ($service) => (float) $service->pivot->price_at_booking);
+        return (float) $services
+            ->reject(fn ($service) => ($service->pivot->status ?? 'scheduled') === 'rescheduled')
+            ->sum(fn ($service) => (float) $service->pivot->price_at_booking);
     }
 
     public function getDisplayNameAttribute(): string

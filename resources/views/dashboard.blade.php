@@ -7,7 +7,7 @@
 @php
     $total = $appointments->count();
     $pending = $appointments->where('status', 'pending')->count();
-    $confirmed = $appointments->where('status', 'confirmed')->count();
+    $confirmed = $appointments->whereIn('status', ['confirmed', 'in_progress'])->count();
     $completed = $appointments->where('status', 'completed')->count();
     $cancelled = $appointments->where('status', 'cancelled')->count();
 
@@ -21,6 +21,7 @@
     $badgeClass = [
         'pending' => 'bg-amber-50 text-amber-700 ring-1 ring-amber-200',
         'confirmed' => 'bg-green-50 text-green-700 ring-1 ring-green-200',
+        'in_progress' => 'bg-blue-50 text-blue-700 ring-1 ring-blue-200',
         'cancelled' => 'bg-red-50 text-red-700 ring-1 ring-red-200',
         'completed' => 'bg-[var(--creamed-oat)] text-[var(--desert-rock)] ring-1 ring-[var(--desert-rock)]/25',
     ];

@@ -110,6 +110,9 @@
             <div class="flex flex-col gap-3 border-b border-[rgba(164,141,120,.16)] p-5 md:flex-row md:items-center md:justify-between">
                 <div>
                     <h3 class="text-lg font-semibold text-[var(--ink)]">{{ $customer['name'] }}</h3>
+                    @if($customer['visits'] > 1)
+                    <span class="mt-2 inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">Returning client</span>
+                    @endif
                     <p class="mt-1 text-sm text-[var(--muted)]">{{ $customer['contact'] }}</p>
                     @if($customer['email'])
                     <p class="mt-1 text-sm text-[var(--muted)]">{{ $customer['email'] }}</p>
@@ -149,17 +152,17 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-[rgba(164,141,120,.12)]">
-                        @foreach($customer['services'] as $appointment)
+                        @foreach($customer['services'] as $visit)
                         <tr>
-                            <td class="px-5 py-3 font-medium text-[var(--ink)]">{{ $appointment->service_names }}</td>
-                            <td class="px-5 py-3 text-[var(--muted)]">{{ $appointment->date }} at {{ $appointment->formatted_time }}</td>
-                            <td class="px-5 py-3 text-[var(--muted)]"><span class="font-medium text-[var(--ink)]">{{ $appointment->assigned_staff_names }}</span><span class="mt-1 block whitespace-pre-line text-xs">{{ $appointment->service_assignment_summary }}</span></td>
+                            <td class="px-5 py-3 font-medium text-[var(--ink)]">{{ $visit['service'] }}</td>
+                            <td class="px-5 py-3 text-[var(--muted)]">{{ $visit['date'] }} at {{ $visit['time'] }}</td>
+                            <td class="px-5 py-3 text-[var(--muted)]"><span class="font-medium text-[var(--ink)]">{{ $visit['staff'] }}</span></td>
                             <td class="px-5 py-3">
                                 <span class="rounded-full bg-[rgba(230,218,200,.5)] px-2.5 py-1 text-xs font-semibold capitalize text-[var(--ink)]">
-                                    {{ $appointment->status }}
+                                    {{ str_replace('_', ' ', $visit['status']) }}
                                 </span>
                             </td>
-                            <td class="px-5 py-3 text-right font-semibold text-[var(--desert-rock)]">PHP {{ number_format($appointment->invoice?->grand_total ?? $appointment->services_total, 2) }}</td>
+                            <td class="px-5 py-3 text-right font-semibold text-[var(--desert-rock)]">PHP {{ number_format($visit['price'], 2) }}</td>
                         </tr>
                         @endforeach
                     </tbody>
@@ -167,19 +170,18 @@
             </div>
 
             <div class="divide-y divide-[rgba(164,141,120,.12)] md:hidden">
-                @foreach($customer['services'] as $appointment)
+                @foreach($customer['services'] as $visit)
                 <div class="p-4">
                     <div class="flex items-start justify-between gap-3">
                         <div>
-                            <p class="font-semibold text-[var(--ink)]">{{ $appointment->service_names }}</p>
-                            <p class="mt-1 text-xs text-[var(--muted)]">{{ $appointment->date }} at {{ $appointment->formatted_time }}</p>
+                            <p class="font-semibold text-[var(--ink)]">{{ $visit['service'] }}</p>
+                            <p class="mt-1 text-xs text-[var(--muted)]">{{ $visit['date'] }} at {{ $visit['time'] }}</p>
                         </div>
-                        <span class="text-right text-sm font-semibold text-[var(--desert-rock)]">PHP {{ number_format($appointment->invoice?->grand_total ?? $appointment->services_total, 2) }}</span>
+                        <span class="text-right text-sm font-semibold text-[var(--desert-rock)]">PHP {{ number_format($visit['price'], 2) }}</span>
                     </div>
-                    <p class="mt-2 text-xs text-[var(--muted)]">Staff: {{ $appointment->assigned_staff_names }}</p>
-                    <p class="mt-1 whitespace-pre-line text-xs text-[var(--muted)]">{{ $appointment->service_assignment_summary }}</p>
+                    <p class="mt-2 text-xs text-[var(--muted)]">Staff: {{ $visit['staff'] }}</p>
                     <span class="mt-3 inline-flex rounded-full bg-[rgba(230,218,200,.5)] px-2.5 py-1 text-xs font-semibold capitalize text-[var(--ink)]">
-                        {{ $appointment->status }}
+                        {{ str_replace('_', ' ', $visit['status']) }}
                     </span>
                 </div>
                 @endforeach

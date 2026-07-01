@@ -8,12 +8,6 @@ use Illuminate\Support\Facades\Auth;
 
 class CustomerBookingController extends Controller
 {
-    private const ONLINE_TIME_SLOTS = [
-        '09:00', '09:30', '10:00', '10:30', '11:00', '11:30',
-        '12:00', '12:30', '13:00', '13:30', '14:00', '14:30',
-        '15:00', '15:30', '16:00', '16:30', '17:00',
-    ];
-
     public function index()
     {
         $user = Auth::user();
@@ -49,8 +43,6 @@ class CustomerBookingController extends Controller
         $history = $appointments->diff($upcoming);
         $services = Service::where('is_active', true)->orderBy('category')->orderBy('name')->get();
         $bookingClient = $client;
-        $onlineTimeSlots = self::ONLINE_TIME_SLOTS;
-
-        return view('customer.bookings.index', compact('upcoming', 'history', 'services', 'bookingClient', 'onlineTimeSlots'));
+        return view('customer.bookings.index', compact('upcoming', 'history', 'services', 'bookingClient'));
     }
 }

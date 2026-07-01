@@ -14,6 +14,7 @@
     $statusStyles = [
         'pending' => 'bg-amber-50 text-amber-700 ring-amber-200',
         'confirmed' => 'bg-emerald-50 text-emerald-700 ring-emerald-200',
+        'in_progress' => 'bg-blue-50 text-blue-700 ring-blue-200',
         'cancelled' => 'bg-rose-50 text-rose-700 ring-rose-200',
         'completed' => 'bg-[var(--creamed-oat)] text-[var(--ink)] ring-[var(--soft-sandstone)]',
     ];
@@ -132,6 +133,17 @@
     .staff-picker-option:hover { background: rgba(230, 218, 200, .45); }
     .staff-picker-footer { display: flex; justify-content: flex-end; border-top: 1px solid rgba(164, 141, 120, .18); padding: .45rem; }
     #editAppointmentModal > div > .theme-card { overflow: visible; }
+    .workflow-tab { border: 1px solid rgba(164,141,120,.2); background: rgba(250,249,246,.76); color: var(--muted); }
+    .workflow-tab:hover { background: rgba(230,218,200,.35); color: var(--ink); }
+    .workflow-tab-active { border-color: var(--desert-rock); background: var(--desert-rock); color: white; }
+    .service-workspace { max-height: 46vh; overflow-y: auto; padding-right: .25rem; }
+    .service-client-card { border: 1px solid rgba(164,141,120,.2); background: rgba(250,249,246,.7); }
+    .service-task { border-left: 3px solid rgba(164,141,120,.35); background: white; }
+    .service-task[data-state="completed"] { border-left-color: #10b981; }
+    .service-task[data-state="not_completed"] { border-left-color: #f59e0b; }
+    .service-task[data-state="in_progress"] { border-left-color: #3b82f6; }
+    .service-task[data-state="rescheduled"] { border-left-color: #8b5cf6; background: rgba(245,243,255,.78); }
+    .service-task-editor { border-top: 1px solid rgba(164,141,120,.16); }
 
     #desktopTable { display: none; }
     @media (min-width: 768px) {
@@ -178,19 +190,11 @@
                 </div>
             </div>
 
-            <div class="grid gap-2 sm:grid-cols-[minmax(220px,1fr)_170px_auto] xl:min-w-[650px]">
-                <input type="search"
-                       id="globalSearch"
-                       class="theme-field px-4 py-2.5"
-                       placeholder="Search client, contact, email, service">
-
-                <select id="statusFilter" class="theme-field px-4 py-2.5 sm:w-44">
-                    <option value="">All statuses</option>
-                    <option value="pending">Pending</option>
-                    <option value="confirmed">Confirmed</option>
-                    <option value="cancelled">Cancelled</option>
-                    <option value="completed">Completed</option>
-                </select>
+            <form method="GET" action="{{ route('appointments.index') }}" class="grid gap-2 sm:grid-cols-[minmax(220px,1fr)_170px_auto] xl:min-w-[650px]">
+                <input type="hidden" name="workflow" value="{{ $workflow }}">
+                <input type="search" name="search" value="{{ request('search') }}" class="theme-field px-4 py-2.5" placeholder="Search every appointment">
+                <button class="muted-button rounded-xl px-4 py-2.5 text-sm font-semibold">Search</button>
+            </form>
 
                 @if($canManage)
                 <button type="button"
@@ -199,7 +203,12 @@
                     New walk-in
                 </button>
                 @endif
-            </div>
+        </div>
+
+        <div class="mt-4 flex gap-2 overflow-x-auto pb-1">
+            @foreach(['today' => 'Today', 'pending' => 'Pending', 'confirmed' => 'Confirmed', 'attention' => 'Needs attention', 'completed' => 'Completed', 'all' => 'All'] as $key => $label)
+            <a href="{{ route('appointments.index', ['workflow' => $key]) }}" class="workflow-tab {{ $workflow === $key ? 'workflow-tab-active' : '' }} shrink-0 rounded-xl px-3 py-2 text-xs font-semibold">{{ $label }} <span class="ml-1 opacity-75">{{ $workflowCounts[$key] }}</span></a>
+            @endforeach
         </div>
     </div>
 
@@ -258,7 +267,7 @@
                     <td class="px-5 py-4 align-top">
                         <div class="flex flex-wrap items-center gap-2">
                             <span class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ring-1 {{ $statusStyles[$appointment->status] ?? 'bg-stone-50 text-stone-700 ring-stone-200' }}">
-                                {{ ucfirst($appointment->status) }}
+                                {{ ucfirst(str_replace('_', ' ', $appointment->status)) }}
                             </span>
 
                             @if(($appointment->payment_status ?? null) === 'paid')
@@ -273,11 +282,19 @@
                         <p class="mt-2 max-w-44 text-xs leading-5 text-[var(--muted)]">
                             {{ $appointment->assigned_staff_names }}
                         </p>
+                        <div class="mt-2 flex flex-wrap gap-1">
+                            @if($appointment->serviceAssignments->isEmpty() && !in_array($appointment->status, ['cancelled', 'completed']))<span class="rounded-full bg-amber-50 px-2 py-1 text-[10px] font-semibold text-amber-700">Needs staff</span>@endif
+                            @if($appointment->services->contains('requires_consent', true) && !$appointment->consentForm)<span class="rounded-full bg-amber-50 px-2 py-1 text-[10px] font-semibold text-amber-700">Consent missing</span>@endif
+                            @if($appointment->status === 'completed' && $appointment->payment_status !== 'paid')<span class="rounded-full bg-rose-50 px-2 py-1 text-[10px] font-semibold text-rose-700">Balance due</span>@endif
+                        </div>
                     </td>
 
                     @if($canManage)
                     <td class="px-5 py-4 align-top">
                         <div class="flex flex-wrap items-center gap-2">
+                            @if($canEdit && $appointment->status === 'pending')
+                            <button type="button" class="quick-status-btn theme-button rounded-xl px-3 py-2 text-xs font-semibold" data-id="{{ $appointment->id }}" data-status="confirmed">Confirm</button>
+                            @endif
                             <button type="button"
                                     class="preview-btn muted-button rounded-xl px-3 py-2 text-xs font-semibold transition"
                                     data-id="{{ $appointment->id }}">
@@ -348,7 +365,7 @@
 
                     <div class="flex shrink-0 flex-col items-end gap-1">
                         <span class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ring-1 {{ $statusStyles[$appointment->status] ?? 'bg-stone-50 text-stone-700 ring-stone-200' }}">
-                            {{ ucfirst($appointment->status) }}
+                            {{ ucfirst(str_replace('_', ' ', $appointment->status)) }}
                         </span>
                         @if(($appointment->payment_status ?? null) === 'paid')
                             <span class="inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">Paid</span>
@@ -397,6 +414,9 @@
 
             @if($canManage)
             <div class="grid gap-2 border-t border-[rgba(164,141,120,.16)] p-4 sm:grid-cols-2">
+                @if($canEdit && $appointment->status === 'pending')
+                <button type="button" class="quick-status-btn theme-button rounded-xl px-3 py-2.5 text-xs font-semibold" data-id="{{ $appointment->id }}" data-status="confirmed">Confirm appointment</button>
+                @endif
                 <button type="button"
                         class="preview-btn muted-button rounded-xl px-3 py-2.5 text-xs font-semibold transition"
                         data-id="{{ $appointment->id }}">
@@ -464,7 +484,7 @@
     <div class="flex min-h-full items-center justify-center p-4">
         <button type="button" class="fixed inset-0 bg-black/45 backdrop-blur-sm" onclick="closeWalkIn()" aria-label="Close walk-in modal"></button>
 
-        <div class="theme-card relative w-full max-w-lg overflow-visible rounded-2xl">
+        <div class="theme-card relative my-4 max-h-[94vh] w-full max-w-2xl overflow-y-auto rounded-2xl">
             <div class="flex items-center justify-between border-b border-[rgba(164,141,120,.16)] px-5 py-4">
                 <div>
                     <h2 class="text-lg font-semibold text-[var(--ink)]">New Walk-in</h2>
@@ -476,6 +496,8 @@
             <form id="walkInForm" class="space-y-4 px-5 py-5">
                 @csrf
                 <input type="hidden" name="client_id" id="walkInClientId">
+
+                <div class="flex items-center gap-3"><span class="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--desert-rock)] text-xs font-bold text-white">1</span><div><h3 class="text-sm font-semibold text-[var(--ink)]">Client</h3><p class="text-[11px] text-[var(--muted)]">Search returning clients or enter new details.</p></div></div>
 
                 <div class="relative">
                     <label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Full name</label>
@@ -493,6 +515,8 @@
                     <label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Email address <span class="font-normal">(optional)</span></label>
                     <input type="email" id="walkInEmail" name="email" class="theme-field px-3 py-2.5" placeholder="client@example.com">
                 </div>
+
+                <div class="flex items-center gap-3 border-t border-[rgba(164,141,120,.14)] pt-4"><span class="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--desert-rock)] text-xs font-bold text-white">2</span><div><h3 class="text-sm font-semibold text-[var(--ink)]">Services</h3><p class="text-[11px] text-[var(--muted)]">Filter by category, then select one or more services.</p></div></div>
 
                 <div id="walkInPackageSection" class="hidden">
                     <label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Existing package <span class="font-normal">(optional)</span></label>
@@ -514,31 +538,40 @@
 
                 <div>
                     <label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Service</label>
-                    <select id="walkInService" name="service_ids[]" multiple size="5" class="theme-field px-3 py-2.5" required>
+                    <div id="walkInService" class="grid max-h-64 gap-2 overflow-y-auto rounded-xl border border-[rgba(164,141,120,.25)] bg-[rgba(250,249,246,.92)] p-2 sm:grid-cols-2">
                         @foreach($services ?? [] as $service)
-                        <option value="{{ $service->id }}"
-                                data-category="{{ $service->category }}"
-                                data-requires-consent="{{ $service->requires_consent ? '1' : '0' }}"
-                                data-duration="{{ $service->duration }}">
-                            {{ $service->name }} — PHP {{ number_format($service->price, 2) }}
-                        </option>
+                        <label class="walk-in-service-option flex cursor-pointer items-start gap-3 rounded-lg border border-transparent p-2.5 transition hover:bg-white" data-category="{{ $service->category }}">
+                            <input type="checkbox" name="service_ids[]" value="{{ $service->id }}" class="walk-in-service-choice mt-1 rounded border-[var(--soft-sandstone)]"
+                                   data-category="{{ $service->category }}" data-requires-consent="{{ $service->requires_consent ? '1' : '0' }}" data-duration="{{ $service->duration }}" data-price="{{ $service->price }}" data-session-count="{{ $service->session_count }}">
+                            <span class="min-w-0 flex-1"><strong class="block text-xs text-[var(--ink)]">{{ $service->name }}</strong><span class="mt-1 block text-[10px] text-[var(--muted)]">{{ $service->category }}</span></span>
+                            <strong class="shrink-0 text-xs text-[var(--desert-rock)]">PHP {{ number_format($service->price, 2) }}</strong>
+                        </label>
                         @endforeach
-                    </select>
-                    <p class="mt-1 text-xs text-[var(--muted)]">Choose one or more services. Packages must be booked alone.</p>
+                    </div>
+                    <p class="mt-1 text-xs text-[var(--muted)]">Tap every service the client wants. Packages must be booked alone.</p>
+                    <div id="walkInServiceSummary" class="mt-2 rounded-lg bg-[rgba(230,218,200,.3)] px-3 py-2 text-xs font-semibold text-[var(--ink)]">No services selected</div>
                 </div>
+
+                <div class="flex items-center gap-3 border-t border-[rgba(164,141,120,.14)] pt-4"><span class="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--desert-rock)] text-xs font-bold text-white">3</span><div><h3 class="text-sm font-semibold text-[var(--ink)]">Visit</h3><p class="text-[11px] text-[var(--muted)]">Set the party size, schedule, and optional initial staff.</p></div></div>
 
                 <div class="grid gap-3 sm:grid-cols-2">
                     <div>
                         <label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Number of clients</label>
-                        <input type="number" name="party_size" min="1" max="10" value="1" class="theme-field px-3 py-2.5" required>
+                        <input type="number" id="walkInPartySize" name="party_size" min="1" max="10" value="1" class="theme-field px-3 py-2.5" required>
                     </div>
                     <div>
                         <label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Date</label>
-                        <input type="date" name="date" class="theme-field px-3 py-2.5" required>
+                        <input type="date" id="walkInDate" name="date" min="{{ now()->toDateString() }}" value="{{ now()->toDateString() }}" class="theme-field px-3 py-2.5" required>
                     </div>
                     <div>
                         <label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Time</label>
-                        <input type="time" name="time" class="theme-field px-3 py-2.5" required>
+                        <select id="walkInTime" name="time" class="theme-field px-3 py-2.5" required>
+                            <option value="">Select time</option>
+                            @for($minutes = 0; $minutes < 1440; $minutes += 30)
+                                @php($slot = sprintf('%02d:%02d', intdiv($minutes, 60), $minutes % 60))
+                                <option value="{{ $slot }}">{{ \Carbon\Carbon::createFromFormat('H:i', $slot)->format('g:i A') }}</option>
+                            @endfor
+                        </select>
                     </div>
                 </div>
 
@@ -649,8 +682,8 @@
         <div class="theme-card relative w-full max-w-2xl overflow-hidden rounded-2xl">
             <div class="flex items-start justify-between gap-3 border-b border-[rgba(164,141,120,.16)] px-5 py-4">
                 <div>
-                    <h2 class="text-lg font-semibold text-[var(--ink)]">Edit Appointment</h2>
-                    <p class="text-xs text-[var(--muted)]">Update client, service, schedule, status, and assignment.</p>
+                    <h2 class="text-lg font-semibold text-[var(--ink)]">Manage Appointment</h2>
+                    <p class="text-xs text-[var(--muted)]">Assign the work, track each service, then update booking details if needed.</p>
                 </div>
                 <button type="button" class="muted-button rounded-lg px-3 py-1.5 text-sm" onclick="closeEditAppointmentModal()">Close</button>
             </div>
@@ -658,6 +691,15 @@
             <form id="editAppointmentForm" class="space-y-4 px-5 py-5">
                 @csrf
                 <input type="hidden" name="appointment_id" id="edit_appointment_id">
+
+                <div id="editOperationalBanner" class="flex flex-col gap-3 rounded-xl border border-[rgba(164,141,120,.2)] bg-[rgba(230,218,200,.22)] p-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div><span class="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">Booking status</span><p id="editOperationalStatus" class="mt-0.5 text-sm font-semibold capitalize text-[var(--ink)]"></p><p id="editOperationalHint" class="mt-1 text-xs text-[var(--muted)]"></p></div>
+                    <button type="button" id="confirmAppointmentFromManage" class="theme-button hidden shrink-0 rounded-xl px-4 py-2.5 text-xs font-semibold">Confirm appointment</button>
+                </div>
+
+                <details id="editBookingDetails" class="rounded-xl border border-[rgba(164,141,120,.2)] bg-white/60">
+                    <summary class="cursor-pointer list-none px-4 py-3 text-sm font-semibold text-[var(--ink)]">Booking details <span class="float-right hidden text-xs font-normal text-[var(--muted)] sm:inline">Edit client, schedule or status</span></summary>
+                    <div class="space-y-4 border-t border-[rgba(164,141,120,.14)] p-4">
 
                 <div class="grid gap-3 sm:grid-cols-2">
                     <div>
@@ -681,12 +723,14 @@
                 </div>
 
                 <div>
-                    <label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Service</label>
+                    <div class="flex items-center justify-between gap-3"><div><label class="block text-xs font-semibold text-[var(--muted)]">Booked services</label><p id="editServiceSummary" class="mt-1 text-xs text-[var(--ink)]"></p></div><button type="button" id="toggleServiceCatalog" class="muted-button shrink-0 rounded-lg px-3 py-2 text-xs font-semibold">Change services</button></div>
+                    <div id="editServiceCatalog" class="mt-3 hidden">
                     <select id="edit_service_id" name="service_ids[]" multiple size="5" class="theme-field px-3 py-2.5" required>
                         @foreach($services ?? [] as $service)
                         <option value="{{ $service->id }}" data-duration="{{ $service->duration }}">{{ $service->name }}</option>
                         @endforeach
                     </select>
+                    </div>
                     <p id="editServiceLockHint" class="mt-1 hidden text-xs text-amber-700">Service cannot be changed after payment.</p>
                 </div>
 
@@ -703,22 +747,26 @@
 
                 <div class="grid gap-3 sm:grid-cols-2">
                     <div>
-                        <label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Status</label>
+                        <label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Overall booking status</label>
                         <select id="edit_status" name="status" class="theme-field px-3 py-2.5" required>
                             <option value="pending">Pending</option>
                             <option value="confirmed">Confirmed</option>
+                            <option value="in_progress" disabled>In progress — controlled by services</option>
                             <option value="cancelled">Cancelled</option>
                             <option value="completed" disabled>Completed automatically after all services</option>
                         </select>
+                        <p class="mt-1 text-[11px] text-[var(--muted)]">Reception confirms or cancels a booking. Completion is calculated from its services.</p>
                     </div>
                 </div>
+                    </div>
+                </details>
 
                 <div>
                     <div class="mb-2 flex items-end justify-between gap-3">
-                        <div><label class="block text-xs font-semibold text-[var(--muted)]">Who will perform each service?</label><p class="mt-1 text-xs text-[var(--muted)]">Assign staff separately for every client and service.</p></div>
+                        <div><label class="block text-sm font-semibold text-[var(--ink)]">Client service checklist</label><p class="mt-1 text-xs text-[var(--muted)]">Each row is one piece of work. Assign its staff and record its result.</p></div>
                         <span id="editAssignmentProgress" class="shrink-0 text-xs font-semibold text-[var(--desert-rock)]"></span>
                     </div>
-                    <div id="editServiceAssignments" class="space-y-3"></div>
+                    <div id="editServiceAssignments" class="service-workspace space-y-3"></div>
                 </div>
 
                 <div>
@@ -876,6 +924,7 @@ const walkInModal = document.getElementById('walkInModal');
 const consentRecords = @json($consentRecords);
 const appointmentRecords = @json($appointmentRecords);
 const staffRecords = @json(($staff ?? collect())->map(fn ($member) => ['id' => $member->id, 'name' => $member->name])->values());
+const canEditAssignments = @json($canEdit);
 let currentServicePrice = 0;
 
 function escapeHtml(value) {
@@ -987,8 +1036,11 @@ function setBodyLock(isLocked) {
 
 function openWalkInModal() {
     walkInModal?.classList.remove('hidden');
+    const date = document.getElementById('walkInDate');
+    if (date && !date.value) date.value = new Date().toISOString().slice(0, 10);
     setBodyLock(true);
     resizeWalkInSignatureCanvas();
+    setTimeout(() => document.getElementById('walkInFullName')?.focus(), 50);
 }
 
 function closeWalkIn() {
@@ -1004,6 +1056,7 @@ const walkInContactNumber = document.getElementById('walkInContactNumber');
 const walkInEmail = document.getElementById('walkInEmail');
 const walkInServiceCategory = document.getElementById('walkInServiceCategory');
 const walkInService = document.getElementById('walkInService');
+const walkInPartySize = document.getElementById('walkInPartySize');
 const walkInServicePackage = document.getElementById('walkInServicePackage');
 const walkInPackageSection = document.getElementById('walkInPackageSection');
 const walkInClientSuggestions = document.getElementById('walkInClientSuggestions');
@@ -1011,16 +1064,29 @@ const walkInClientHint = document.getElementById('walkInClientHint');
 let clientSearchTimer;
 let fillingClient = false;
 
+function selectedWalkInServices() {
+    return Array.from(walkInService?.querySelectorAll('.walk-in-service-choice:checked') || []);
+}
+
+function updateWalkInServiceSummary() {
+    const selected = selectedWalkInServices();
+    const partySize = Math.max(1, Number(walkInPartySize?.value) || 1);
+    const perClient = selected.reduce((sum, option) => sum + Number(option.dataset.price || 0), 0);
+    const summary = document.getElementById('walkInServiceSummary');
+    if (!summary) return;
+    summary.textContent = selected.length
+        ? `${selected.length} service${selected.length === 1 ? '' : 's'} · ${money(perClient * partySize)} estimated total${partySize > 1 ? ` for ${partySize} clients` : ''}`
+        : 'No services selected';
+}
+
 function filterWalkInServices(category) {
     if (!walkInService) return;
 
-    Array.from(walkInService.options).forEach((option) => {
-        const visible = !category || option.dataset.category === category || option.selected;
-        option.hidden = !visible;
-        option.disabled = false;
+    walkInService.querySelectorAll('.walk-in-service-option').forEach((option) => {
+        const checkbox = option.querySelector('.walk-in-service-choice');
+        const visible = !category || option.dataset.category === category || checkbox.checked;
+        option.classList.toggle('hidden', !visible);
     });
-
-    walkInService.disabled = false;
 }
 
 filterWalkInServices('');
@@ -1029,6 +1095,26 @@ walkInServiceCategory?.addEventListener('change', () => {
     filterWalkInServices(walkInServiceCategory.value);
     toggleWalkInConsent();
 });
+walkInService?.addEventListener('change', (event) => {
+    if (!event.target.classList.contains('walk-in-service-choice')) return;
+    if (event.target.checked && Number(event.target.dataset.sessionCount || 1) > 1) {
+        walkInService.querySelectorAll('.walk-in-service-choice').forEach(input => { if (input !== event.target) input.checked = false; });
+    } else if (event.target.checked) {
+        walkInService.querySelectorAll('.walk-in-service-choice[data-session-count]').forEach(input => {
+            if (Number(input.dataset.sessionCount || 1) > 1) input.checked = false;
+        });
+    }
+    walkInService.querySelectorAll('.walk-in-service-choice').forEach(input => {
+        input.closest('.walk-in-service-option')?.classList.toggle('border-[var(--desert-rock)]', input.checked);
+        input.closest('.walk-in-service-option')?.classList.toggle('bg-white', input.checked);
+    });
+    event.target.closest('.walk-in-service-option')?.classList.toggle('border-[var(--desert-rock)]', event.target.checked);
+    event.target.closest('.walk-in-service-option')?.classList.toggle('bg-white', event.target.checked);
+    updateWalkInServiceSummary();
+    toggleWalkInConsent();
+});
+walkInPartySize?.addEventListener('input', updateWalkInServiceSummary);
+updateWalkInServiceSummary();
 
 walkInServicePackage?.addEventListener('change', () => {
     const option = walkInServicePackage.options[walkInServicePackage.selectedIndex];
@@ -1036,8 +1122,13 @@ walkInServicePackage?.addEventListener('change', () => {
 
     walkInServiceCategory.value = option.dataset.category;
     filterWalkInServices(option.dataset.category);
-    walkInService.value = option.dataset.serviceId;
-    walkInService.dispatchEvent(new Event('change', { bubbles: true }));
+    walkInService.querySelectorAll('.walk-in-service-choice').forEach(input => {
+        input.checked = input.value === option.dataset.serviceId;
+        input.closest('.walk-in-service-option')?.classList.toggle('border-[var(--desert-rock)]', input.checked);
+        input.closest('.walk-in-service-option')?.classList.toggle('bg-white', input.checked);
+    });
+    updateWalkInServiceSummary();
+    toggleWalkInConsent();
 });
 
 function closeClientSuggestions() {
@@ -1134,8 +1225,7 @@ document.addEventListener('click', (event) => {
 });
 
 function walkInRequiresConsent() {
-    const select = document.getElementById('walkInService');
-    return Array.from(select?.selectedOptions || []).some(option => option.dataset.requiresConsent === '1');
+    return selectedWalkInServices().some(option => option.dataset.requiresConsent === '1');
 }
 
 function toggleWalkInConsent() {
@@ -1315,9 +1405,9 @@ function openPreviewModal(id) {
             <p class="text-sm font-semibold text-[var(--ink)]">${escapeHtml(participant.name)}</p>
             <div class="mt-2 space-y-2">${(participant.service_items || []).map(service => {
                 const status = service.status || 'scheduled';
-                const canTrack = ['confirmed', 'completed'].includes(appointment.status) && service.line_id;
+                const canTrack = false;
                 return `<div class="rounded-lg bg-white/80 p-2" data-service-delivery-card>
-                    <div class="flex items-start justify-between gap-3 text-xs"><span class="text-[var(--muted)]">${escapeHtml(service.name)}<span class="mt-0.5 block capitalize">${escapeHtml(String(status).replace('_', ' '))}${service.scheduled_date ? ` · ${escapeHtml(service.scheduled_date)} ${escapeHtml(service.scheduled_time || '')}` : ''}</span></span><strong class="text-right text-[var(--ink)]">${escapeHtml((service.staff_names || []).join(', ') || 'Needs assignment')}</strong></div>
+                    <div class="flex items-start justify-between gap-3 text-xs"><span class="text-[var(--muted)]">${escapeHtml(service.name)}<span class="mt-0.5 block capitalize">${escapeHtml(String(status).replace('_', ' '))}${service.scheduled_date ? ` · ${escapeHtml(service.scheduled_date)} ${escapeHtml(service.scheduled_time || '')}` : ''}</span>${status === 'rescheduled' ? `<span class="mt-1 block font-semibold text-violet-700">Moved to appointment #${escapeHtml(service.rescheduled_to_appointment_id || '—')} · Original service locked</span>` : ''}</span><strong class="text-right text-[var(--ink)]">${escapeHtml((service.staff_names || []).join(', ') || (status === 'rescheduled' ? 'Moved' : 'Needs assignment'))}</strong></div>
                     ${canTrack ? `<div class="mt-2 grid gap-2 border-t border-[rgba(164,141,120,.12)] pt-2 sm:grid-cols-[1fr_auto]">
                         <select class="theme-field service-status-select px-2 py-1.5 text-xs" data-original-status="${escapeHtml(status)}"><option value="scheduled" ${status === 'scheduled' ? 'selected' : ''}>Scheduled</option><option value="completed" ${status === 'completed' ? 'selected' : ''}>Completed</option><option value="not_completed" ${status === 'not_completed' ? 'selected' : ''}>Not completed</option></select>
                         <button type="button" class="theme-button save-service-status rounded-lg px-3 py-1.5 text-xs font-semibold" data-appointment="${appointment.id}" data-participant="${participant.id}" data-service="${service.id}">Update</button>
@@ -1387,15 +1477,78 @@ function openEditAppointmentModal(id) {
     document.getElementById('edit_status').value = appointment.status;
     document.getElementById('edit_notes').value = appointment.notes || '';
     renderServiceAssignmentEditor(appointment);
+    updateOperationalBanner(appointment);
 
     const serviceSelect = document.getElementById('edit_service_id');
     const lockHint = document.getElementById('editServiceLockHint');
+    const serviceToggle = document.getElementById('toggleServiceCatalog');
     serviceSelect.disabled = appointment.has_invoice;
     lockHint.classList.toggle('hidden', !appointment.has_invoice);
+    serviceToggle.disabled = appointment.has_invoice;
+    serviceToggle.textContent = appointment.has_invoice ? 'Services locked' : 'Change services';
+    document.getElementById('editServiceCatalog').classList.add('hidden');
+    document.getElementById('editBookingDetails').open = false;
+    updateEditServiceSummary();
 
     modal.classList.remove('hidden');
     setBodyLock(true);
 }
+
+function updateOperationalBanner(appointment) {
+    const status = document.getElementById('editOperationalStatus');
+    const hint = document.getElementById('editOperationalHint');
+    const confirm = document.getElementById('confirmAppointmentFromManage');
+    if (!status || !hint || !confirm) return;
+    status.textContent = appointment.status;
+    hint.textContent = appointment.status === 'pending'
+        ? 'Confirm this booking before starting, completing, or rescheduling services.'
+        : appointment.status === 'confirmed' ? 'Services can now be assigned and updated.'
+        : appointment.status === 'in_progress' ? 'At least one service is currently in progress.'
+        : appointment.status === 'completed' ? 'All active services are complete.' : 'This booking is cancelled.';
+    confirm.classList.toggle('hidden', appointment.status !== 'pending');
+    confirm.dataset.id = appointment.id;
+}
+
+document.getElementById('confirmAppointmentFromManage')?.addEventListener('click', async function () {
+    const appointment = appointmentRecords[this.dataset.id];
+    if (!appointment) return;
+    this.disabled = true;
+    this.textContent = 'Confirming...';
+    try {
+        const response = await fetch(`/appointments/${appointment.id}/status`, {
+            method: 'POST',
+            headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json', 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: 'confirmed' }),
+        });
+        const data = await response.json();
+        if (!response.ok || !data.success) throw new Error(data.message || 'Unable to confirm appointment.');
+        appointment.status = 'confirmed';
+        document.getElementById('edit_status').value = 'confirmed';
+        renderServiceAssignmentEditor(appointment);
+        updateOperationalBanner(appointment);
+        showToast('Appointment confirmed. Service actions are now available.', 'success');
+    } catch (error) {
+        showToast(error.message || 'Unable to confirm appointment.');
+    } finally {
+        this.disabled = false;
+        this.textContent = 'Confirm appointment';
+    }
+});
+
+function updateEditServiceSummary() {
+    const select = document.getElementById('edit_service_id');
+    const summary = document.getElementById('editServiceSummary');
+    if (!select || !summary) return;
+    const names = Array.from(select.selectedOptions).map(option => option.textContent.trim());
+    summary.textContent = names.join(', ') || 'No service selected';
+}
+
+document.getElementById('toggleServiceCatalog')?.addEventListener('click', function () {
+    const catalog = document.getElementById('editServiceCatalog');
+    const opening = catalog.classList.contains('hidden');
+    catalog.classList.toggle('hidden', !opening);
+    this.textContent = opening ? 'Hide services' : 'Change services';
+});
 
 function updateAssignmentProgress() {
     const selects = Array.from(document.querySelectorAll('#editServiceAssignments select'));
@@ -1404,37 +1557,52 @@ function updateAssignmentProgress() {
     if (progress) progress.textContent = `${assigned}/${selects.length} assigned`;
 }
 
+function allDayTimeOptions() {
+    const options = ['<option value="">Select time</option>'];
+    for (let minutes = 0; minutes < 24 * 60; minutes += 30) {
+        const hours = String(Math.floor(minutes / 60)).padStart(2, '0');
+        const mins = String(minutes % 60).padStart(2, '0');
+        const displayHours = Math.floor(minutes / 60) % 12 || 12;
+        options.push(`<option value="${hours}:${mins}">${displayHours}:${mins} ${minutes < 12 * 60 ? 'AM' : 'PM'}</option>`);
+    }
+    return options.join('');
+}
+
 function renderServiceAssignmentEditor(appointment) {
     const container = document.getElementById('editServiceAssignments');
     if (!container) return;
 
     container.innerHTML = (appointment.participants || []).map(participant => `
-        <section class="rounded-xl border border-[rgba(164,141,120,.2)] bg-[rgba(230,218,200,.18)] p-3">
-            <div class="mb-2 flex items-center justify-between gap-3"><strong class="text-sm text-[var(--ink)]">${escapeHtml(participant.name)}</strong><span class="text-[11px] text-[var(--muted)]">Client ${escapeHtml(participant.position)}</span></div>
+        <section class="service-client-card rounded-xl p-3">
+            <div class="mb-3 flex items-center justify-between gap-3"><div><span class="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">Client ${escapeHtml(participant.position)}</span><strong class="mt-0.5 block text-sm text-[var(--ink)]">${escapeHtml(participant.name)}</strong></div><span class="rounded-full bg-[rgba(230,218,200,.5)] px-2 py-1 text-[10px] font-semibold text-[var(--muted)]">${participant.service_items.length} service${participant.service_items.length === 1 ? '' : 's'}</span></div>
             <div class="space-y-2">${(participant.service_items || []).map(service => {
                 const selected = new Set((service.staff_ids || []).map(String));
                 const serviceStatus = service.status || 'scheduled';
-                const canUpdateDelivery = ['confirmed', 'completed'].includes(appointment.status) && service.line_id;
-                return `<div class="rounded-lg bg-white/75 p-3" data-service-delivery-card>
-                    <div class="grid items-center gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(180px,1fr)]">
-                        <span class="min-w-0 text-xs font-semibold text-[var(--ink)]">${escapeHtml(service.name)}</span>
+                const terminalService = ['completed', 'rescheduled'].includes(serviceStatus);
+                const canUpdateDelivery = ['confirmed', 'in_progress'].includes(appointment.status) && service.line_id && !terminalService;
+                const statusLabel = serviceStatus === 'scheduled' && service.scheduled_date ? 'Rescheduled' : (serviceStatus === 'scheduled' ? 'Not started' : serviceStatus.replace('_', ' '));
+                const scheduleLabel = serviceStatus === 'rescheduled'
+                    ? `Moved to appointment #${service.rescheduled_to_appointment_id || '—'} · ${service.scheduled_date || ''} ${service.scheduled_time || ''}`
+                    : (service.scheduled_date ? ` · ${service.scheduled_date} ${service.scheduled_time || ''}` : '');
+                return `<div class="service-task rounded-lg px-3 py-2.5" data-service-delivery-card data-state="${escapeHtml(serviceStatus)}">
+                    <div class="flex items-center gap-2"><div class="min-w-0 flex-1"><strong class="block truncate text-sm text-[var(--ink)]">${escapeHtml(service.name)}</strong><span class="service-staff-summary block truncate text-[11px] text-[var(--muted)]">${escapeHtml((service.staff_names || []).join(', ') || (serviceStatus === 'rescheduled' ? 'Assignment moved to new appointment' : 'Unassigned'))}</span><span class="block text-[10px] text-[var(--muted)]">${escapeHtml(scheduleLabel)}</span></div><span class="rounded-full px-2 py-1 text-[10px] font-semibold capitalize ${serviceStatus === 'completed' ? 'bg-emerald-50 text-emerald-700' : serviceStatus === 'in_progress' ? 'bg-blue-50 text-blue-700' : serviceStatus === 'rescheduled' ? 'bg-violet-50 text-violet-700' : serviceStatus === 'not_completed' ? 'bg-amber-50 text-amber-700' : 'bg-stone-100 text-stone-600'}">${escapeHtml(statusLabel)}</span>${terminalService ? '<span class="rounded-lg bg-stone-100 px-2.5 py-1.5 text-[10px] font-semibold text-stone-500">Locked</span>' : '<button type="button" class="edit-service-task muted-button rounded-lg px-2.5 py-1.5 text-xs font-semibold">Edit</button>'}</div>
+                    <div class="service-task-editor mt-2 hidden grid gap-3 pt-3 sm:grid-cols-2">
+                      <div><label class="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]">Assigned staff</label>
                         <select multiple name="service_assignments[${participant.position}][${service.id}][]" class="theme-field service-assignment-select px-3 py-2">
                             ${staffRecords.map(member => `<option value="${member.id}" ${selected.has(String(member.id)) ? 'selected' : ''}>${escapeHtml(member.name)}</option>`).join('')}
                         </select>
-                    </div>
-                    <div class="mt-3 border-t border-[rgba(164,141,120,.14)] pt-3">
-                        <p class="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">Service result</p>
-                        <div class="grid gap-2 sm:grid-cols-[1fr_auto]">
+                        ${canEditAssignments ? `<button type="button" class="save-service-assignment muted-button mt-2 w-full rounded-lg px-3 py-2 text-xs font-semibold" data-appointment="${appointment.id}" data-participant="${participant.id}" data-service="${service.id}">Save staff assignment</button>` : ''}
+                      </div>
+                      <div><label class="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]">Service result</label>
+                        <div class="grid grid-cols-[1fr_auto] gap-2">
                             <select class="theme-field service-status-select px-3 py-2 text-xs" data-original-status="${escapeHtml(serviceStatus)}" ${canUpdateDelivery ? '' : 'disabled'}>
-                                <option value="scheduled" ${serviceStatus === 'scheduled' ? 'selected' : ''}>Scheduled</option>
-                                <option value="completed" ${serviceStatus === 'completed' ? 'selected' : ''}>Completed</option>
-                                <option value="not_completed" ${serviceStatus === 'not_completed' ? 'selected' : ''}>Not completed</option>
+                                <option value="no_change" selected>Choose action</option>${serviceStatus === 'scheduled' ? '<option value="in_progress">Start service</option>' : ''}${serviceStatus !== 'completed' && serviceStatus !== 'rescheduled' ? '<option value="completed">Mark completed</option><option value="reschedule">Reschedule</option>' : ''}
                             </select>
-                            <button type="button" class="theme-button save-service-status rounded-lg px-3 py-2 text-xs font-semibold" data-appointment="${appointment.id}" data-participant="${participant.id}" data-service="${service.id}" ${canUpdateDelivery ? '' : 'disabled'}>Update</button>
-                        </div>
-                        <div class="service-reschedule-fields mt-2 hidden grid gap-2 sm:grid-cols-2">
-                            <input type="date" class="theme-field service-reschedule-date px-3 py-2 text-xs" min="${new Date().toISOString().slice(0, 10)}" value="${escapeHtml(service.scheduled_date || '')}">
-                            <input type="time" class="theme-field service-reschedule-time px-3 py-2 text-xs" value="${escapeHtml(service.scheduled_time || '')}">
+                            <button type="button" class="theme-button save-service-status rounded-lg px-3 py-2 text-xs font-semibold" data-appointment="${appointment.id}" data-participant="${participant.id}" data-service="${service.id}" ${canUpdateDelivery ? '' : 'disabled'}>Save</button>
+                        </div></div>
+                      <div class="service-reschedule-fields hidden grid gap-2 sm:col-span-2 sm:grid-cols-2">
+                            <div><label class="mb-1 block text-[10px] font-semibold uppercase text-[var(--muted)]">New date</label><input type="date" class="theme-field service-reschedule-date px-3 py-2 text-xs" min="${new Date().toISOString().slice(0, 10)}"></div>
+                            <div><label class="mb-1 block text-[10px] font-semibold uppercase text-[var(--muted)]">New time</label><select class="theme-field service-reschedule-time px-3 py-2 text-xs">${allDayTimeOptions()}</select></div>
                         </div>
                         ${canUpdateDelivery ? '' : '<p class="mt-1 text-[11px] text-[var(--muted)]">Confirm the appointment to track individual service results.</p>'}
                     </div>
@@ -1448,25 +1616,79 @@ function renderServiceAssignmentEditor(appointment) {
         select.addEventListener('change', updateAssignmentProgress);
     });
     container.querySelectorAll('.service-status-select').forEach(select => {
-        const toggleReschedule = () => select.closest('[data-service-delivery-card]').querySelector('.service-reschedule-fields')?.classList.toggle('hidden', !(select.value === 'scheduled' && select.dataset.originalStatus === 'not_completed'));
+        const toggleReschedule = () => {
+            const fields = select.closest('[data-service-delivery-card]').querySelector('.service-reschedule-fields');
+            fields?.classList.toggle('hidden', select.value !== 'reschedule');
+            if (select.value === 'reschedule') {
+                const dateInput = fields?.querySelector('.service-reschedule-date');
+                dateInput?.focus();
+                try { dateInput?.showPicker?.(); } catch (error) { /* Browser may require a direct gesture. */ }
+            }
+        };
         select.addEventListener('change', toggleReschedule);
         toggleReschedule();
     });
+    container.querySelectorAll('.edit-service-task').forEach(button => button.addEventListener('click', () => {
+        const editor = button.closest('[data-service-delivery-card]').querySelector('.service-task-editor');
+        const opening = editor.classList.contains('hidden');
+        container.querySelectorAll('.service-task-editor').forEach(other => other.classList.add('hidden'));
+        container.querySelectorAll('.edit-service-task').forEach(other => { other.textContent = 'Edit'; });
+        editor.classList.toggle('hidden', !opening);
+        button.textContent = opening ? 'Close' : 'Edit';
+    }));
     container.querySelectorAll('.save-service-status').forEach(button => button.addEventListener('click', () => saveServiceStatus(button)));
+    container.querySelectorAll('.save-service-assignment').forEach(button => button.addEventListener('click', () => saveServiceAssignment(button)));
     updateAssignmentProgress();
+}
+
+async function saveServiceAssignment(button) {
+    const card = button.closest('[data-service-delivery-card]');
+    const staffIds = Array.from(card.querySelector('.service-assignment-select').selectedOptions).map(option => option.value);
+    button.disabled = true;
+    button.textContent = 'Saving...';
+    try {
+        const response = await fetch(`/appointments/${button.dataset.appointment}/participants/${button.dataset.participant}/services/${button.dataset.service}/assignment`, {
+            method: 'PATCH',
+            headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json', 'Content-Type': 'application/json' },
+            body: JSON.stringify({ staff_ids: staffIds }),
+        });
+        const data = await response.json();
+        if (!response.ok || !data.success) throw new Error(data.message || 'Unable to save staff assignment.');
+        const names = (data.staff || []).map(member => member.name);
+        card.querySelector('.service-staff-summary').textContent = names.join(', ') || 'Unassigned';
+        const record = appointmentRecords[button.dataset.appointment];
+        const participant = record?.participants?.find(item => String(item.id) === String(button.dataset.participant));
+        const service = participant?.service_items?.find(item => String(item.id) === String(button.dataset.service));
+        if (service) {
+            service.staff_ids = (data.staff || []).map(member => member.id);
+            service.staff_names = names;
+        }
+        if (record) record.assigned_staff = data.appointment_staff || 'Unassigned';
+        button.textContent = 'Assignment saved';
+        showToast(data.message, 'success');
+        setTimeout(() => { button.disabled = false; button.textContent = 'Save staff assignment'; }, 1200);
+    } catch (error) {
+        showToast(error.message || 'Unable to save staff assignment.');
+        button.disabled = false;
+        button.textContent = 'Save staff assignment';
+    }
 }
 
 async function saveServiceStatus(button) {
     const card = button.closest('[data-service-delivery-card]');
     const select = card.querySelector('.service-status-select');
-    if (select.value === 'scheduled' && select.dataset.originalStatus !== 'not_completed') {
-        showToast('Choose Completed or Not completed for this service.');
+    if (select.value === 'no_change') {
+        showToast('Choose a service action first.');
         return;
     }
-    const payload = { status: select.value };
-    if (select.value === 'scheduled') {
+    const payload = { status: select.value === 'reschedule' ? 'scheduled' : select.value };
+    if (select.value === 'reschedule') {
         payload.scheduled_date = card.querySelector('.service-reschedule-date').value;
         payload.scheduled_time = card.querySelector('.service-reschedule-time').value;
+        if (!payload.scheduled_date || !payload.scheduled_time) {
+            showToast('Choose both the new date and time.');
+            return;
+        }
     }
     button.disabled = true;
     button.textContent = 'Saving...';
@@ -1506,7 +1728,10 @@ function refreshAssignmentEditorStructure() {
     renderServiceAssignmentEditor({ ...appointment, participants });
 }
 
-document.getElementById('edit_service_id')?.addEventListener('change', refreshAssignmentEditorStructure);
+document.getElementById('edit_service_id')?.addEventListener('change', () => {
+    updateEditServiceSummary();
+    refreshAssignmentEditorStructure();
+});
 document.getElementById('edit_party_size')?.addEventListener('change', refreshAssignmentEditorStructure);
 
 function closeEditAppointmentModal() {
@@ -1613,6 +1838,26 @@ paymentForm?.addEventListener('submit', async (event) => {
     }
 });
 
+document.querySelectorAll('.quick-status-btn').forEach(button => button.addEventListener('click', async () => {
+    const original = button.textContent;
+    button.disabled = true;
+    button.textContent = 'Confirming...';
+    try {
+        const response = await fetch(`/appointments/${button.dataset.id}/status`, {
+            method: 'POST',
+            headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json', 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: button.dataset.status }),
+        });
+        const data = await response.json();
+        if (!response.ok || !data.success) throw new Error(data.message || 'Unable to update appointment.');
+        window.location.reload();
+    } catch (error) {
+        showToast(error.message || 'Unable to update appointment.');
+        button.disabled = false;
+        button.textContent = original;
+    }
+}));
+
 function applyFilters() {
     const search = (document.getElementById('globalSearch')?.value || '').trim().toLowerCase();
     const status = document.getElementById('statusFilter')?.value || '';
@@ -1629,6 +1874,12 @@ document.getElementById('statusFilter')?.addEventListener('change', applyFilters
 
 document.getElementById('walkInForm')?.addEventListener('submit', async function (event) {
     event.preventDefault();
+
+    if (selectedWalkInServices().length === 0) {
+        showToast('Select at least one service for this walk-in.');
+        walkInService?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+    }
 
     if (walkInRequiresConsent() && !document.getElementById('walkInConsentAccepted')?.checked) {
         document.getElementById('walkInConsentHint').textContent = 'Please ask the client to read and accept the consent statements.';
@@ -1735,7 +1986,7 @@ function clearWalkInSignature() {
 
 document.getElementById('walkInService')?.addEventListener('change', () => {
     const packageOption = walkInServicePackage?.options[walkInServicePackage.selectedIndex];
-    const selectedServiceIds = Array.from(walkInService.selectedOptions).map(option => option.value);
+    const selectedServiceIds = selectedWalkInServices().map(option => option.value);
     if (packageOption?.value && (selectedServiceIds.length !== 1 || packageOption.dataset.serviceId !== selectedServiceIds[0])) {
         walkInServicePackage.value = '';
     }

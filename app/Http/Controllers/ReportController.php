@@ -53,7 +53,9 @@ class ReportController extends Controller
                 $query->where(function ($nested) use ($search) {
                     $nested->where('full_name', 'like', "%{$search}%")
                         ->orWhere('contact_number', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%");
+                        ->orWhere('email', 'like', "%{$search}%")
+                        ->orWhereHas('participants', fn ($participants) => $participants
+                            ->where('name', 'like', "%{$search}%"));
                 });
             })
             ->orderBy('full_name')
@@ -62,22 +64,55 @@ class ReportController extends Controller
 
         $appointments = $appointmentsQuery->get();
 
-        $customers = $appointments
-            ->groupBy(fn ($appointment) => ($appointment->client_id ?? 'appointment:'.$appointment->id)
-                .'|'.mb_strtolower(trim($appointment->full_name)))
-            ->map(function ($customerAppointments) {
-                $first = $customerAppointments->first();
-                $totalSpent = $customerAppointments->pluck('invoice')->filter()->unique('id')
-                    ->sum(fn ($invoice) => (float) $invoice->amount_paid);
+        $customerVisits = $appointments->flatMap(function ($appointment) {
+            $participants = $appointment->participants->isNotEmpty()
+                ? $appointment->participants
+                : collect([(object) ['name' => $appointment->full_name, 'position' => 1, 'services' => $appointment->services, 'serviceAssignments' => collect()]]);
+
+            return $participants->map(function ($participant) use ($appointment) {
+                $name = $participant->display_name ?? ($participant->name ?: $appointment->full_name);
+                $services = $participant->services->reject(fn ($service) => ($service->pivot->status ?? 'scheduled') === 'rescheduled');
+                $serviceTotal = (float) $services->sum(fn ($service) => (float) ($service->pivot->price_at_booking ?? $service->price));
+                $appointmentTotal = max(0.01, (float) $appointment->services_total);
+                $paidShare = (float) ($appointment->invoice?->amount_paid ?? 0) * ($serviceTotal / $appointmentTotal);
+                $assignments = $participant->serviceAssignments ?? collect();
+                $staff = $assignments->pluck('staff')->filter()->unique('id')->pluck('name')->join(', ');
 
                 return [
-                    'name' => $first->full_name,
-                    'contact' => $first->contact_number,
-                    'email' => $customerAppointments->pluck('email')->filter()->first(),
-                    'visits' => $customerAppointments->count(),
-                    'total_spent' => $totalSpent,
-                    'last_visit' => optional($customerAppointments->sortByDesc('date')->first())->date,
-                    'services' => $customerAppointments,
+                    'customer_key' => ($participant->position === 1 && $appointment->client_id
+                        ? 'client:'.$appointment->client_id
+                        : 'participant:'.mb_strtolower(trim($name)).'|'.$appointment->contact_number),
+                    'name' => $name,
+                    'contact' => $appointment->contact_number,
+                    'email' => $participant->position === 1 ? $appointment->email : null,
+                    'date' => $appointment->date,
+                    'time' => $appointment->formatted_time,
+                    'service' => $services->pluck('name')->join(', ') ?: 'No active service',
+                    'service_count' => $services->count(),
+                    'staff' => $staff ?: 'Unassigned',
+                    'status' => $appointment->status,
+                    'payment_status' => str_replace('_', ' ', $appointment->payment_status ?? 'unpaid'),
+                    'booking_type' => $appointment->booking_type ?? 'online',
+                    'price' => $serviceTotal,
+                    'amount_paid' => $paidShare,
+                    'receipt_url' => $appointment->invoice ? route('invoices.receipt', $appointment->invoice->id) : null,
+                ];
+            });
+        });
+
+        $customers = $customerVisits
+            ->groupBy('customer_key')
+            ->map(function ($visits) {
+                $first = $visits->first();
+
+                return [
+                    'name' => $first['name'],
+                    'contact' => $first['contact'],
+                    'email' => $visits->pluck('email')->filter()->first(),
+                    'visits' => $visits->count(),
+                    'total_spent' => $visits->sum('amount_paid'),
+                    'last_visit' => $visits->sortByDesc('date')->first()['date'],
+                    'services' => $visits->sortByDesc('date')->values(),
                 ];
             })
             ->sortBy('name')
@@ -91,20 +126,18 @@ class ReportController extends Controller
                 'visits' => $customer['visits'],
                 'total_spent' => $customer['total_spent'],
                 'last_visit' => $customer['last_visit'],
-                'transactions' => $customer['services']->map(function ($appointment) {
+                'transactions' => $customer['services']->map(function ($visit) {
                     return [
-                        'date' => $appointment->date,
-                        'time' => $appointment->formatted_time,
-                        'service' => $appointment->service_names,
-                        'staff' => $appointment->assigned_staff_names,
-                        'service_assignments' => $appointment->service_assignment_summary,
-                        'status' => $appointment->status,
-                        'payment_status' => str_replace('_', ' ', $appointment->payment_status ?? 'unpaid'),
-                        'booking_type' => $appointment->booking_type ?? 'online',
-                        'amount' => (float) ($appointment->invoice?->amount_paid ?? 0),
-                        'receipt_url' => $appointment->invoice
-                            ? route('invoices.receipt', $appointment->invoice->id)
-                            : null,
+                        'date' => $visit['date'],
+                        'time' => $visit['time'],
+                        'service' => $visit['service'],
+                        'staff' => $visit['staff'],
+                        'service_assignments' => '',
+                        'status' => $visit['status'],
+                        'payment_status' => $visit['payment_status'],
+                        'booking_type' => $visit['booking_type'],
+                        'amount' => $visit['amount_paid'],
+                        'receipt_url' => $visit['receipt_url'],
                     ];
                 })->values(),
             ];
@@ -114,7 +147,7 @@ class ReportController extends Controller
             'customers' => $customers,
             'customerTransactions' => $customerTransactions,
             'totalCustomers' => $customers->count(),
-            'totalServices' => $appointments->count(),
+            'totalServices' => $customerVisits->sum('service_count'),
             'totalRevenue' => $appointments->pluck('invoice')->filter()->unique('id')
                 ->sum(fn ($invoice) => (float) $invoice->amount_paid),
             'range' => $range,
@@ -138,7 +171,7 @@ class ReportController extends Controller
         $completed = (clone $appointmentsQuery)->where('status', 'completed')->count();
         $cancelled = (clone $appointmentsQuery)->where('status', 'cancelled')->count();
         $pending = (clone $appointmentsQuery)->where('status', 'pending')->count();
-        $confirmed = (clone $appointmentsQuery)->where('status', 'confirmed')->count();
+        $confirmed = (clone $appointmentsQuery)->whereIn('status', ['confirmed', 'in_progress'])->count();
 
         $totalRevenue = Invoice::query()
             ->where('status', 'paid')

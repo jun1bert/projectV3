@@ -22,26 +22,6 @@ class AppointmentController extends Controller
 {
     private const DAILY_CONFIRMED_LIMIT = 10;
 
-    private const ONLINE_TIME_SLOTS = [
-        '09:00',
-        '09:30',
-        '10:00',
-        '10:30',
-        '11:00',
-        '11:30',
-        '12:00',
-        '12:30',
-        '13:00',
-        '13:30',
-        '14:00',
-        '14:30',
-        '15:00',
-        '15:30',
-        '16:00',
-        '16:30',
-        '17:00',
-    ];
-
     /*
     |--------------------------------------------------------------------------
     | ONLINE BOOKING (CUSTOMER)
@@ -95,12 +75,6 @@ class AppointmentController extends Controller
                 ->withErrors([
                     'date' => 'We are fully booked for that date. Please try again tomorrow, choose another date, or try walk-in.',
                 ]);
-        }
-
-        if (! in_array($validated['time'], self::ONLINE_TIME_SLOTS, true)) {
-            return back()
-                ->withInput()
-                ->withErrors(['time' => 'Please choose one of the available online appointment times.']);
         }
 
         DB::transaction(function () use ($validated, $service, $services) {
@@ -166,18 +140,74 @@ class AppointmentController extends Controller
     | INDEX
     |--------------------------------------------------------------------------
     */
-    public function index()
+    public function index(Request $request)
     {
         if (! in_array(Auth::user()->role, ['admin', 'management', 'staff', 'reception'])) {
             abort(403);
         }
 
-        $appointments = Appointment::with(['service', 'services', 'participants.services', 'participants.serviceAssignments.staff', 'participants.payments', 'serviceAssignments.staff', 'servicePackage', 'assignedStaffMembers', 'invoice.payments', 'consentForm'])
+        $workflow = $request->string('workflow')->value() ?: 'today';
+        $search = trim($request->string('search')->value());
+        $status = $request->string('status')->value();
+        $payment = $request->string('payment')->value();
+        $staffId = $request->integer('staff_id');
+        $dateFrom = $request->string('date_from')->value();
+        $dateTo = $request->string('date_to')->value();
+
+        $baseQuery = Appointment::query()
             ->when(Auth::user()->role === 'staff', function ($query) {
                 $query->whereHas('assignedStaffMembers', fn ($staff) => $staff->where('users.id', Auth::id()));
+            });
+
+        $workflowCounts = [
+            'today' => (clone $baseQuery)->whereDate('date', today())->where('status', '!=', 'cancelled')->count(),
+            'pending' => (clone $baseQuery)->where('status', 'pending')->count(),
+            'confirmed' => (clone $baseQuery)->whereIn('status', ['confirmed', 'in_progress'])->count(),
+            'attention' => (clone $baseQuery)->whereNotIn('status', ['cancelled', 'completed'])->where(function ($query) {
+                $query->whereDoesntHave('serviceAssignments')
+                    ->orWhere(function ($consent) {
+                        $consent->whereHas('services', fn ($services) => $services->where('requires_consent', true))
+                            ->whereDoesntHave('consentForm');
+                    });
+            })->count(),
+            'completed' => (clone $baseQuery)->where('status', 'completed')->count(),
+            'all' => (clone $baseQuery)->count(),
+        ];
+
+        $appointments = $baseQuery
+            ->with(['service', 'services', 'participants.services', 'participants.serviceAssignments.staff', 'participants.payments', 'serviceAssignments.staff', 'servicePackage', 'assignedStaffMembers', 'invoice.payments', 'consentForm'])
+            ->when($workflow === 'today', fn ($query) => $query->whereDate('date', today())->where('status', '!=', 'cancelled'))
+            ->when($workflow === 'pending', fn ($query) => $query->where('status', 'pending'))
+            ->when($workflow === 'confirmed', fn ($query) => $query->whereIn('status', ['confirmed', 'in_progress']))
+            ->when($workflow === 'completed', fn ($query) => $query->where('status', 'completed'))
+            ->when($workflow === 'attention', fn ($query) => $query->whereNotIn('status', ['cancelled', 'completed'])->where(function ($attention) {
+                $attention->whereDoesntHave('serviceAssignments')
+                    ->orWhere(function ($consent) {
+                        $consent->whereHas('services', fn ($services) => $services->where('requires_consent', true))
+                            ->whereDoesntHave('consentForm');
+                    });
+            }))
+            ->when($search !== '', function ($query) use ($search) {
+                $query->where(function ($match) use ($search) {
+                    $match->where('full_name', 'like', "%{$search}%")
+                        ->orWhere('contact_number', 'like', "%{$search}%")
+                        ->orWhere('email', 'like', "%{$search}%")
+                        ->orWhereHas('services', fn ($services) => $services->where('name', 'like', "%{$search}%"));
+                });
             })
-            ->latest()
-            ->paginate(8);
+            ->when($status !== '', fn ($query) => $query->where('status', $status))
+            ->when($staffId, fn ($query) => $query->whereHas('assignedStaffMembers', fn ($staff) => $staff->where('users.id', $staffId)))
+            ->when($dateFrom !== '', fn ($query) => $query->whereDate('date', '>=', $dateFrom))
+            ->when($dateTo !== '', fn ($query) => $query->whereDate('date', '<=', $dateTo))
+            ->when($payment === 'paid', fn ($query) => $query->whereHas('invoice', fn ($invoice) => $invoice->where('status', 'paid')))
+            ->when($payment === 'unpaid', fn ($query) => $query->where(function ($unpaid) {
+                $unpaid->whereDoesntHave('invoice')->orWhereHas('invoice', fn ($invoice) => $invoice->where('status', '!=', 'paid'));
+            }))
+            ->orderByRaw("CASE WHEN date = ? THEN 0 WHEN date > ? THEN 1 ELSE 2 END", [today()->toDateString(), today()->toDateString()])
+            ->orderBy('date')
+            ->orderBy('time')
+            ->paginate(12)
+            ->withQueryString();
         $staff = User::where('role', 'staff')->orderBy('name')->get();
         $services = Service::all();
         $consentRecords = $appointments->getCollection()
@@ -219,6 +249,7 @@ class AppointmentController extends Controller
                             'scheduled_date' => $service->pivot->scheduled_date,
                             'scheduled_time' => $service->pivot->scheduled_time ? substr((string) $service->pivot->scheduled_time, 0, 5) : null,
                             'reschedule_count' => (int) ($service->pivot->reschedule_count ?? 0),
+                            'rescheduled_to_appointment_id' => $service->pivot->rescheduled_to_appointment_id,
                             'staff_ids' => $assignments->pluck('user_id')->values(),
                             'staff_names' => $assignments->pluck('staff.name')->filter()->values(),
                         ];
@@ -262,7 +293,7 @@ class AppointmentController extends Controller
         ]);
 
         return response()
-            ->view('appointments.index', compact('appointments', 'staff', 'services', 'consentRecords', 'appointmentRecords'))
+            ->view('appointments.index', compact('appointments', 'staff', 'services', 'consentRecords', 'appointmentRecords', 'workflow', 'workflowCounts'))
             ->header('Cache-Control', 'no-store, no-cache, must-revalidate');
     }
 
@@ -292,7 +323,7 @@ class AppointmentController extends Controller
             'date' => 'required|date',
             'time' => 'required|date_format:H:i',
             'notes' => 'nullable|string|max:1000',
-            'status' => 'required|in:pending,confirmed,cancelled,completed',
+            'status' => 'required|in:pending,confirmed,in_progress,cancelled,completed',
             'service_assignments' => 'nullable|array',
             'service_assignments.*' => 'array',
             'service_assignments.*.*' => 'array',
@@ -317,6 +348,8 @@ class AppointmentController extends Controller
                 $oldStatus = $appointment->status;
                 $serviceIds = collect($validated['service_ids'])->map(fn ($id) => (int) $id)->sort()->values();
                 $oldServiceIds = $appointment->services->pluck('id')->map(fn ($id) => (int) $id)->sort()->values();
+                $structureChanged = $oldServiceIds->all() !== $serviceIds->all()
+                    || (int) $appointment->party_size !== (int) $validated['party_size'];
                 if ($validated['status'] === 'completed' && $appointment->services->contains('requires_consent', true) && ! $appointment->consentForm) {
                     throw new \RuntimeException('CONSENT_REQUIRED');
                 }
@@ -362,7 +395,15 @@ class AppointmentController extends Controller
                 $appointment->save();
                 $this->syncAppointmentServices($appointment, $services);
                 if (! $appointment->invoice) {
-                    $this->syncAppointmentParticipants($appointment, $validated, $services);
+                    if ($structureChanged) {
+                        $this->syncAppointmentParticipants($appointment, $validated, $services);
+                    } else {
+                        foreach ($validated['participants'] ?? [] as $index => $participantData) {
+                            $appointment->participants()->where('position', $index + 1)->update([
+                                'name' => $participantData['name'] ?: ($index === 0 ? $validated['full_name'] : 'Client '.($index + 1)),
+                            ]);
+                        }
+                    }
                 }
                 $this->syncPackageConsumption($appointment, $oldStatus);
                 $this->syncServiceAssignments(
@@ -550,16 +591,56 @@ class AppointmentController extends Controller
         ]);
     }
 
+    public function updateServiceAssignment(Request $request, Appointment $appointment, int $participant, int $service)
+    {
+        $validated = $request->validate([
+            'staff_ids' => 'present|array',
+            'staff_ids.*' => 'integer|distinct|exists:users,id',
+        ]);
+
+        abort_unless(in_array(Auth::user()->role, ['admin', 'management', 'reception'], true), 403);
+        abort_unless($this->areStaffMembers($validated['staff_ids']), 422, 'Selected user is not a staff member.');
+
+        $participantModel = $appointment->participants()->whereKey($participant)->firstOrFail();
+        abort_unless($participantModel->services()->where('services.id', $service)->exists(), 404);
+
+        DB::transaction(function () use ($appointment, $participantModel, $service, $validated) {
+            AppointmentServiceAssignment::where([
+                'appointment_participant_id' => $participantModel->id,
+                'service_id' => $service,
+            ])->delete();
+
+            foreach ($validated['staff_ids'] as $staffId) {
+                AppointmentServiceAssignment::create([
+                    'appointment_participant_id' => $participantModel->id,
+                    'service_id' => $service,
+                    'user_id' => $staffId,
+                ]);
+            }
+
+            $this->syncAssignedStaff($appointment, $appointment->serviceAssignments()->pluck('user_id')->unique()->values()->all());
+        });
+
+        $assigned = User::whereIn('id', $validated['staff_ids'])->orderBy('name')->get(['id', 'name']);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Staff assignment saved.',
+            'staff' => $assigned,
+            'appointment_staff' => $appointment->fresh()->assigned_staff_names,
+        ]);
+    }
+
     public function updateServiceStatus(Request $request, Appointment $appointment, int $participant, int $service)
     {
         $validated = $request->validate([
-            'status' => 'required|in:scheduled,completed,not_completed',
+            'status' => 'required|in:scheduled,in_progress,completed,not_completed',
             'scheduled_date' => 'nullable|required_if:status,scheduled|date|after_or_equal:today',
-            'scheduled_time' => 'nullable|required_if:status,scheduled|date_format:H:i',
+            'scheduled_time' => ['nullable', 'required_if:status,scheduled', 'date_format:H:i'],
             'notes' => 'nullable|string|max:500',
         ]);
 
-        abort_unless(in_array($appointment->status, ['confirmed', 'completed'], true), 422, 'Confirm the appointment before updating individual services.');
+        abort_unless(in_array($appointment->status, ['confirmed', 'in_progress', 'completed'], true), 422, 'Confirm the appointment before updating individual services.');
 
         $participantModel = $appointment->participants()->whereKey($participant)->firstOrFail();
         $line = AppointmentParticipantService::where('appointment_participant_id', $participantModel->id)
@@ -577,13 +658,69 @@ class AppointmentController extends Controller
         if ($validated['status'] === 'completed' && $serviceModel->requires_consent && ! $appointment->consentForm()->exists()) {
             return response()->json(['success' => false, 'message' => 'Client consent must be signed before completing this service.'], 422);
         }
-        if ($validated['status'] === 'scheduled' && $line->status !== 'not_completed') {
-            return response()->json(['success' => false, 'message' => 'Only a service marked Not completed can be rescheduled.'], 422);
+        if ($validated['status'] === 'scheduled' && ! in_array($line->status, ['scheduled', 'in_progress', 'not_completed'], true)) {
+            return response()->json(['success' => false, 'message' => 'A completed service cannot be rescheduled.'], 422);
+        }
+        if ($validated['status'] === 'scheduled' && $this->confirmedCountForDate($validated['scheduled_date']) + 1 > self::DAILY_CONFIRMED_LIMIT) {
+            return response()->json(['success' => false, 'message' => 'The selected date is already fully booked.'], 422);
         }
 
         $oldStatus = $appointment->status;
         $fromStatus = $line->status;
-        DB::transaction(function () use ($validated, $appointment, $line, $fromStatus, $oldStatus, $user) {
+        $newAppointmentId = DB::transaction(function () use ($validated, $appointment, $participantModel, $serviceModel, $service, $line, $fromStatus, $oldStatus, $user) {
+            if ($validated['status'] === 'scheduled') {
+                $price = (float) $line->price_at_booking;
+                $newAppointment = Appointment::create([
+                    'full_name' => $participantModel->display_name,
+                    'contact_number' => $appointment->contact_number,
+                    'email' => $appointment->email,
+                    'party_size' => 1,
+                    'client_id' => $appointment->client_id,
+                    'service_id' => $service,
+                    'service_package_id' => $appointment->service_package_id,
+                    'price_at_booking' => $price,
+                    'date' => $validated['scheduled_date'],
+                    'time' => $validated['scheduled_time'],
+                    'notes' => 'Rescheduled from appointment #'.$appointment->id.($validated['notes'] ?? '' ? ' — '.$validated['notes'] : ''),
+                    'status' => 'confirmed',
+                    'booking_type' => 'rescheduled',
+                ]);
+                $newAppointment->services()->sync([$service => ['price_at_booking' => $price]]);
+                $newParticipant = $newAppointment->participants()->create(['name' => $participantModel->display_name, 'position' => 1]);
+                $newParticipant->services()->sync([$service => [
+                    'price_at_booking' => $price,
+                    'status' => 'scheduled',
+                    'scheduled_date' => $validated['scheduled_date'],
+                    'scheduled_time' => $validated['scheduled_time'],
+                ]]);
+                $line->status = 'rescheduled';
+                $line->scheduled_date = $validated['scheduled_date'];
+                $line->scheduled_time = $validated['scheduled_time'];
+                $line->rescheduled_to_appointment_id = $newAppointment->id;
+                $line->increment('reschedule_count');
+                $line->save();
+                AppointmentServiceAssignment::where([
+                    'appointment_participant_id' => $participantModel->id,
+                    'service_id' => $service,
+                ])->delete();
+                $this->syncAssignedStaff($appointment, $appointment->serviceAssignments()->pluck('user_id')->unique()->values()->all());
+                DB::table('appointment_service_status_logs')->insert([
+                    'appointment_participant_service_id' => $line->id,
+                    'user_id' => $user->id,
+                    'from_status' => $fromStatus,
+                    'to_status' => 'rescheduled',
+                    'scheduled_date' => $validated['scheduled_date'],
+                    'scheduled_time' => $validated['scheduled_time'],
+                    'notes' => $validated['notes'] ?? null,
+                    'created_at' => now(), 'updated_at' => now(),
+                ]);
+
+                $this->syncAppointmentStatusFromServices($appointment);
+                $this->syncPackageConsumption($appointment, $oldStatus);
+
+                return $newAppointment->id;
+            }
+
             $line->status = $validated['status'];
             $line->completed_at = $validated['status'] === 'completed' ? now() : null;
             if ($validated['status'] === 'scheduled') {
@@ -605,12 +742,10 @@ class AppointmentController extends Controller
                 'updated_at' => now(),
             ]);
 
-            $allCompleted = ! AppointmentParticipantService::whereHas(
-                'participant', fn ($query) => $query->where('appointment_id', $appointment->id)
-            )->where('status', '!=', 'completed')->exists();
-            $appointment->status = $allCompleted ? 'completed' : 'confirmed';
-            $appointment->save();
+            $this->syncAppointmentStatusFromServices($appointment);
             $this->syncPackageConsumption($appointment, $oldStatus);
+
+            return null;
         });
 
         if ($oldStatus !== 'completed' && $appointment->fresh()->status === 'completed') {
@@ -621,6 +756,7 @@ class AppointmentController extends Controller
             'success' => true,
             'message' => $validated['status'] === 'scheduled' ? 'Service rescheduled successfully.' : 'Service status updated.',
             'appointment_status' => $appointment->fresh()->status,
+            'new_appointment_id' => $newAppointmentId,
         ]);
     }
 
@@ -858,7 +994,7 @@ class AppointmentController extends Controller
     {
         return Appointment::query()
             ->whereDate('date', $date)
-            ->where('status', 'confirmed')
+            ->whereIn('status', ['confirmed', 'in_progress'])
             ->where(function ($query) {
                 $query->where('booking_type', 'online')
                     ->orWhereNull('booking_type');
@@ -978,6 +1114,22 @@ class AppointmentController extends Controller
     {
         $userIds = array_values(array_unique(array_map('intval', $userIds)));
         $appointment->assignedStaffMembers()->sync($userIds);
+    }
+
+    private function syncAppointmentStatusFromServices(Appointment $appointment): void
+    {
+        $lines = AppointmentParticipantService::whereHas(
+            'participant', fn ($query) => $query->where('appointment_id', $appointment->id)
+        )->pluck('status');
+
+        $hasActive = $lines->contains(fn ($status) => in_array($status, ['scheduled', 'in_progress', 'not_completed'], true));
+        $hasInProgress = $lines->contains('in_progress');
+        $hasCompleted = $lines->contains('completed');
+
+        $appointment->status = $hasActive
+            ? ($hasInProgress ? 'in_progress' : 'confirmed')
+            : ($hasCompleted ? 'completed' : 'cancelled');
+        $appointment->save();
     }
 
     private function syncServiceAssignments(Appointment $appointment, array $assignments, ?array $fallbackStaffIds = null): void

@@ -10,7 +10,7 @@ class AppointmentParticipantService extends Model
 
     protected $fillable = [
         'appointment_participant_id', 'service_id', 'price_at_booking', 'status',
-        'scheduled_date', 'scheduled_time', 'reschedule_count', 'completed_at',
+        'scheduled_date', 'scheduled_time', 'reschedule_count', 'rescheduled_to_appointment_id', 'completed_at',
     ];
 
     protected $casts = [
@@ -27,5 +27,10 @@ class AppointmentParticipantService extends Model
     public function service()
     {
         return $this->belongsTo(Service::class)->withTrashed();
+    }
+
+    public function rescheduledAppointment()
+    {
+        return $this->belongsTo(Appointment::class, 'rescheduled_to_appointment_id');
     }
 }

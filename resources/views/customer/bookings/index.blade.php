@@ -98,7 +98,7 @@
                 <div id="customerAdditionalParticipants" class="space-y-3"></div>
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div><label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Date</label><input type="date" name="date" min="{{ now()->toDateString() }}" value="{{ old('date') }}" class="theme-field px-3 py-2.5" required></div>
-                    <div><label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Time</label><select name="time" class="theme-field px-3 py-2.5" required><option value="">Select time</option>@foreach($onlineTimeSlots as $slot)<option value="{{ $slot }}">{{ \Carbon\Carbon::createFromFormat('H:i', $slot)->format('g:i A') }}</option>@endforeach</select></div>
+                    <div><label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Time</label><select name="time" class="theme-field px-3 py-2.5" required><option value="">Select time</option>@for($minutes = 0; $minutes < 1440; $minutes += 30) @php($slot = sprintf('%02d:%02d', intdiv($minutes, 60), $minutes % 60)) <option value="{{ $slot }}">{{ \Carbon\Carbon::createFromFormat('H:i', $slot)->format('g:i A') }}</option>@endfor</select></div>
                 </div>
                 <div><label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Special requests <span class="font-normal">(optional)</span></label><textarea name="notes" rows="3" class="theme-field resize-none px-3 py-2.5">{{ old('notes') }}</textarea></div>
 

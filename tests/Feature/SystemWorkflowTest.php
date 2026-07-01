@@ -314,7 +314,7 @@ it('tracks each service result and reschedules only unfinished services', functi
     expect($appointment->fresh()->status)->toBe('confirmed');
 
     $newDate = now()->addDays(3)->toDateString();
-    $this->actingAs($reception)->patchJson($route, [
+    $response = $this->actingAs($reception)->patchJson($route, [
         'status' => 'scheduled',
         'scheduled_date' => $newDate,
         'scheduled_time' => '14:30',
@@ -323,13 +323,147 @@ it('tracks each service result and reschedules only unfinished services', functi
 
     $line = \App\Models\AppointmentParticipantService::where('appointment_participant_id', $participant->id)
         ->where('service_id', $service->id)->firstOrFail();
-    expect($line->status)->toBe('scheduled')
+    expect($line->status)->toBe('rescheduled')
         ->and($line->scheduled_date->toDateString())->toBe($newDate)
         ->and($line->reschedule_count)->toBe(1);
 
-    $this->actingAs($reception)->patchJson($route, ['status' => 'completed'])->assertOk();
-    expect($appointment->fresh()->status)->toBe('completed');
+    $newAppointment = Appointment::with('participants.services')->findOrFail($response->json('new_appointment_id'));
+    $newParticipant = $newAppointment->participants->first();
+    $this->actingAs($reception)->patchJson(route('appointments.services.status', [
+        $newAppointment, $newParticipant->id, $service->id,
+    ]), ['status' => 'completed'])->assertOk();
+    expect($appointment->fresh()->status)->toBe('cancelled')
+        ->and($newAppointment->fresh()->status)->toBe('completed');
     $this->assertDatabaseCount('appointment_service_status_logs', 3);
+});
+
+it('saves one service staff assignment from the compact editor', function () {
+    $reception = systemUser('reception');
+    $staff = systemUser('staff');
+    $service = systemService(['name' => 'Compact Assignment']);
+    $appointment = Appointment::create([
+        'full_name' => 'Assignment Client', 'contact_number' => '09170001111',
+        'service_id' => $service->id, 'date' => now()->toDateString(),
+        'time' => '10:00', 'status' => 'confirmed',
+    ]);
+    $appointment->services()->sync([$service->id => ['price_at_booking' => $service->price]]);
+    $participant = $appointment->participants()->create(['name' => 'Assignment Client', 'position' => 1]);
+    $participant->services()->sync([$service->id => ['price_at_booking' => $service->price]]);
+
+    $this->actingAs($reception)->patchJson(route('appointments.services.assignment', [
+        $appointment, $participant->id, $service->id,
+    ]), ['staff_ids' => [$staff->id]])->assertOk()->assertJson(['success' => true]);
+
+    expect($participant->serviceAssignments()->pluck('user_id')->all())->toBe([$staff->id])
+        ->and($appointment->assignedStaffMembers()->pluck('users.id')->all())->toBe([$staff->id]);
+});
+
+it('allows one staff member to be assigned to overlapping client services', function () {
+    $reception = systemUser('reception');
+    $staff = systemUser('staff');
+    $service = systemService(['name' => 'Concurrent Assignment']);
+    $appointments = collect(['First Client', 'Second Client'])->map(function ($name, $index) use ($service) {
+        $appointment = Appointment::create([
+            'full_name' => $name, 'contact_number' => '0917000444'.$index,
+            'service_id' => $service->id, 'date' => now()->toDateString(),
+            'time' => '10:00', 'status' => 'confirmed',
+        ]);
+        $appointment->services()->sync([$service->id => ['price_at_booking' => $service->price]]);
+        $participant = $appointment->participants()->create(['name' => $name, 'position' => 1]);
+        $participant->services()->sync([$service->id => ['price_at_booking' => $service->price]]);
+
+        return [$appointment, $participant];
+    });
+
+    foreach ($appointments as [$appointment, $participant]) {
+        $this->actingAs($reception)->patchJson(route('appointments.services.assignment', [
+            $appointment, $participant->id, $service->id,
+        ]), ['staff_ids' => [$staff->id]])->assertOk();
+    }
+
+    expect($staff->assignedAppointments()->count())->toBe(2);
+});
+
+it('reschedules a scheduled service in one request', function () {
+    $reception = systemUser('reception');
+    $staff = systemUser('staff');
+    $service = systemService(['name' => 'Direct Reschedule']);
+    $appointment = Appointment::create([
+        'full_name' => 'Reschedule Client', 'contact_number' => '09170002222',
+        'service_id' => $service->id, 'date' => now()->toDateString(),
+        'time' => '10:00', 'status' => 'confirmed',
+    ]);
+    $appointment->services()->sync([$service->id => ['price_at_booking' => $service->price]]);
+    $participant = $appointment->participants()->create(['name' => 'Reschedule Client', 'position' => 1]);
+    $participant->services()->sync([$service->id => ['price_at_booking' => $service->price]]);
+    \App\Models\AppointmentServiceAssignment::create([
+        'appointment_participant_id' => $participant->id, 'service_id' => $service->id, 'user_id' => $staff->id,
+    ]);
+    $appointment->assignedStaffMembers()->sync([$staff->id]);
+    $newDate = now()->addDays(2)->toDateString();
+    $statusRoute = route('appointments.services.status', [$appointment, $participant->id, $service->id]);
+
+    $this->actingAs($reception)->patchJson($statusRoute, ['status' => 'in_progress'])
+        ->assertOk()->assertJson(['success' => true]);
+    expect(\App\Models\AppointmentParticipantService::where('appointment_participant_id', $participant->id)->value('status'))
+        ->toBe('in_progress')
+        ->and($appointment->fresh()->status)->toBe('in_progress');
+
+    $response = $this->actingAs($reception)->patchJson($statusRoute, [
+        'status' => 'scheduled', 'scheduled_date' => $newDate, 'scheduled_time' => '13:30'])
+        ->assertOk()->assertJson(['success' => true]);
+
+    $line = \App\Models\AppointmentParticipantService::where('appointment_participant_id', $participant->id)->firstOrFail();
+    $newAppointment = Appointment::findOrFail($response->json('new_appointment_id'));
+    expect($line->status)->toBe('rescheduled')
+        ->and($line->rescheduled_to_appointment_id)->toBe($newAppointment->id)
+        ->and($line->scheduled_date->toDateString())->toBe($newDate)
+        ->and(substr((string) $line->scheduled_time, 0, 5))->toBe('13:30')
+        ->and($line->reschedule_count)->toBe(1)
+        ->and($newAppointment->date)->toBe($newDate)
+        ->and(substr((string) $newAppointment->time, 0, 5))->toBe('13:30')
+        ->and($newAppointment->status)->toBe('confirmed')
+        ->and($participant->serviceAssignments()->count())->toBe(0)
+        ->and($newAppointment->booking_type)->toBe('rescheduled')
+        ->and($newAppointment->assignedStaffMembers()->pluck('users.id')->all())->toBe([]);
+});
+
+it('bills completed services separately from a newly rescheduled appointment', function () {
+    $reception = systemUser('reception');
+    $finishedService = systemService(['name' => 'Finished Service', 'price' => 400]);
+    $movedService = systemService(['name' => 'Moved Service', 'price' => 600]);
+    $appointment = Appointment::create([
+        'full_name' => 'Split Service Client', 'contact_number' => '09170003333',
+        'service_id' => $finishedService->id, 'date' => now()->toDateString(),
+        'time' => '10:00', 'status' => 'confirmed', 'price_at_booking' => 1000,
+    ]);
+    $appointment->services()->sync([
+        $finishedService->id => ['price_at_booking' => 400], $movedService->id => ['price_at_booking' => 600],
+    ]);
+    $participant = $appointment->participants()->create(['name' => 'Split Service Client', 'position' => 1]);
+    $participant->services()->sync([
+        $finishedService->id => ['price_at_booking' => 400], $movedService->id => ['price_at_booking' => 600],
+    ]);
+
+    $this->actingAs($reception)->patchJson(route('appointments.services.status', [
+        $appointment, $participant->id, $finishedService->id,
+    ]), ['status' => 'in_progress'])->assertOk();
+    $response = $this->actingAs($reception)->patchJson(route('appointments.services.status', [
+        $appointment, $participant->id, $movedService->id,
+    ]), ['status' => 'scheduled', 'scheduled_date' => now()->addDay()->toDateString(), 'scheduled_time' => '11:00'])
+        ->assertOk();
+
+    $newAppointment = Appointment::findOrFail($response->json('new_appointment_id'));
+    expect($appointment->fresh()->status)->toBe('in_progress')
+        ->and(\App\Models\AppointmentParticipantService::where('appointment_participant_id', $participant->id)->where('service_id', $finishedService->id)->value('status'))->toBe('in_progress');
+
+    $this->actingAs($reception)->patchJson(route('appointments.services.status', [
+        $appointment, $participant->id, $finishedService->id,
+    ]), ['status' => 'completed'])->assertOk();
+
+    expect($appointment->fresh()->status)->toBe('completed')
+        ->and($appointment->fresh('participants.services')->services_total)->toBe(400.0)
+        ->and($newAppointment->fresh('participants.services')->services_total)->toBe(600.0);
 });
 
 it('prevents staff from viewing or charging appointments assigned to someone else', function () {
@@ -391,6 +525,24 @@ it('allows reception to create a walk-in appointment without staff assignment', 
         ->toBe('confirmed')
         ->and($appointment->booking_type)->toBe('walk-in')
         ->and($appointment->assignedStaffMembers()->count())->toBe(0);
+});
+
+it('allows a walk-in client to select multiple services', function () {
+    $reception = systemUser('reception');
+    $firstService = systemService(['name' => 'Walk-in Service One']);
+    $secondService = systemService(['name' => 'Walk-in Service Two']);
+
+    $this->actingAs($reception)->postJson(route('appointments.walkin.store'), [
+        'full_name' => 'Multi Walk-in Client',
+        'contact_number' => '09170005555',
+        'service_ids' => [$firstService->id, $secondService->id],
+        'date' => now()->toDateString(),
+        'time' => '10:30',
+    ])->assertOk()->assertJson(['success' => true]);
+
+    $appointment = Appointment::firstWhere('full_name', 'Multi Walk-in Client');
+    expect($appointment->services()->pluck('services.id')->all())
+        ->toEqualCanonicalizing([$firstService->id, $secondService->id]);
 });
 
 it('processes payment and displays receipt for a completed appointment', function () {
@@ -473,9 +625,13 @@ it('links package appointments and consumes sessions only when completed', funct
         ->and($package->used_sessions)->toBe(0);
 
     $this->actingAs($reception)->postJson(route('appointments.updateStatus', $first->id), [
-        'status' => 'completed',
+        'status' => 'confirmed',
         'assigned_staff_ids' => [],
     ])->assertOk();
+    $first->load('participants.services');
+    $this->actingAs($reception)->patchJson(route('appointments.services.status', [
+        $first, $first->participants->first()->id, $service->id,
+    ]), ['status' => 'completed'])->assertOk();
 
     expect($package->fresh()->used_sessions)->toBe(1);
 
@@ -495,10 +651,10 @@ it('links package appointments and consumes sessions only when completed', funct
         ->and((float) $second->price_at_booking)->toBe(0.0)
         ->and($package->fresh()->used_sessions)->toBe(1);
 
-    $this->actingAs($reception)->postJson(route('appointments.updateStatus', $second->id), [
-        'status' => 'completed',
-        'assigned_staff_ids' => [],
-    ])->assertOk();
+    $second->load('participants.services');
+    $this->actingAs($reception)->patchJson(route('appointments.services.status', [
+        $second, $second->participants->first()->id, $service->id,
+    ]), ['status' => 'completed'])->assertOk();
 
     $package = $package->fresh();
     expect($package->used_sessions)->toBe(2)
@@ -561,6 +717,43 @@ it('allows management to view reports and customer service history', function ()
         ->get(route('reports.customer-services'))
         ->assertOk()
         ->assertSee('Report Client');
+});
+
+it('counts a secondary group participant as an independent returning client', function () {
+    $service = systemService(['name' => 'Group Client Service', 'price' => 600]);
+    $management = systemUser('management');
+
+    foreach (['09:00', '11:00'] as $time) {
+        $appointment = Appointment::create([
+            'full_name' => 'Primary Group Client',
+            'contact_number' => '09201234567',
+            'service_id' => $service->id,
+            'party_size' => 2,
+            'date' => now()->toDateString(),
+            'time' => $time,
+            'status' => 'completed',
+            'booking_type' => 'online',
+        ]);
+
+        foreach (['Primary Group Client', 'Secondary Group Client'] as $position => $name) {
+            $participant = $appointment->participants()->create([
+                'name' => $name,
+                'position' => $position + 1,
+            ]);
+            $participant->services()->attach($service->id, ['price_at_booking' => 600]);
+        }
+    }
+
+    $this->actingAs($management)
+        ->get(route('reports.customer-services'))
+        ->assertOk()
+        ->assertSee('Secondary Group Client')
+        ->assertSee('Returning client')
+        ->assertViewHas('customers', function ($customers) {
+            $secondary = $customers->firstWhere('name', 'Secondary Group Client');
+
+            return $secondary !== null && $secondary['visits'] === 2;
+        });
 });
 
 it('does not copy a client email into a sale that was booked without one', function () {

@@ -149,6 +149,8 @@
             text-align: left;
         }
 
+        #field_date { touch-action: manipulation; cursor: pointer; }
+
         /* Field-level validation states */
         .form-field.field-error {
             border-color: #e05252;
@@ -218,17 +220,17 @@
 <header class="fixed w-full top-0 z-50 bg-[var(--porcelain-mist)]/88 backdrop-blur-xl border-b border-[var(--desert-rock)]/20 shadow-sm">
     <div class="max-w-7xl mx-auto flex items-center justify-between gap-3 px-4 sm:px-6 lg:px-10 py-3">
         <a href="#top" class="flex min-w-0 items-center justify-center sm:justify-start" aria-label="Martinis and Manicures home">
-            <img src="{{ asset('images/martinis-logo-white.png') }}"
+            <img src="{{ asset('images/martinis-logo.png') }}"
                  alt="Martinis and Manicures"
                  class="site-logo">
         </a>
 
         <nav class="flex items-center justify-end gap-3 sm:gap-6 text-[11px] sm:text-sm">
-            <a href="#services" class="hidden text-[var(--feather-white)] hover:text-[var(--creamed-oat)] transition whitespace-nowrap sm:inline">Services</a>
-            <a href="#gallery"  class="hidden text-[var(--feather-white)] hover:text-[var(--creamed-oat)] transition whitespace-nowrap sm:inline">Gallery</a>
-            <a href="#location" class="hidden text-[var(--feather-white)] hover:text-[var(--creamed-oat)] transition whitespace-nowrap sm:inline">Location</a>
+            <a href="#services" class="hidden text-black hover:text-[var(--creamed-oat)] transition whitespace-nowrap sm:inline">Services</a>
+            <a href="#gallery"  class="hidden text-black hover:text-[var(--creamed-oat)] transition whitespace-nowrap sm:inline">Gallery</a>
+            <a href="#location" class="hidden text-black hover:text-[var(--creamed-oat)] transition whitespace-nowrap sm:inline">Location</a>
             <a href="#book"
-               class="bg-[var(--desert-rock)] hover:bg-[#8f7663] text-[var(--feather-white)]
+               class="bg-[var(--desert-rock)] hover:bg-[#8f7663] text-black
                       px-3.5 sm:px-5 py-2 rounded-full transition whitespace-nowrap font-bold shrink-0">
                 Book
             </a>
@@ -503,7 +505,8 @@
         2nd Floor, Alvarez Building<br>
         Above FICOBank<br>
         Corner Burgos & Luna Street<br>
-        Brgy. Quirino, Solano, Nueva Vizcaya 3709
+        Brgy. Quirino, Solano, Nueva Vizcaya 3709<br>
+        Parking is available for clients at the back of the building. Please inform the staff if you need assistance with parking.
     </p>
 </div>
             </div>
@@ -596,12 +599,12 @@
             @csrf
 
             <div class="mb-6">
-                <div class="flex items-center justify-between text-[11px] font-semibold text-[var(--muted)]"><span>Details</span><span>Clients</span><span>Schedule</span><span>Review</span></div>
-                <div class="mt-2 h-2 overflow-hidden rounded-full bg-[var(--creamed-oat)]"><div id="bookingStepProgress" class="h-full w-1/4 rounded-full bg-[var(--desert-rock)] transition-all duration-300"></div></div>
-                <p id="bookingStepTitle" class="mt-4 text-center text-sm font-semibold text-[var(--ink)]">Step 1 of 4 — Your details</p>
+                <div class="flex items-center justify-between text-[11px] font-semibold text-[var(--muted)]"><span>Services</span><span>Schedule</span><span>Confirm</span></div>
+                <div class="mt-2 h-2 overflow-hidden rounded-full bg-[var(--creamed-oat)]"><div id="bookingStepProgress" class="h-full w-1/3 rounded-full bg-[var(--desert-rock)] transition-all duration-300"></div></div>
+                <p id="bookingStepTitle" class="mt-4 text-center text-sm font-semibold text-[var(--ink)]">Step 1 of 3 — Choose services</p>
             </div>
 
-            <div data-booking-step="1" class="space-y-5">
+            <div data-booking-step="3" class="hidden space-y-5">
 
             <div class="grid gap-4 sm:grid-cols-2">
                 {{-- Full name --}}
@@ -652,7 +655,7 @@
                     'session_count' => (int) $service->session_count,
                 ])->values();
             @endphp
-            <div data-booking-step="2" class="hidden flex flex-col gap-5">
+            <div data-booking-step="1" class="flex flex-col gap-5">
             <div class="order-2 min-w-0">
                 <select id="field_service_category" class="hidden" aria-hidden="true">
                     <option value="">Select Service Category</option>
@@ -714,7 +717,7 @@
                 <p id="hint_participant" class="field-hint hidden"></p>
                 <div class="mt-3 grid gap-2 sm:grid-cols-2">
                     <button id="saveAndAddParticipant" type="button" class="hidden rounded-xl border border-[var(--desert-rock)]/35 bg-white px-4 py-3 text-sm font-semibold text-[var(--ink)]">Done &amp; add another client</button>
-                    <button id="finishParticipants" type="button" class="btn-gold rounded-xl px-4 py-3 text-sm font-semibold">Done with clients</button>
+                    <button id="finishParticipants" type="button" class="hidden btn-gold rounded-xl px-4 py-3 text-sm font-semibold">Done with group</button>
                 </div>
                 <div id="participantSummary" class="mt-4 space-y-2"></div>
                 <div id="participantInputs"></div>
@@ -724,13 +727,9 @@
 
             {{-- Date & Time --}}
             <div class="order-1 rounded-2xl border border-[var(--soft-sandstone)]/45 bg-white/45 p-4">
-                <p class="mb-3 text-sm font-semibold text-[var(--ink)]">1. Is this a solo or group booking?</p>
-                <div class="grid grid-cols-2 gap-2">
-                    <button type="button" data-booking-type="solo" aria-pressed="{{ old('party_size', 1) == 1 ? 'true' : 'false' }}" class="booking-type-button rounded-xl border border-[var(--soft-sandstone)] px-4 py-3 text-sm font-semibold">Solo</button>
-                    <button type="button" data-booking-type="group" aria-pressed="{{ old('party_size', 1) > 1 ? 'true' : 'false' }}" class="booking-type-button rounded-xl border border-[var(--soft-sandstone)] px-4 py-3 text-sm font-semibold">Group</button>
-                </div>
+                <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><p class="text-sm font-semibold text-[var(--ink)]">Booking for one client</p><p class="mt-1 text-xs text-[var(--muted)]">Solo booking is selected by default.</p></div><button type="button" data-booking-type="group" aria-pressed="{{ old('party_size', 1) > 1 ? 'true' : 'false' }}" class="booking-type-button rounded-xl border border-[var(--soft-sandstone)] px-4 py-3 text-sm font-semibold">Booking for a group?</button></div>
                 <input type="hidden" id="field_party_size" name="party_size" value="{{ old('party_size', 1) }}">
-                <p class="mt-3 text-xs text-[var(--muted)]">Solo books one client. Group lets you finish one client before adding the next.</p>
+                <p class="mt-3 text-xs text-[var(--muted)]">Group booking lets you choose different services for each client.</p>
             </div>
 
             <div class="order-3 rounded-2xl bg-[var(--creamed-oat)]/45 p-4">
@@ -740,24 +739,28 @@
             </div>
             </div>
 
-            <div data-booking-step="3" class="hidden space-y-5">
+            <div data-booking-step="2" class="hidden space-y-5">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                    <input type="date" id="field_date" name="date"
-                           value="{{ old('date') }}"
-                           min="{{ now()->toDateString() }}"
-                           class="form-field w-full p-4 rounded-xl">
+                    <label for="field_date" class="mb-2 block text-sm font-semibold text-[var(--ink)]">Appointment date</label>
+                    <div class="flex gap-2">
+                        <input type="date" id="field_date" name="date"
+                               value="{{ old('date') }}"
+                               min="{{ now()->toDateString() }}"
+                               class="form-field min-w-0 flex-1 p-4 rounded-xl">
+                        <button type="button" id="openDatePicker" class="btn-gold min-h-14 shrink-0 rounded-xl px-4 text-sm font-semibold" aria-label="Open appointment calendar">Calendar</button>
+                    </div>
                     <p id="hint_date" class="field-hint hidden"></p>
                 </div>
 
                 <div>
+                    <label for="field_time" class="mb-2 block text-sm font-semibold text-[var(--ink)]">Appointment time</label>
                     <select id="field_time" name="time" class="form-field w-full p-4 rounded-xl">
-                        <option value="">Select Time</option>
-                        @foreach($onlineTimeSlots as $slot)
-                            <option value="{{ $slot }}" {{ old('time') == $slot ? 'selected' : '' }}>
-                                {{ \Carbon\Carbon::createFromFormat('H:i', $slot)->format('g:i A') }}
-                            </option>
-                        @endforeach
+                        <option value="">Select time</option>
+                        @for($minutes = 0; $minutes < 1440; $minutes += 30)
+                            @php($slot = sprintf('%02d:%02d', intdiv($minutes, 60), $minutes % 60))
+                            <option value="{{ $slot }}" @selected(old('time') === $slot)>{{ \Carbon\Carbon::createFromFormat('H:i', $slot)->format('g:i A') }}</option>
+                        @endfor
                     </select>
                     <p id="hint_time" class="field-hint hidden"></p>
                 </div>
@@ -776,7 +779,7 @@
             </div>
             </div>
 
-            <div data-booking-step="4" class="hidden space-y-4">
+            <div data-booking-step="3" class="hidden space-y-4">
                 <div class="rounded-2xl border border-[var(--soft-sandstone)]/45 bg-white/55 p-5">
                     <h3 class="text-lg font-semibold text-[var(--ink)]">Review your booking</h3>
                     <div class="mt-4 space-y-3 text-sm">
@@ -788,8 +791,8 @@
                     </div>
                     <div id="wizardReviewParticipantList" class="mt-4 space-y-2 border-t border-[var(--soft-sandstone)]/45 pt-4"></div>
                     <div class="mt-4 grid grid-cols-2 gap-2">
-                        <button type="button" onclick="showBookingStep(1)" class="rounded-xl border border-[var(--soft-sandstone)] px-3 py-2 text-xs font-semibold text-[var(--ink)]">Edit contact</button>
-                        <button type="button" onclick="showBookingStep(3)" class="rounded-xl border border-[var(--soft-sandstone)] px-3 py-2 text-xs font-semibold text-[var(--ink)]">Edit schedule</button>
+                        <button type="button" onclick="showBookingStep(3)" class="rounded-xl border border-[var(--soft-sandstone)] px-3 py-2 text-xs font-semibold text-[var(--ink)]">Edit contact</button>
+                        <button type="button" onclick="showBookingStep(2)" class="rounded-xl border border-[var(--soft-sandstone)] px-3 py-2 text-xs font-semibold text-[var(--ink)]">Edit schedule</button>
                     </div>
                 </div>
             <button type="button" onclick="openConfirmModal()"
@@ -805,22 +808,24 @@
         </form>
         </div>
     </div>
+</section>
+
 {{-- Footer --}}
-<footer class="relative mt-10 bg-[var(--ink)] text-[var(--porcelain-mist)]">
+<footer class="relative overflow-hidden bg-[var(--ink)] text-[var(--porcelain-mist)]">
     <div class="absolute inset-0 bg-gradient-to-b from-[var(--desert-rock)]/10 to-transparent pointer-events-none"></div>
 
-    <div class="relative mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-10">
-        <div class="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="relative mx-auto max-w-7xl px-5 py-10 sm:px-6 sm:py-12 lg:px-10 lg:py-14">
+        <div class="grid grid-cols-1 gap-9 sm:grid-cols-2 sm:gap-x-10 sm:gap-y-12 lg:grid-cols-[1.2fr_.75fr_1.15fr_1fr]">
 
             {{-- Brand --}}
-            <div class="sm:col-span-2 lg:col-span-1">
+            <div class="min-w-0 sm:col-span-2 lg:col-span-1">
                 <img src="{{ asset('images/martinis-logo-white.png') }}"
                      alt="Martinis and Manicures"
-                     class="h-12 w-auto object-contain">
-                <p class="mt-4 max-w-xs text-sm leading-6 text-[var(--soft-sandstone)]">
+                     class="h-10 max-w-full w-auto object-contain sm:h-12">
+                <p class="mt-4 max-w-md text-sm leading-6 text-[var(--soft-sandstone)] lg:max-w-xs">
                     A calm beauty space for nails, body care, and restorative treatments in the heart of Solano, Nueva Vizcaya.
                 </p>
-                <div class="mt-5 inline-flex items-center gap-3 rounded-xl bg-white/5 px-4 py-3">
+                <div class="mt-5 flex max-w-sm items-center gap-3 rounded-xl bg-white/5 px-3 py-3 sm:inline-flex sm:px-4">
                     <img src="{{ asset('images/dot2.png') }}" alt="DOT Accredited" class="h-9 w-auto object-contain">
                     <span class="text-[11px] leading-4 text-[var(--soft-sandstone)]">
                         DOT Accredited<br>Tourism-Compliant Establishment
@@ -829,18 +834,18 @@
             </div>
 
             {{-- Quick links --}}
-            <div>
+            <div class="min-w-0">
                 <h3 class="text-sm font-bold uppercase tracking-[.18em] text-[var(--feather-white)]">Explore</h3>
-                <ul class="mt-4 space-y-3 text-sm text-[var(--soft-sandstone)]">
-                    <li><a href="#services" class="hover:text-[var(--feather-white)] transition">Services</a></li>
-                    <li><a href="#gallery" class="hover:text-[var(--feather-white)] transition">Gallery</a></li>
-                    <li><a href="#location" class="hover:text-[var(--feather-white)] transition">Location</a></li>
-                    <li><a href="#book" class="hover:text-[var(--feather-white)] transition">Book Appointment</a></li>
+                <ul class="mt-4 grid grid-cols-2 gap-x-4 gap-y-1 text-sm text-[var(--soft-sandstone)] sm:block sm:space-y-1">
+                    <li><a href="#services" class="block py-2 transition hover:text-[var(--feather-white)]">Services</a></li>
+                    <li><a href="#gallery" class="block py-2 transition hover:text-[var(--feather-white)]">Gallery</a></li>
+                    <li><a href="#location" class="block py-2 transition hover:text-[var(--feather-white)]">Location</a></li>
+                    <li><a href="#book" class="block py-2 transition hover:text-[var(--feather-white)]">Book Appointment</a></li>
                 </ul>
             </div>
 
             {{-- Contact --}}
-            <div>
+            <div class="min-w-0">
                 <h3 class="text-sm font-bold uppercase tracking-[.18em] text-[var(--feather-white)]">Visit Us</h3>
                 <ul class="mt-4 space-y-3 text-sm text-[var(--soft-sandstone)]">
                     <li>
@@ -848,7 +853,7 @@
                             0919 094 3803
                         </a>
                     </li>
-                    <li class="leading-6">
+                    <li class="break-words leading-6">
                         2nd Floor, Alvarez Building<br>
                         Above FICOBank, Corner Burgos &amp; Luna St.<br>
                         Brgy. Quirino, Solano, Nueva Vizcaya 3709
@@ -864,34 +869,31 @@
             </div>
 
             {{-- Hours & social --}}
-            <div>
+            <div class="min-w-0">
                 <h3 class="text-sm font-bold uppercase tracking-[.18em] text-[var(--feather-white)]">Hours</h3>
                 <ul class="mt-4 space-y-2 text-sm text-[var(--soft-sandstone)]">
-                    <li class="flex justify-between gap-4"><span>Mon – Sat</span><span>9:00 AM – 7:00 PM</span></li>
-                    <li class="flex justify-between gap-4"><span>Sunday</span><span>By appointment</span></li>
+                    <li class="flex flex-wrap justify-between gap-x-4 gap-y-1"><span>Mon &ndash; Sat</span><span class="whitespace-nowrap">9:00 AM &ndash; 7:00 PM</span></li>
+                    <li class="flex flex-wrap justify-between gap-x-4 gap-y-1"><span>Sunday</span><span class="whitespace-nowrap">By appointment</span></li>
                 </ul>
 
                 <h3 class="mt-6 text-sm font-bold uppercase tracking-[.18em] text-[var(--feather-white)]">Follow</h3>
                 <div class="mt-3 flex gap-3">
                     <a href="#" aria-label="Facebook"
-                       class="flex h-9 w-9 items-center justify-center rounded-full bg-white/8 text-sm font-bold transition hover:bg-[var(--desert-rock)]">f</a>
+                       class="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-sm font-bold transition hover:bg-[var(--desert-rock)]">f</a>
                     <a href="#" aria-label="Instagram"
-                       class="flex h-9 w-9 items-center justify-center rounded-full bg-white/8 text-sm font-bold transition hover:bg-[var(--desert-rock)]">ig</a>
+                       class="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-sm font-bold transition hover:bg-[var(--desert-rock)]">ig</a>
                 </div>
             </div>
 
         </div>
 
         {{-- Bottom bar --}}
-        <div class="mt-12 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-6 text-xs text-[var(--soft-sandstone)] sm:flex-row">
-            <p>&copy; {{ now()->year }} Martinis &amp; Manicures. All rights reserved.</p>
-            <p class="flex items-center gap-1">
-                <span class="rounded-full bg-[var(--desert-rock)]/20 px-2.5 py-1 font-semibold text-[var(--creamed-oat)]">🅿 Parking available for clients</span>
-            </p>
+        <div class="mt-10 flex flex-col items-start justify-between gap-4 border-t border-white/10 pt-6 text-xs leading-5 text-[var(--soft-sandstone)] sm:mt-12 sm:flex-row sm:items-center">
+            <p class="text-left">&copy; {{ now()->year }} Martinis &amp; Manicures. All rights reserved.</p>
+            
         </div>
     </div>
 </footer>
-</section>
 
 {{-- Gallery modal --}}
 <div id="galleryModal"
@@ -1151,7 +1153,7 @@ function isFullyBooked(dateStr) {
 
 function updateAvailableTimes() {
     const timeField = document.getElementById('field_time');
-    if (!timeField) return;
+    if (!timeField || !timeField.options) return;
 
     Array.from(timeField.options).forEach((option) => {
         if (!option.value) return;
@@ -1230,8 +1232,9 @@ document.addEventListener('DOMContentLoaded', function () {
             participantState = [participantState[0]];
             currentParticipantIndex = 0;
             isGroupBooking = false;
-            document.querySelectorAll('[data-booking-type]').forEach(button => button.setAttribute('aria-pressed', button.dataset.bookingType === 'solo' ? 'true' : 'false'));
+            document.querySelectorAll('[data-booking-type]').forEach(button => { button.setAttribute('aria-pressed', 'false'); button.textContent = 'Booking for a group?'; });
             document.getElementById('saveAndAddParticipant').classList.add('hidden');
+            document.getElementById('finishParticipants').classList.add('hidden');
             document.getElementById('packageBookingNotice').classList.remove('hidden');
         } else if (changed.checked) {
             document.querySelectorAll('#serviceChoiceGrid .service-choice-input[data-session-count]').forEach(input => {
@@ -1253,7 +1256,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     document.querySelectorAll('[data-booking-type]').forEach(button => button.addEventListener('click', () => {
-        const group = button.dataset.bookingType === 'group';
+        const group = !isGroupBooking;
         if (group) {
             const packageIds = new Set(bookingServiceCatalog.filter(service => Number(service.session_count || 1) > 1).map(service => String(service.id)));
             participantState = participantState.map(participant => ({ ...participant, service_ids: participant.service_ids.filter(id => !packageIds.has(String(id))) }));
@@ -1266,8 +1269,12 @@ document.addEventListener('DOMContentLoaded', function () {
             currentParticipantIndex = 0;
         }
         isGroupBooking = group;
-        document.querySelectorAll('[data-booking-type]').forEach(item => item.setAttribute('aria-pressed', item === button ? 'true' : 'false'));
+        document.querySelectorAll('[data-booking-type]').forEach(item => {
+            item.setAttribute('aria-pressed', group ? 'true' : 'false');
+            item.textContent = group ? 'Use solo booking' : 'Booking for a group?';
+        });
         document.getElementById('saveAndAddParticipant').classList.toggle('hidden', !group);
+        document.getElementById('finishParticipants').classList.toggle('hidden', !group);
         renderParticipantEditor(currentParticipantIndex);
         syncParticipantServices();
         updateBookingEstimate();
@@ -1290,7 +1297,7 @@ document.addEventListener('DOMContentLoaded', function () {
             setHint('hint_participant', 'Add at least one more client for a group booking.', 'error');
             return;
         }
-        showBookingStep(3);
+        showBookingStep(2);
         document.getElementById('book')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
 
@@ -1298,14 +1305,22 @@ document.addEventListener('DOMContentLoaded', function () {
         participantState[0].name = event.target.value.trim();
         syncParticipantServices();
         renderParticipantSummary();
+        if (currentBookingStep === 3) updateWizardReviewV2();
     });
+    ['field_contact', 'field_email'].forEach(id => document.getElementById(id)?.addEventListener('input', () => {
+        if (currentBookingStep === 3) updateWizardReviewV2();
+    }));
     document.getElementById('currentParticipantName')?.addEventListener('input', event => {
         if (currentParticipantIndex > 0) participantState[currentParticipantIndex].name = event.target.value;
         syncParticipantServices();
         renderParticipantSummary();
     });
-    document.querySelectorAll('[data-booking-type]').forEach(button => button.setAttribute('aria-pressed', button.dataset.bookingType === (isGroupBooking ? 'group' : 'solo') ? 'true' : 'false'));
+    document.querySelectorAll('[data-booking-type]').forEach(button => {
+        button.setAttribute('aria-pressed', isGroupBooking ? 'true' : 'false');
+        button.textContent = isGroupBooking ? 'Use solo booking' : 'Booking for a group?';
+    });
     document.getElementById('saveAndAddParticipant').classList.toggle('hidden', !isGroupBooking);
+    document.getElementById('finishParticipants').classList.toggle('hidden', !isGroupBooking);
     renderParticipantEditor(0);
     syncParticipantServices();
     updateBookingEstimate();
@@ -1324,6 +1339,16 @@ document.addEventListener('DOMContentLoaded', function () {
             updateAvailableTimes();
             validateDate();
             validateTime();
+        });
+
+        document.getElementById('openDatePicker')?.addEventListener('click', () => {
+            dateField.focus({ preventScroll: true });
+            try {
+                if (typeof dateField.showPicker === 'function') dateField.showPicker();
+                else dateField.click();
+            } catch (_) {
+                dateField.click();
+            }
         });
     }
 
@@ -1491,22 +1516,22 @@ document.getElementById('field_service')?.addEventListener('change', () => {
 document.getElementById('field_time')?.addEventListener('change', validateTime);
 
 let currentBookingStep = 1;
-const bookingStepTitles = ['Your details', 'Clients and services', 'Date and time', 'Review booking'];
+const bookingStepTitles = ['Choose services', 'Choose schedule', 'Contact and confirm'];
 
 function showBookingStep(step) {
-    currentBookingStep = Math.max(1, Math.min(4, step));
+    currentBookingStep = Math.max(1, Math.min(3, step));
     document.querySelectorAll('[data-booking-step]').forEach(panel => panel.classList.toggle('hidden', Number(panel.dataset.bookingStep) !== currentBookingStep));
-    document.getElementById('bookingStepProgress').style.width = `${currentBookingStep * 25}%`;
-    document.getElementById('bookingStepTitle').textContent = `Step ${currentBookingStep} of 4 — ${bookingStepTitles[currentBookingStep - 1]}`;
+    document.getElementById('bookingStepProgress').style.width = `${currentBookingStep * (100 / 3)}%`;
+    document.getElementById('bookingStepTitle').textContent = `Step ${currentBookingStep} of 3 — ${bookingStepTitles[currentBookingStep - 1]}`;
     document.getElementById('bookingStepBack').classList.toggle('invisible', currentBookingStep === 1);
-    document.getElementById('bookingStepNext').classList.toggle('hidden', currentBookingStep === 2 || currentBookingStep === 4);
-    if (currentBookingStep === 4) updateWizardReviewV2();
+    document.getElementById('bookingStepNext').classList.toggle('hidden', currentBookingStep === 3);
+    if (currentBookingStep === 3) updateWizardReviewV2();
 }
 
 function validateBookingStep(step) {
-    if (step === 1) return validateName() && validateContact() && validateEmail();
-    if (step === 2) return validatePartySize() && validateService();
-    if (step === 3) return validateDate() && validateTime();
+    if (step === 1) return validatePartySize() && validateService();
+    if (step === 2) return validateDate() && validateTime();
+    if (step === 3) return validateName() && validateContact() && validateEmail();
     return true;
 }
 
@@ -1522,7 +1547,7 @@ function updateWizardReviewV2() {
         <button type="button" data-review-edit="${index}" class="text-xs font-semibold text-[var(--desert-rock)]">Edit</button>
     </div>`).join('');
     reviewList.querySelectorAll('[data-review-edit]').forEach(button => button.addEventListener('click', () => {
-        showBookingStep(2);
+        showBookingStep(1);
         renderParticipantEditor(Number(button.dataset.reviewEdit));
     }));
 }
