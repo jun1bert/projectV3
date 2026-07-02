@@ -52,6 +52,7 @@
     </button>
 </div>
 
+@if(false)
 <details class="theme-card mb-6 overflow-hidden rounded-2xl">
     <summary class="flex cursor-pointer list-none items-center justify-between px-5 py-4">
         <div><h3 class="font-semibold text-[var(--ink)]">Consent templates</h3><p class="mt-1 text-xs text-[var(--muted)]">Manage reusable terms. Signed records always keep their original wording.</p></div>
@@ -90,6 +91,7 @@
         </div></div>
     </div>
 </details>
+@endif
 
 @if(session('success'))
 <div role="status" class="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">

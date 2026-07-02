@@ -621,9 +621,9 @@
                 We accept up to <strong>10 confirmed bookings</strong> per day so each client gets proper time and attention.
             </p>
             <div class="mt-6 space-y-3 text-sm text-[var(--muted)]">
-                <p class="rounded-xl bg-[var(--feather-white)]/60 p-4">Choose your service and preferred schedule.</p>
-                <p class="rounded-xl bg-[var(--feather-white)]/60 p-4">Some services may ask for a client signature before booking.</p>
-                <p class="rounded-xl bg-[var(--feather-white)]/60 p-4">Your contact details are used only for appointment coordination and service records.</p>
+                <p class="rounded-xl bg-[var(--feather-white)]/60 p-2">Choose your service and preferred schedule.</p>
+                <p class="rounded-xl bg-[var(--feather-white)]/60 p-2">Some services may ask for a client signature after booking.</p>
+                <p class="rounded-xl bg-[var(--feather-white)]/60 p-2">Your contact details are used only for appointment coordination and service records.</p>
             </div>
         </aside>
 
@@ -878,78 +878,6 @@
     <div class="hidden"></div>
 
     <div class="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-6">
-        <div class="hidden">
-
-            {{-- Brand --}}
-            <div class="min-w-0 sm:col-span-2 lg:col-span-1">
-                <img src="{{ asset('images/martinis-logo-white.png') }}"
-                     alt="Martinis and Manicures"
-                     class="h-10 max-w-full w-auto object-contain sm:h-12">
-                <p class="mt-4 max-w-md text-sm leading-6 text-[var(--soft-sandstone)] lg:max-w-xs">
-                    A calm beauty space for nails, body care, and restorative treatments in the heart of Solano, Nueva Vizcaya.
-                </p>
-                <div class="mt-5 flex max-w-sm items-center gap-3 rounded-xl bg-white/5 px-3 py-3 sm:inline-flex sm:px-4">
-                    <img src="{{ asset('images/dot2.png') }}" alt="DOT Accredited" class="h-9 w-auto object-contain">
-                    <span class="text-[11px] leading-4 text-[var(--soft-sandstone)]">
-                        DOT Accredited<br>Tourism-Compliant Establishment
-                    </span>
-                </div>
-            </div>
-
-            {{-- Quick links --}}
-            <div class="min-w-0">
-                <h3 class="text-sm font-bold uppercase tracking-[.18em] text-[var(--feather-white)]">Explore</h3>
-                <ul class="mt-4 grid grid-cols-2 gap-x-4 gap-y-1 text-sm text-[var(--soft-sandstone)] sm:block sm:space-y-1">
-                    <li><a href="#services" class="block py-2 transition hover:text-[var(--feather-white)]">Services</a></li>
-                    <li><a href="#gallery" class="block py-2 transition hover:text-[var(--feather-white)]">Gallery</a></li>
-                    <li><a href="#location" class="block py-2 transition hover:text-[var(--feather-white)]">Location</a></li>
-                    <li><a href="#book" class="block py-2 transition hover:text-[var(--feather-white)]">Book Appointment</a></li>
-                </ul>
-            </div>
-
-            {{-- Contact --}}
-            <div class="min-w-0">
-                <h3 class="text-sm font-bold uppercase tracking-[.18em] text-[var(--feather-white)]">Visit Us</h3>
-                <ul class="mt-4 space-y-3 text-sm text-[var(--soft-sandstone)]">
-                    <li>
-                        <a href="tel:+639190943803" class="hover:text-[var(--feather-white)] transition">
-                            0919 094 3803
-                        </a>
-                    </li>
-                    <li class="break-words leading-6">
-                        2nd Floor, Alvarez Building<br>
-                        Above FICOBank, Corner Burgos &amp; Luna St.<br>
-                        Brgy. Quirino, Solano, Nueva Vizcaya 3709
-                    </li>
-                    <li>
-                        <a href="https://www.google.com/maps/dir/?api=1&destination=16.514140308362894,121.18155211569338&travelmode=driving"
-                           target="_blank" rel="noopener"
-                           class="hover:text-[var(--feather-white)] transition">
-                            Get Directions →
-                        </a>
-                    </li>
-                </ul>
-            </div>
-
-            {{-- Hours & social --}}
-            <div class="min-w-0">
-                <h3 class="text-sm font-bold uppercase tracking-[.18em] text-[var(--feather-white)]">Hours</h3>
-                <ul class="mt-4 space-y-2 text-sm text-[var(--soft-sandstone)]">
-                    <li class="flex flex-wrap justify-between gap-x-4 gap-y-1"><span>Mon &ndash; Sat</span><span class="whitespace-nowrap">9:00 AM &ndash; 9:00 PM</span></li>
-                    <li class="flex flex-wrap justify-between gap-x-4 gap-y-1"><span>Sunday</span><span class="whitespace-nowrap">9:00 AM &ndash; 9:00 PM</span></li>
-                </ul>
-
-                <h3 class="mt-6 text-sm font-bold uppercase tracking-[.18em] text-[var(--feather-white)]">Follow</h3>
-                <div class="mt-3 flex gap-3">
-                    <a href="#" aria-label="Facebook"
-                       class="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-sm font-bold transition hover:bg-[var(--desert-rock)]">f</a>
-                    <a href="#" aria-label="Instagram"
-                       class="flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-sm font-bold transition hover:bg-[var(--desert-rock)]">ig</a>
-                </div>
-            </div>
-
-        </div>
-
         {{-- Bottom bar --}}
         <div class="text-center text-xs leading-5 text-[var(--soft-sandstone)]">
             <p>&copy; {{ now()->year }} Martinis &amp; Manicures. All rights reserved.</p>

@@ -19,6 +19,14 @@ class ServiceController extends Controller
         return view('services.index', compact('services', 'categories', 'consentTemplates'));
     }
 
+    public function consentTemplates()
+    {
+        $services = Service::orderBy('category')->orderBy('name')->get();
+        $consentTemplates = ConsentTemplate::withCount('services')->orderBy('name')->get();
+
+        return view('consent-templates.index', compact('services', 'consentTemplates'));
+    }
+
     public function store(Request $request)
     {
         $this->authorizeAdmin();

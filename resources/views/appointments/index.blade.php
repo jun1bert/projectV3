@@ -849,7 +849,10 @@
                     <input type="hidden" id="storeConsentSignature">
                     <div class="mt-2 flex justify-between gap-3"><p id="storeConsentHint" class="text-xs text-amber-700"></p><button type="button" onclick="clearStoreConsentSignature()" class="text-xs font-semibold text-[var(--desert-rock)]">Clear signature</button></div>
                 </div>
-                <button type="submit" id="storeConsentSubmit" class="theme-button mt-4 w-full rounded-xl px-4 py-3 text-sm font-semibold">Save this consent</button>
+                <div class="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                    <button type="button" onclick="closeStoreConsent()" class="muted-button rounded-xl px-4 py-3 text-sm font-semibold">Cancel</button>
+                    <button type="submit" id="storeConsentSubmit" class="theme-button rounded-xl px-4 py-3 text-sm font-semibold">Save this consent</button>
+                </div>
             </form>
         </div>
     </div>
@@ -1569,7 +1572,13 @@ function startStoreConsent(event) { event.preventDefault(); storeConsentDrawing 
 function drawStoreConsent(event) { if (!storeConsentDrawing) return; event.preventDefault(); const point = storeConsentPoint(event); storeConsentContext.lineTo(point.x, point.y); storeConsentContext.stroke(); document.getElementById('storeConsentSignature').value = storeConsentCanvas.toDataURL('image/png'); }
 function stopStoreConsent() { storeConsentDrawing = false; }
 function clearStoreConsentSignature() { storeConsentContext?.clearRect(0, 0, storeConsentCanvas.width, storeConsentCanvas.height); document.getElementById('storeConsentSignature').value = ''; }
-function closeStoreConsent() { document.getElementById('storeConsentModal').classList.add('hidden'); setBodyLock(false); clearStoreConsentSignature(); }
+function closeStoreConsent() {
+    document.getElementById('storeConsentModal').classList.add('hidden');
+    document.getElementById('storeConsentAccepted').checked = false;
+    document.getElementById('storeConsentHint').textContent = '';
+    setBodyLock(false);
+    clearStoreConsentSignature();
+}
 storeConsentCanvas?.addEventListener('mousedown', startStoreConsent); storeConsentCanvas?.addEventListener('mousemove', drawStoreConsent); window.addEventListener('mouseup', stopStoreConsent);
 storeConsentCanvas?.addEventListener('touchstart', startStoreConsent, { passive: false }); storeConsentCanvas?.addEventListener('touchmove', drawStoreConsent, { passive: false }); window.addEventListener('touchend', stopStoreConsent);
 
