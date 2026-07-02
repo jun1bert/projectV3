@@ -34,8 +34,8 @@
         </div>
     </form>
 
-    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <button type="button" data-report-target="summaryPanel" class="report-tile theme-card rounded-2xl p-4 text-left transition hover:-translate-y-0.5 hover:shadow-md">
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <button type="button" data-report-target="summaryPanel" class="report-tile is-active theme-card rounded-2xl p-4 text-left transition hover:-translate-y-0.5 hover:shadow-md">
             <p class="text-xs font-bold uppercase tracking-wide text-[var(--muted)]">Total Appointments</p>
             <p class="mt-2 text-2xl font-bold text-[var(--ink)]">{{ $totalAppointments }}</p>
         </button>
@@ -128,7 +128,7 @@
             </a>
         </div>
 
-        <div class="overflow-x-auto">
+        <div class="hidden overflow-x-auto md:block">
             <table class="theme-table min-w-[720px]">
                 <thead>
                     <tr>
@@ -163,6 +163,13 @@
                 </tbody>
             </table>
         </div>
+        <div class="divide-y divide-[rgba(121,94,73,.18)] md:hidden">
+            @forelse($salesRows as $appointment)
+            <article class="p-4"><div class="flex items-start justify-between gap-3"><div class="min-w-0"><p class="font-semibold text-[var(--ink)]">{{ $appointment->full_name }}</p><p class="mt-1 text-xs text-[var(--muted)]">{{ $appointment->date }} at {{ $appointment->formatted_time }}</p></div><strong class="shrink-0 text-sm text-[var(--desert-rock)]">&#8369;{{ number_format($appointment->invoice?->amount_paid ?? 0, 2) }}</strong></div><p class="mt-3 text-sm text-[var(--ink)]">{{ $appointment->service_names }}</p><div class="mt-2 flex flex-wrap gap-2 text-xs text-[var(--muted)]"><span>{{ $appointment->contact_number }}</span><span class="rounded-full bg-[var(--creamed-oat)] px-2 py-0.5">{{ ucfirst($appointment->invoice->payment_method ?? 'unpaid') }}</span></div></article>
+            @empty
+            <p class="p-8 text-center text-sm text-[var(--muted)]">No sales data for this period.</p>
+            @endforelse
+        </div>
     </section>
 
     <section id="clientsPanel" class="report-panel theme-card hidden overflow-hidden rounded-2xl">
@@ -178,7 +185,7 @@
             </a>
         </div>
 
-        <div class="overflow-x-auto">
+        <div class="hidden overflow-x-auto md:block">
             <table class="theme-table min-w-[680px]">
                 <thead>
                     <tr>
@@ -207,6 +214,13 @@
                     @endforelse
                 </tbody>
             </table>
+        </div>
+        <div class="divide-y divide-[rgba(121,94,73,.18)] md:hidden">
+            @forelse($clientRows as $client)
+            <article class="p-4"><div class="flex items-start justify-between gap-3"><div><p class="font-semibold text-[var(--ink)]">{{ $client['name'] }}</p><p class="mt-1 text-xs text-[var(--muted)]">{{ $client['contact'] }}{{ $client['email'] ? ' · '.$client['email'] : '' }}</p></div><strong class="shrink-0 text-sm text-[var(--desert-rock)]">&#8369;{{ number_format($client['total_spent'], 2) }}</strong></div><div class="mt-3 grid grid-cols-2 gap-2 text-xs"><div class="rounded-lg bg-[var(--creamed-oat)]/55 p-2"><span class="text-[var(--muted)]">Visits</span><strong class="ml-1 text-[var(--ink)]">{{ $client['visits'] }}</strong></div><div class="rounded-lg bg-[var(--creamed-oat)]/55 p-2"><span class="text-[var(--muted)]">Last visit</span><strong class="ml-1 text-[var(--ink)]">{{ $client['last_visit'] ?? 'N/A' }}</strong></div></div></article>
+            @empty
+            <p class="p-8 text-center text-sm text-[var(--muted)]">No client data for this period.</p>
+            @endforelse
         </div>
     </section>
 </div>
@@ -249,7 +263,8 @@
 
     .report-tile.is-active {
         border-color: var(--desert-rock);
-        box-shadow: 0 16px 38px rgba(164, 141, 120, .18);
+        background: linear-gradient(145deg, #fff, rgba(230,218,200,.76));
+        box-shadow: 0 18px 42px rgba(77,64,55,.18), inset 4px 0 0 var(--desert-rock);
     }
 </style>
 

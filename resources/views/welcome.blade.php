@@ -7,27 +7,37 @@
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
-    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Allura&family=Cormorant+Garamond:wght@500;600;700&family=Montserrat:wght@500;600;700&display=swap" rel="stylesheet">
 
     <style>
+        @font-face {
+            font-family: 'Priestacy';
+            src: url('{{ asset('Priestacy.otf') }}') format('opentype');
+            font-weight: 400;
+            font-style: normal;
+            font-display: swap;
+        }
+
         :root {
             --desert-rock: #A48D78;
-            --soft-sandstone: #CBB9A4;
-            --creamed-oat: #E6DAC8;
-            --porcelain-mist: #F4F1EA;
+            --soft-sandstone: #BDA78E;
+            --creamed-oat: #DED0BC;
+            --porcelain-mist: #EEE8DE;
             --feather-white: #FAF9F6;
             --ink: #4d4037;
-            --muted: #817267;
+            --muted: #66584E;
         }
 
         body {
-            font-family: 'Organetto', 'Montserrat', Arial, sans-serif;
-            font-weight: 700;
+            font-family: 'Montserrat', Arial, sans-serif;
+            font-weight: 600;
             isolation: isolate;
             background:
-                linear-gradient(135deg, rgba(244,241,234,.98), rgba(230,218,200,.92)),
-                radial-gradient(circle at 12% 8%, rgba(164,141,120,.22), transparent 30%),
-                radial-gradient(circle at 88% 18%, rgba(203,185,164,.30), transparent 34%);
+                linear-gradient(135deg, rgba(235,227,215,.99), rgba(207,190,169,.96)),
+                radial-gradient(circle at 12% 8%, rgba(133,105,81,.28), transparent 30%),
+                radial-gradient(circle at 88% 18%, rgba(178,153,127,.34), transparent 34%);
             color: var(--ink);
         }
 
@@ -38,14 +48,14 @@
             z-index: -1;
             pointer-events: none;
             background:
-                linear-gradient(120deg, transparent 0 18%, rgba(250,249,246,.62) 18% 34%, transparent 34% 100%),
-                radial-gradient(circle at 50% 0%, rgba(250,249,246,.75), transparent 42%);
+                linear-gradient(120deg, transparent 0 18%, rgba(250,249,246,.34) 18% 34%, transparent 34% 100%),
+                radial-gradient(circle at 50% 0%, rgba(250,249,246,.48), transparent 42%);
         }
 
         h1, h2, h3 {
-            font-family: 'Black Mango', 'Cinzel', Georgia, serif;
-            font-weight: 700;
-            letter-spacing: .08em;
+            font-family: 'Cormorant Garamond', Georgia, serif;
+            font-weight: 600;
+            letter-spacing: .035em;
         }
 
         .luxury-title {
@@ -54,7 +64,7 @@
         }
 
         .glass {
-            background: rgba(250,249,246,0.84);
+            background: rgba(246,241,232,.90);
             backdrop-filter: blur(20px);
             border: 1px solid rgba(164,141,120,0.22);
             box-shadow: 0 18px 48px rgba(77,64,55,.10);
@@ -62,16 +72,61 @@
 
         .warm-panel {
             background:
-                linear-gradient(135deg, rgba(250,249,246,.92), rgba(230,218,200,.62)),
-                radial-gradient(circle at 100% 0%, rgba(164,141,120,.14), transparent 34%);
-            border: 1px solid rgba(164,141,120,.22);
+                linear-gradient(135deg, rgba(246,241,232,.94), rgba(208,191,169,.78)),
+                radial-gradient(circle at 100% 0%, rgba(126,96,72,.20), transparent 36%);
+            border: 1px solid rgba(126,96,72,.34);
             box-shadow: 0 20px 56px rgba(77,64,55,.10);
         }
 
-        .section-band {
-            background: rgba(244,241,234,.58);
-            border-block: 1px solid rgba(164,141,120,.12);
+        .cursive-accent { font-family: 'Priestacy', "Segoe Script", cursive; font-weight: 400; letter-spacing: .01em; }
+        .hero-cursive-title {
+            font-family: 'Allura', 'Priestacy', "Segoe Script", cursive;
+            font-size: clamp(3rem, 7.2vw, 6.25rem);
+            font-weight: 400;
+            letter-spacing: .005em;
+            line-height: 1.08;
+            text-wrap: balance;
+            text-shadow: 0 3px 2px rgba(24,18,14,.72), 0 12px 34px rgba(24,18,14,.68);
+            -webkit-text-stroke: .25px rgba(255,255,255,.20);
         }
+        .hero-cursive-tail { color: #f0d99e; }
+        .service-luxe-card { position: relative; isolation: isolate; overflow: hidden; transition: transform .25s ease, box-shadow .25s ease, border-color .25s ease; }
+        .service-luxe-card::before { content: ""; position: absolute; inset: 0 0 auto; height: 4px; background: linear-gradient(90deg, #8f7545, #e2c781 48%, #9d7d3e); }
+        .service-luxe-card::after { content: ""; position: absolute; z-index: -1; width: 9rem; height: 9rem; right: -4rem; bottom: -5rem; border-radius: 999px; background: radial-gradient(circle, rgba(212,175,92,.20), transparent 68%); }
+        .service-luxe-card:hover { transform: translateY(-4px); border-color: rgba(164,141,120,.48); box-shadow: 0 24px 62px rgba(77,64,55,.15); }
+        .service-gold-text { color: #765823; }
+        .service-gold-link { color: #765823; text-decoration-color: rgba(118,88,35,.35); }
+        .service-gold-link:hover { color: #4f3916; }
+        .reveal-section { opacity: 0; transform: translateY(22px); transition: opacity .7s ease, transform .7s ease; }
+        .reveal-section.is-visible { opacity: 1; transform: translateY(0); }
+
+        @media (prefers-reduced-motion: reduce) {
+            .reveal-section { opacity: 1; transform: none; transition: none; }
+            .service-luxe-card { transition: none; }
+        }
+
+        .section-band {
+            background: rgba(185,163,137,.30);
+            border-block: 1px solid rgba(110,83,63,.22);
+        }
+
+        .booking-form-panel {
+            background: linear-gradient(145deg, rgba(205,185,160,.98), rgba(226,211,191,.98));
+            border: 1px solid rgba(85,61,45,.48);
+            box-shadow: 0 26px 68px rgba(72,52,39,.24);
+            backdrop-filter: blur(18px);
+        }
+
+        .booking-form-panel .form-field {
+            background: rgba(255,253,249,.96);
+            border-color: rgba(78,56,41,.54);
+            box-shadow: inset 0 1px 0 rgba(255,255,255,.8);
+        }
+
+        .booking-form-panel .form-field::placeholder { color: rgba(77,64,55,.62); }
+        .booking-form-panel [class*="text-[var(--muted)]"] { color: #625349; }
+        .booking-form-panel [class*="bg-white/"] { background-color: rgba(239,229,214,.82) !important; }
+        .booking-form-panel [class*="border-[var(--soft-sandstone)]"] { border-color: rgba(91,66,49,.38) !important; }
 
         .hero-media {
             background-image:
@@ -217,7 +272,7 @@
 <body id="top" class="relative overflow-x-hidden">
 
 {{-- Header --}}
-<header class="fixed w-full top-0 z-50 bg-[var(--porcelain-mist)]/88 backdrop-blur-xl border-b border-[var(--desert-rock)]/20 shadow-sm">
+<header class="fixed top-0 z-50 w-full border-b border-[var(--desert-rock)]/25 bg-[var(--porcelain-mist)]/92 shadow-[0_8px_30px_rgba(77,64,55,.08)] backdrop-blur-xl">
     <div class="max-w-7xl mx-auto flex items-center justify-between gap-3 px-4 sm:px-6 lg:px-10 py-3">
         <a href="#top" class="flex min-w-0 items-center justify-center sm:justify-start" aria-label="Martinis and Manicures home">
             <img src="{{ asset('images/martinis-logo.png') }}"
@@ -226,13 +281,12 @@
         </a>
 
         <nav class="flex items-center justify-end gap-3 sm:gap-6 text-[11px] sm:text-sm">
-            <a href="#services" class="hidden text-black hover:text-[var(--creamed-oat)] transition whitespace-nowrap sm:inline">Services</a>
-            <a href="#gallery"  class="hidden text-black hover:text-[var(--creamed-oat)] transition whitespace-nowrap sm:inline">Gallery</a>
-            <a href="#location" class="hidden text-black hover:text-[var(--creamed-oat)] transition whitespace-nowrap sm:inline">Location</a>
+            <a href="#services" class="hidden whitespace-nowrap text-[var(--ink)] transition hover:text-[var(--desert-rock)] sm:inline">Services</a>
+            <a href="#gallery"  class="hidden whitespace-nowrap text-[var(--ink)] transition hover:text-[var(--desert-rock)] sm:inline">Gallery</a>
+            <a href="#location" class="hidden whitespace-nowrap text-[var(--ink)] transition hover:text-[var(--desert-rock)] sm:inline">Location</a>
             <a href="#book"
-               class="bg-[var(--desert-rock)] hover:bg-[#8f7663] text-black
-                      px-3.5 sm:px-5 py-2 rounded-full transition whitespace-nowrap font-bold shrink-0">
-                Book
+               class="shrink-0 whitespace-nowrap rounded-full bg-[var(--desert-rock)] px-3.5 py-2 font-bold text-white shadow-md shadow-[#4d4037]/10 transition hover:bg-[#806752] sm:px-5">
+                Book Appointment
             </a>
         </nav>
     </div>
@@ -249,34 +303,26 @@
             <p class="text-[10px] sm:text-xs tracking-[0.28em] uppercase text-[var(--porcelain-mist)]">
                 Martinis and Manicures
             </p>
-            <h1 class="luxury-title mt-5 font-semibold text-[var(--feather-white)]">
-                Beauty is a Ritual,<br>
-                Not a Routine
+            <h1 class="hero-cursive-title mt-5 text-[var(--feather-white)]">
+                <span class="block">Beauty is a Ritual,</span>
+                <span class="hero-cursive-tail mt-1 block">Not a Routine</span>
             </h1>
             <p class="mt-6 max-w-xl text-sm leading-7 text-[var(--porcelain-mist)] sm:text-base">
                 A calm beauty space for nails, body care, and restorative treatments. Reserve your visit online and let the team prepare your service.
             </p>
-            <div class="mt-8 flex flex-col gap-3 sm:flex-row">
-                <a href="#book" class="btn-gold inline-flex justify-center rounded-full px-7 py-3 text-sm transition active:scale-[.98]">
-                    Book Appointment
-                </a>
-                <a href="#gallery" class="inline-flex justify-center rounded-full border border-[var(--feather-white)]/50 bg-[var(--feather-white)]/12 px-7 py-3 text-sm text-[var(--feather-white)] backdrop-blur transition hover:bg-[var(--feather-white)]/20">
-                    View Gallery
-                </a>
-            </div>
 
             {{-- DOT Accreditation Badge --}}
-            <div class="mt-6 inline-flex items-center gap-4 rounded-2xl bg-[var(--feather-white)]/14 backdrop-blur border border-[var(--feather-white)]/25 px-5 py-4">
+            <div class="mt-7 inline-flex max-w-full items-center gap-3 rounded-2xl border border-[var(--feather-white)]/25 bg-[var(--feather-white)]/12 px-4 py-3 backdrop-blur">
                 <img src="{{ asset('images/dot2.png') }}"
                      alt="Department of Tourism Accredited"
-                     class="h-24 w-auto object-contain shrink-0">
+                     class="h-14 w-auto shrink-0 object-contain sm:h-16">
                 <p class="text-xs sm:text-sm leading-5 text-[var(--porcelain-mist)]">
                     DOT Accredited<br>
                     <span class="font-semibold text-[var(--feather-white)]">Tourism-Compliant Establishment</span>
                 </p>
             </div>
 
-            <div class="mt-10 grid max-w-xl grid-cols-1 sm:grid-cols-3 gap-3 text-center text-xs text-[var(--porcelain-mist)]">
+            <div class="mt-8 grid max-w-xl grid-cols-3 gap-2 text-center text-[10px] text-[var(--porcelain-mist)] sm:gap-3 sm:text-xs">
                 <div class="mini-stat rounded-2xl px-3 py-4 backdrop-blur">
                     <strong class="block text-lg text-[var(--feather-white)]">{{ $services->count() }}</strong>
                     Services
@@ -286,7 +332,7 @@
                     Daily slots
                 </div>
                 <div class="mini-stat rounded-2xl px-3 py-4 backdrop-blur">
-                    <strong class="block text-lg text-[var(--feather-white)]">Online/ Walk-In</strong>
+                    <strong class="block text-xs text-[var(--feather-white)] sm:text-sm">Online + Walk-in</strong>
                     Booking
                 </div>
             </div>
@@ -304,8 +350,8 @@
 </section>
 
 {{-- Establishment preview --}}
-<section class="px-4 py-12">
-    <div class="mx-auto grid max-w-7xl gap-4 sm:grid-cols-5">
+<section class="px-4 py-8 sm:px-6 sm:py-10">
+    <div class="mx-auto grid max-w-7xl grid-cols-2 gap-3 sm:grid-cols-5">
         @foreach([
             ['src' => asset('images/image1.jpeg'), 'alt' => 'Main salon and manicure area'],
             ['src' => asset('images/image9.jpeg'), 'alt' => 'Martinis and Manicures reception and refreshment bar'],
@@ -316,15 +362,15 @@
             <img src="{{ $photo['src'] }}"
                  alt="{{ $photo['alt'] }}"
                  loading="lazy"
-                 class="establishment-thumb h-64 w-full rounded-2xl object-cover sm:h-72 lg:h-80">
+                 class="establishment-thumb h-40 w-full rounded-2xl object-cover sm:h-52 lg:h-56 {{ $loop->last ? 'col-span-2 sm:col-span-1' : '' }}">
         @endforeach
     </div>
 </section>
 
 {{-- Services --}}
-<section id="services" class="section-band px-4 py-20">
-    <div class="text-center mb-12">
-        <h2 class="text-3xl font-light">Explore Our Services</h2>
+<section id="services" class="section-band scroll-mt-20 px-4 py-16 sm:px-6 sm:py-20">
+    <div class="mb-10 text-center sm:mb-12">
+        <h2 class="text-3xl font-light">Explore <span class="cursive-accent text-4xl text-[var(--desert-rock)] sm:text-5xl">Our Services</span></h2>
         <p class="text-[var(--muted)] mt-3 text-sm">Choose a category to find the treatment that fits your visit.</p>
     </div>
 
@@ -337,7 +383,7 @@
             <div class="flex gap-2 overflow-x-auto pb-3" role="tablist" aria-label="Service categories">
                 @foreach($servicesByCategory as $category => $categoryServices)
                     <button type="button"
-                            class="service-category-tab shrink-0 rounded-full border px-4 py-2.5 text-sm font-semibold transition {{ $loop->first ? 'border-[var(--desert-rock)] bg-[var(--desert-rock)] text-white' : 'border-[var(--soft-sandstone)] bg-[var(--feather-white)] text-[var(--ink)] hover:bg-[var(--creamed-oat)]' }}"
+                            class="service-category-tab shrink-0 rounded-full border px-4 py-2.5 text-sm font-semibold transition {{ $loop->first ? 'border-[var(--desert-rock)] bg-[var(--desert-rock)] text-white' : 'service-gold-text border-[var(--soft-sandstone)] bg-[var(--feather-white)] hover:bg-[var(--creamed-oat)]' }}"
                             role="tab"
                             aria-selected="{{ $loop->first ? 'true' : 'false' }}"
                             aria-controls="service-category-{{ $loop->index }}"
@@ -354,22 +400,22 @@
                          role="tabpanel">
                     <div class="mb-5 flex items-end justify-between gap-4">
                         <div>
-                            <h3 class="text-2xl">{{ $category }}</h3>
+                            <h3 class="text-2xl text-[var(--ink)]">{{ $category }}</h3>
                             <p class="mt-1 text-sm text-[var(--muted)]">{{ $categoryServices->count() }} service{{ $categoryServices->count() === 1 ? '' : 's' }}</p>
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+                    <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
                         @foreach($categoryServices as $service)
-                            <article class="warm-panel flex min-h-[210px] flex-col rounded-2xl p-6">
+                            <article class="service-luxe-card warm-panel flex min-h-[210px] flex-col rounded-2xl p-6 pt-7">
                                 <div class="flex items-start justify-between gap-4">
-                                    <h4 class="text-xl">{{ $service->name }}</h4>
+                                    <h4 class="service-gold-text text-xl">{{ $service->name }}</h4>
                                     @if($service->requires_consent)
                                         <span class="shrink-0 rounded-full bg-[rgba(164,141,120,.14)] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[var(--desert-rock)]">Consent</span>
                                     @endif
                                 </div>
                                 <div class="mt-2 flex items-center gap-2 text-sm">
-                                    <span class="font-semibold text-[var(--desert-rock)]">&#8369;{{ number_format($service->price, 2) }}</span>
+                                    <span class="service-gold-text font-bold">&#8369;{{ number_format($service->price, 2) }}</span>
                                     <span class="text-[var(--soft-sandstone)]">&bull;</span>
                                     <span class="text-[var(--muted)]">{{ $service->duration ? $service->duration.' mins' : 'No fixed duration' }}</span>
                                     @if($service->session_count > 1)
@@ -383,7 +429,7 @@
                                 <a href="#book"
                                    data-book-service="{{ $service->id }}"
                                    data-book-category="{{ $service->category }}"
-                                   class="mt-auto pt-5 text-sm font-bold text-[var(--desert-rock)] hover:text-[#8f7663]">
+                                   class="service-gold-link mt-auto pt-5 text-sm font-bold underline decoration-1 underline-offset-4">
                                     Book this service
                                 </a>
                             </article>
@@ -398,9 +444,9 @@
 </section>
 
 {{-- Gallery --}}
-<section id="gallery" class="px-4 py-20">
-    <div class="text-center mb-12">
-        <h2 class="text-3xl font-light">Our Space</h2>
+<section id="gallery" class="scroll-mt-20 px-4 py-16 sm:px-6 sm:py-20">
+    <div class="mb-10 text-center sm:mb-12">
+        <h2 class="cursive-accent text-4xl font-light text-[var(--desert-rock)] sm:text-5xl">Our Space</h2>
         <p class="text-[var(--muted)] mt-3 text-sm">A sanctuary of calm and beauty</p>
     </div>
 
@@ -463,7 +509,7 @@
 </section>
 
 {{-- Contact & Location --}}
-<section id="location" class="px-4 py-20">
+<section id="location" class="scroll-mt-20 px-4 py-16 sm:px-6 sm:py-20">
     <div class="mx-auto grid max-w-7xl gap-6 lg:grid-cols-[0.8fr_1.2fr] lg:items-stretch">
 
         {{-- Contact Information --}}
@@ -473,7 +519,7 @@
             </p>
 
             <h2 class="mt-4 text-3xl">
-                Contact & Location
+                Contact &amp; Location
             </h2>
 
             <p class="mt-4 text-sm leading-7 text-[var(--muted)]">
@@ -497,18 +543,26 @@
                 </div>
 
                 <div class="rounded-2xl bg-[var(--feather-white)]/70 p-4">
-    <p class="text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
-        Address
-    </p>
+                    <p class="text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
+                        Address
+                    </p>
 
-    <p class="mt-2 text-sm leading-6 text-[var(--ink)]">
-        2nd Floor, Alvarez Building<br>
-        Above FICOBank<br>
-        Corner Burgos & Luna Street<br>
-        Brgy. Quirino, Solano, Nueva Vizcaya 3709<br>
-        Parking is available for clients at the back of the building. Please inform the staff if you need assistance with parking.
-    </p>
-</div>
+                    <p class="mt-2 text-sm leading-6 text-[var(--ink)]">
+                        2nd Floor, Alvarez Building<br>
+                        Above FICOBank<br>
+                        Corner Burgos &amp; Luna Street<br>
+                        Brgy. Quirino, Solano, Nueva Vizcaya 3709<br>
+                        Parking is available for clients at the back of the building. Please inform the staff if you need assistance with parking.
+                    </p>
+                </div>
+
+                <div class="rounded-2xl border border-[var(--desert-rock)]/25 bg-[var(--creamed-oat)]/75 p-4">
+                    <p class="text-xs font-bold uppercase tracking-wide text-[var(--muted)]">Opening Hours</p>
+                    <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-sm font-semibold text-[var(--ink)]">Open daily</span>
+                        <strong class="service-gold-text text-lg">9:00 AM &ndash; 9:00 PM</strong>
+                    </div>
+                </div>
             </div>
 
             <div class="mt-6 grid gap-3 sm:grid-cols-2">
@@ -558,9 +612,9 @@
 </section>
 
 {{-- Booking --}}
-<section id="book" class="section-band px-4 py-20 pb-28">
-    <div class="mx-auto grid min-w-0 max-w-6xl gap-6 lg:grid-cols-[0.8fr_1.2fr] lg:items-start">
-        <aside class="warm-panel min-w-0 rounded-2xl p-5 sm:p-8">
+<section id="book" class="section-band scroll-mt-20 px-4 py-16 pb-20 sm:px-6 sm:py-20 sm:pb-24">
+    <div id="bookingLayout" class="mx-auto grid min-w-0 gap-6 lg:items-start {{ session('success') ? 'max-w-3xl lg:grid-cols-1' : 'max-w-6xl lg:grid-cols-[0.8fr_1.2fr]' }}">
+        <aside id="reservationInstructions" class="warm-panel min-w-0 rounded-2xl p-5 sm:p-8 {{ session('success') ? 'hidden' : '' }}">
             <p class="text-xs font-bold uppercase tracking-[.22em] text-[var(--desert-rock)]">Reservations</p>
             <h2 class="mt-4 text-3xl">Reserve Your Experience</h2>
             <p class="mt-4 text-sm leading-7 text-[var(--muted)]">
@@ -573,15 +627,24 @@
             </div>
         </aside>
 
-        <div class="glass min-w-0 overflow-hidden rounded-2xl p-4 sm:p-8">
+        <div class="booking-form-panel min-w-0 overflow-hidden rounded-2xl p-4 sm:p-8">
 
-        <h2 class="text-2xl text-center mb-2">Appointment Request</h2>
-        <p class="text-center text-[var(--muted)] text-sm mb-8">Fill out the details below and confirm before sending.</p>
+        <h2 id="bookingFormHeading" class="mb-2 text-center text-2xl {{ session('success') ? 'hidden' : '' }}">Appointment Request</h2>
+        <p id="bookingFormIntro" class="mb-8 text-center text-sm text-[var(--muted)] {{ session('success') ? 'hidden' : '' }}">Fill out the details below and confirm before sending.</p>
 
         {{-- Flash messages --}}
         @if(session('success'))
-            <div class="mb-5 p-4 rounded-xl bg-green-500/20 text-green-700 text-sm">
-                {{ session('success') }}
+            <div id="bookingSuccess" class="rounded-2xl border border-emerald-300 bg-emerald-50 p-6 text-center shadow-lg sm:p-10">
+                <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-600 text-2xl font-bold text-white">✓</div>
+                <p class="mt-5 text-xs font-bold uppercase tracking-[.2em] text-emerald-700">Request received</p>
+                <h2 class="mt-2 text-3xl text-[var(--ink)]">Thank you for booking</h2>
+                <p class="mx-auto mt-4 max-w-lg text-sm leading-7 text-[var(--muted)]">{{ session('success') }} Your request is pending until reception confirms the schedule.</p>
+                <div class="mx-auto mt-6 grid max-w-lg gap-3 text-left text-sm sm:grid-cols-3">
+                    <div class="rounded-xl bg-white p-3"><strong class="block text-[var(--ink)]">1. Review</strong><span class="mt-1 block text-xs text-[var(--muted)]">Reception checks availability.</span></div>
+                    <div class="rounded-xl bg-white p-3"><strong class="block text-[var(--ink)]">2. Confirm</strong><span class="mt-1 block text-xs text-[var(--muted)]">Your booking is confirmed.</span></div>
+                    <div class="rounded-xl bg-white p-3"><strong class="block text-[var(--ink)]">3. Visit</strong><span class="mt-1 block text-xs text-[var(--muted)]">Arrive at your scheduled time.</span></div>
+                </div>
+                <div class="mt-7 flex flex-col justify-center gap-2 sm:flex-row"><a href="#home" class="rounded-xl border border-emerald-300 bg-white px-5 py-3 text-sm font-semibold text-emerald-800">Back to home</a><a href="{{ route('welcome', ['new_booking' => 1]) }}#book" class="rounded-xl bg-[var(--desert-rock)] px-5 py-3 text-sm font-semibold text-white">Book another appointment</a></div>
             </div>
         @endif
 
@@ -595,7 +658,7 @@
             </div>
         @endif
 
-        <form id="bookingForm" method="POST" action="{{ route('appointments.store') }}" class="min-w-0 space-y-5" autocomplete="off" novalidate>
+        <form id="bookingForm" method="POST" action="{{ route('appointments.store') }}" class="min-w-0 space-y-5 {{ session('success') ? 'hidden' : '' }}" autocomplete="off" novalidate>
             @csrf
 
             <div class="mb-6">
@@ -757,7 +820,7 @@
                     <label for="field_time" class="mb-2 block text-sm font-semibold text-[var(--ink)]">Appointment time</label>
                     <select id="field_time" name="time" class="form-field w-full p-4 rounded-xl">
                         <option value="">Select time</option>
-                        @for($minutes = 0; $minutes < 1440; $minutes += 30)
+                        @for($minutes = 9 * 60; $minutes <= 19 * 60; $minutes += 30)
                             @php($slot = sprintf('%02d:%02d', intdiv($minutes, 60), $minutes % 60))
                             <option value="{{ $slot }}" @selected(old('time') === $slot)>{{ \Carbon\Carbon::createFromFormat('H:i', $slot)->format('g:i A') }}</option>
                         @endfor
@@ -811,11 +874,11 @@
 </section>
 
 {{-- Footer --}}
-<footer class="relative overflow-hidden bg-[var(--ink)] text-[var(--porcelain-mist)]">
-    <div class="absolute inset-0 bg-gradient-to-b from-[var(--desert-rock)]/10 to-transparent pointer-events-none"></div>
+<footer class="border-t border-[var(--desert-rock)]/20 bg-[var(--ink)] text-[var(--porcelain-mist)]">
+    <div class="hidden"></div>
 
-    <div class="relative mx-auto max-w-7xl px-5 py-10 sm:px-6 sm:py-12 lg:px-10 lg:py-14">
-        <div class="grid grid-cols-1 gap-9 sm:grid-cols-2 sm:gap-x-10 sm:gap-y-12 lg:grid-cols-[1.2fr_.75fr_1.15fr_1fr]">
+    <div class="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-6">
+        <div class="hidden">
 
             {{-- Brand --}}
             <div class="min-w-0 sm:col-span-2 lg:col-span-1">
@@ -872,8 +935,8 @@
             <div class="min-w-0">
                 <h3 class="text-sm font-bold uppercase tracking-[.18em] text-[var(--feather-white)]">Hours</h3>
                 <ul class="mt-4 space-y-2 text-sm text-[var(--soft-sandstone)]">
-                    <li class="flex flex-wrap justify-between gap-x-4 gap-y-1"><span>Mon &ndash; Sat</span><span class="whitespace-nowrap">9:00 AM &ndash; 7:00 PM</span></li>
-                    <li class="flex flex-wrap justify-between gap-x-4 gap-y-1"><span>Sunday</span><span class="whitespace-nowrap">By appointment</span></li>
+                    <li class="flex flex-wrap justify-between gap-x-4 gap-y-1"><span>Mon &ndash; Sat</span><span class="whitespace-nowrap">9:00 AM &ndash; 9:00 PM</span></li>
+                    <li class="flex flex-wrap justify-between gap-x-4 gap-y-1"><span>Sunday</span><span class="whitespace-nowrap">9:00 AM &ndash; 9:00 PM</span></li>
                 </ul>
 
                 <h3 class="mt-6 text-sm font-bold uppercase tracking-[.18em] text-[var(--feather-white)]">Follow</h3>
@@ -888,8 +951,8 @@
         </div>
 
         {{-- Bottom bar --}}
-        <div class="mt-10 flex flex-col items-start justify-between gap-4 border-t border-white/10 pt-6 text-xs leading-5 text-[var(--soft-sandstone)] sm:mt-12 sm:flex-row sm:items-center">
-            <p class="text-left">&copy; {{ now()->year }} Martinis &amp; Manicures. All rights reserved.</p>
+        <div class="text-center text-xs leading-5 text-[var(--soft-sandstone)]">
+            <p>&copy; {{ now()->year }} Martinis &amp; Manicures. All rights reserved.</p>
             
         </div>
     </div>
@@ -973,6 +1036,22 @@
 </div>
 
 <script>
+/* Subtle section entrance motion */
+const revealSections = document.querySelectorAll('body > section:not(.hero-media)');
+if ('IntersectionObserver' in window && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const revealObserver = new IntersectionObserver((entries, observer) => {
+        entries.forEach(entry => {
+            if (!entry.isIntersecting) return;
+            entry.target.classList.add('is-visible');
+            observer.unobserve(entry.target);
+        });
+    }, { threshold: 0.08, rootMargin: '0px 0px -40px' });
+    revealSections.forEach(section => {
+        section.classList.add('reveal-section');
+        revealObserver.observe(section);
+    });
+}
+
 /* Service category browser */
 const serviceCategoryTabs = document.querySelectorAll('.service-category-tab');
 const serviceCategoryPanels = document.querySelectorAll('.service-category-panel');
@@ -986,6 +1065,7 @@ function showServiceCategory(tab) {
         item.classList.toggle('border-[var(--desert-rock)]', selected);
         item.classList.toggle('bg-[var(--desert-rock)]', selected);
         item.classList.toggle('text-white', selected);
+        item.classList.toggle('service-gold-text', !selected);
         item.classList.toggle('border-[var(--soft-sandstone)]', !selected);
         item.classList.toggle('bg-[var(--feather-white)]', !selected);
         item.classList.toggle('text-[var(--ink)]', !selected);

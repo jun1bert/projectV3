@@ -20,6 +20,10 @@ class AppointmentPaymentController extends Controller
             'client_count' => 'required_if:payment_type,per_client|nullable|integer|min:1',
             'participant_ids' => 'nullable|array|min:1',
             'participant_ids.*' => 'integer|distinct',
+            'add_ons' => 'nullable|array|max:20',
+            'add_ons.*.name' => 'required|string|max:255',
+            'add_ons.*.quantity' => 'required|integer|min:1|max:100',
+            'add_ons.*.unit_price' => 'required|numeric|min:0.01|max:999999.99',
             'notes' => 'nullable|string|max:1000',
         ]);
 
@@ -55,6 +59,21 @@ class AppointmentPaymentController extends Controller
             }
 
             $invoice = Invoice::whereKey($invoice->id)->lockForUpdate()->firstOrFail();
+            $newAddOnTotal = 0;
+            foreach ($request->input('add_ons', []) as $addOn) {
+                $item = $invoice->addOns()->create([
+                    'name' => trim($addOn['name']),
+                    'quantity' => (int) $addOn['quantity'],
+                    'unit_price' => (float) $addOn['unit_price'],
+                ]);
+                $newAddOnTotal += $item->total;
+            }
+            if ($newAddOnTotal > 0) {
+                $addOnTotal = (float) $invoice->addOns()
+                    ->selectRaw('COALESCE(SUM(quantity * unit_price), 0) as aggregate')->value('aggregate');
+                $invoice->grand_total = (float) $invoice->service_total + $addOnTotal;
+                $invoice->save();
+            }
             $balance = $invoice->balance;
             if ($balance <= 0) {
                 return response()->json(['success' => false, 'message' => 'This invoice is already fully paid.'], 422);
@@ -82,7 +101,7 @@ class AppointmentPaymentController extends Controller
                     return [$participant->id => max(0, $participant->total - $paid)];
                 });
                 $clientCount = $selected->count();
-                $amount = (float) $participantAmounts->sum();
+                $amount = (float) $participantAmounts->sum() + $newAddOnTotal;
             } else {
                 $amount = $paymentType === 'partial' ? (float) $request->amount : $balance;
             }

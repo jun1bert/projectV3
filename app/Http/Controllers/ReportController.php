@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Log;
 
 class ReportController extends Controller
 {
+    private const MAX_REPORT_DAYS = 366;
     public function index(Request $request)
     {
         try {
@@ -44,11 +45,13 @@ class ReportController extends Controller
     {
         [$from, $to, $range] = $this->resolveDateRange($request);
         $search = trim((string) $request->query('search', ''));
-        $status = $request->query('status', 'completed');
+        $status = in_array($request->query('status', 'completed'), ['completed', 'confirmed', 'pending', 'cancelled', 'all'], true)
+            ? $request->query('status', 'completed') : 'completed';
 
         $appointmentsQuery = Appointment::with(['client', 'service', 'services', 'participants.services', 'participants.serviceAssignments.staff', 'serviceAssignments.staff', 'assignedStaffMembers', 'invoice'])
             ->whereBetween('date', [$from->toDateString(), $to->toDateString()])
-            ->when($status !== 'all', fn ($query) => $query->where('status', $status))
+            ->when($status === 'confirmed', fn ($query) => $query->whereIn('status', ['confirmed', 'in_progress']))
+            ->when(! in_array($status, ['all', 'confirmed'], true), fn ($query) => $query->where('status', $status))
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($nested) use ($search) {
                     $nested->where('full_name', 'like', "%{$search}%")
@@ -174,7 +177,6 @@ class ReportController extends Controller
         $confirmed = (clone $appointmentsQuery)->whereIn('status', ['confirmed', 'in_progress'])->count();
 
         $totalRevenue = Invoice::query()
-            ->where('status', 'paid')
             ->whereHas('appointment', fn ($query) => $query->whereBetween('date', [$dateFrom, $dateTo]))
             ->sum('amount_paid');
 
@@ -196,23 +198,33 @@ class ReportController extends Controller
             ->where('status', 'completed')
             ->values();
 
-        $clientRows = $appointments
-            ->groupBy(fn ($appointment) => ($appointment->client_id ?? 'appointment:'.$appointment->id)
-                .'|'.mb_strtolower(trim($appointment->full_name)))
-            ->map(function ($clientAppointments) {
-                $first = $clientAppointments->first();
-
+        $clientRows = $appointments->flatMap(function ($appointment) {
+            $participants = $appointment->participants->isNotEmpty()
+                ? $appointment->participants
+                : collect([(object) ['name' => $appointment->full_name, 'position' => 1, 'services' => $appointment->services]]);
+            return $participants->map(function ($participant) use ($appointment) {
+                $name = $participant->display_name ?? ($participant->name ?: $appointment->full_name);
+                $serviceTotal = (float) $participant->services
+                    ->reject(fn ($service) => ($service->pivot->status ?? 'scheduled') === 'rescheduled')
+                    ->sum(fn ($service) => (float) ($service->pivot->price_at_booking ?? $service->price));
+                $appointmentTotal = max(0.01, (float) $appointment->services_total);
                 return [
-                    'name' => $first->full_name,
-                    'contact' => $first->contact_number,
-                    'email' => $clientAppointments->pluck('email')->filter()->first(),
-                    'visits' => $clientAppointments->count(),
-                    'last_visit' => optional($clientAppointments->sortByDesc('date')->first())->date,
-                    'total_spent' => $clientAppointments
-                        ->pluck('invoice')->filter()->unique('id')
-                        ->sum(fn ($invoice) => (float) $invoice->amount_paid),
+                    'key' => ($participant->position === 1 && $appointment->client_id ? 'client:'.$appointment->client_id : 'guest:'.mb_strtolower(trim($name)).'|'.$appointment->contact_number),
+                    'name' => $name, 'contact' => $appointment->contact_number,
+                    'email' => $participant->position === 1 ? $appointment->email : null,
+                    'date' => $appointment->date,
+                    'spent' => (float) ($appointment->invoice?->amount_paid ?? 0) * ($serviceTotal / $appointmentTotal),
                 ];
-            })
+            });
+        })->groupBy('key')->map(function ($visits) {
+            $first = $visits->first();
+            return [
+                'name' => $first['name'], 'contact' => $first['contact'],
+                'email' => $visits->pluck('email')->filter()->first(),
+                'visits' => $visits->count(), 'last_visit' => $visits->max('date'),
+                'total_spent' => $visits->sum('spent'),
+            ];
+        })
             ->sortBy('name')
             ->values();
 
@@ -235,7 +247,8 @@ class ReportController extends Controller
 
     private function resolveDateRange(Request $request): array
     {
-        $range = $request->range ?? 'month';
+        $range = in_array($request->range, ['today', 'yesterday', 'week', 'month', 'last_month', 'custom'], true)
+            ? $request->range : 'month';
 
         switch ($range) {
             case 'today':
@@ -255,18 +268,24 @@ class ReportController extends Controller
                 $to = Carbon::now()->subMonth()->endOfMonth();
                 break;
             case 'custom':
-                $from = $request->from
-                    ? Carbon::parse($request->from)->startOfDay()
-                    : Carbon::now()->startOfMonth();
-                $to = $request->to
-                    ? Carbon::parse($request->to)->endOfDay()
-                    : Carbon::now()->endOfMonth();
+                try {
+                    $from = $request->from ? Carbon::parse($request->from)->startOfDay() : Carbon::now()->startOfMonth();
+                    $to = $request->to ? Carbon::parse($request->to)->endOfDay() : Carbon::now()->endOfMonth();
+                } catch (\Throwable) {
+                    $from = Carbon::now()->startOfMonth();
+                    $to = Carbon::now()->endOfMonth();
+                }
+                if ($from->greaterThan($to)) [$from, $to] = [$to->copy()->startOfDay(), $from->copy()->endOfDay()];
                 break;
             default:
                 $range = 'month';
                 $from = Carbon::now()->startOfMonth();
                 $to = Carbon::now()->endOfMonth();
                 break;
+        }
+
+        if ($from->diffInDays($to) >= self::MAX_REPORT_DAYS) {
+            $from = $to->copy()->subDays(self::MAX_REPORT_DAYS - 1)->startOfDay();
         }
 
         return [$from, $to, $range];

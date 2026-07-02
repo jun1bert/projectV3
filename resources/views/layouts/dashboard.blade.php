@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
 
-<script src="https://cdn.tailwindcss.com"></script>
+@vite(['resources/css/app.css', 'resources/js/app.js'])
 
 <style>
 :root {
@@ -22,10 +22,9 @@ body {
     font-family: 'Organetto', 'Montserrat', Arial, sans-serif;
     font-weight: 700;
     background:
-        linear-gradient(135deg, rgba(244,241,234,.98), rgba(230,218,200,.94)),
-        radial-gradient(circle at 12% 8%, rgba(164,141,120,.22), transparent 30%),
-        radial-gradient(circle at 88% 18%, rgba(203,185,164,.28), transparent 34%),
-        linear-gradient(180deg, rgba(250,249,246,.62), rgba(203,185,164,.18));
+        linear-gradient(135deg, rgba(230,218,200,.98), rgba(203,185,164,.94)),
+        radial-gradient(circle at 12% 8%, rgba(121,94,73,.22), transparent 30%),
+        radial-gradient(circle at 88% 18%, rgba(164,141,120,.30), transparent 34%);
     color: var(--ink);
 }
 
@@ -35,15 +34,15 @@ h1,h2,h3 {
 }
 
 .glass {
-    background: rgba(250,249,246,0.84);
+    background: rgba(250,249,246,0.96);
     backdrop-filter: blur(18px);
-    border: 1px solid rgba(164,141,120,0.22);
-    box-shadow: 0 16px 45px rgba(77,64,55,.08);
+    border: 1px solid rgba(121,94,73,0.32);
+    box-shadow: 0 18px 48px rgba(77,64,55,.14);
 }
 
 .sidebar {
     background:
-        linear-gradient(180deg, rgba(244,241,234,.98), rgba(203,185,164,.92)),
+        linear-gradient(180deg, rgba(244,241,234,.99), rgba(187,164,139,.96)),
         radial-gradient(circle at 30% 0%, rgba(164,141,120,.24), transparent 34%);
 }
 
@@ -51,24 +50,24 @@ h1,h2,h3 {
 
 .theme-surface,
 .theme-card {
-    background: rgba(250,249,246,.88);
-    border: 1px solid rgba(164,141,120,.22);
-    box-shadow: 0 18px 48px rgba(77,64,55,.09);
+    background: rgba(252,251,248,.97);
+    border: 1px solid rgba(121,94,73,.32);
+    box-shadow: 0 20px 52px rgba(77,64,55,.14), 0 2px 8px rgba(77,64,55,.06);
 }
 
 .theme-panel {
     background:
-        linear-gradient(135deg, rgba(250,249,246,.94), rgba(230,218,200,.64)),
+        linear-gradient(135deg, rgba(252,251,248,.98), rgba(221,207,188,.88)),
         radial-gradient(circle at 95% 0%, rgba(164,141,120,.13), transparent 30%);
-    border: 1px solid rgba(164,141,120,.22);
-    box-shadow: 0 18px 48px rgba(77,64,55,.08);
+    border: 1px solid rgba(121,94,73,.34);
+    box-shadow: 0 20px 52px rgba(77,64,55,.14);
 }
 
 .theme-field {
     width: 100%;
     border-radius: 14px;
-    border: 1px solid rgba(164,141,120,.3);
-    background: rgba(250,249,246,.92);
+    border: 1px solid rgba(121,94,73,.38);
+    background: rgba(255,255,255,.96);
     color: var(--ink);
     font-size: .875rem;
     outline: none;
@@ -91,9 +90,9 @@ h1,h2,h3 {
 }
 
 .muted-button {
-    border: 1px solid rgba(164,141,120,.3);
+    border: 1px solid rgba(121,94,73,.38);
     color: var(--ink);
-    background: rgba(250,249,246,.76);
+    background: rgba(250,249,246,.96);
 }
 
 .muted-button:hover {
@@ -106,7 +105,7 @@ h1,h2,h3 {
 }
 
 .theme-table thead tr {
-    background: rgba(203,185,164,.36);
+    background: rgba(190,166,139,.46);
     border-bottom: 1px solid rgba(164,141,120,.24);
     color: var(--muted);
     font-size: .75rem;
@@ -126,7 +125,7 @@ h1,h2,h3 {
 }
 
 .theme-table tbody {
-    background: rgba(250,249,246,.68);
+    background: rgba(255,255,255,.82);
 }
 
 .theme-table tbody tr {

@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Appointment;
+use App\Models\ConsentTemplate;
 use App\Models\Service;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -19,13 +20,42 @@ it('books two services in one appointment and snapshots their combined price', f
         'service_ids' => $services->pluck('id')->all(),
         'date' => now()->addDay()->toDateString(),
         'time' => '09:00',
-    ])->assertRedirect('/#book');
+    ])->assertRedirect('/#booking-success');
 
     $appointment = Appointment::with('services')->firstOrFail();
 
     expect($appointment->services)->toHaveCount(2)
         ->and($appointment->services_total)->toBe(1100.0)
         ->and((float) $appointment->price_at_booking)->toBe(1100.0);
+});
+
+it('only accepts appointment start times from nine am through seven pm', function () {
+    $service = Service::create(['name' => 'Business Hours Service', 'category' => 'Spa', 'price' => 500, 'is_active' => true]);
+
+    $this->from('/#book')->post(route('appointments.store'), [
+        'full_name' => 'Early Client', 'contact_number' => '09171234001',
+        'service_ids' => [$service->id], 'date' => now()->addDay()->toDateString(), 'time' => '08:30',
+    ])->assertSessionHasErrors('time');
+
+    $this->post(route('appointments.store'), [
+        'full_name' => 'Closing Client', 'contact_number' => '09171234002',
+        'service_ids' => [$service->id], 'date' => now()->addDays(2)->toDateString(), 'time' => '19:00',
+    ])->assertRedirect('/#booking-success');
+
+    expect(Appointment::where('full_name', 'Early Client')->exists())->toBeFalse()
+        ->and(Appointment::where('full_name', 'Closing Client')->exists())->toBeTrue();
+});
+
+it('shows a confirmation screen after a public booking instead of returning to instructions', function () {
+    $service = Service::create(['name' => 'Confirmation Service', 'category' => 'Spa', 'price' => 500, 'is_active' => true]);
+
+    $this->post(route('appointments.store'), [
+        'full_name' => 'Confirmed Screen Client', 'contact_number' => '09171234003',
+        'service_ids' => [$service->id], 'date' => now()->addDays(3)->toDateString(), 'time' => '10:00',
+    ])->assertRedirect('/#booking-success');
+
+    $this->get('/#booking-success')->assertOk()
+        ->assertSee('Request received')->assertSee('Thank you for booking');
 });
 
 it('books a group and accepts payment for selected clients', function () {
@@ -43,7 +73,7 @@ it('books a group and accepts payment for selected clients', function () {
         'party_size' => 3,
         'date' => now()->addDay()->toDateString(),
         'time' => '09:30',
-    ])->assertRedirect('/#book');
+    ])->assertRedirect('/#booking-success');
 
     $appointment = Appointment::firstOrFail();
     $appointment->update(['status' => 'completed']);
@@ -76,7 +106,7 @@ it('assigns different services to each client and charges the selected client to
         ],
         'date' => now()->addDay()->toDateString(),
         'time' => '10:00',
-    ])->assertRedirect('/#book');
+    ])->assertRedirect('/#booking-success');
 
     $appointment = Appointment::with('participants.services')->firstOrFail();
     expect($appointment->price_at_booking)->toEqual('1600.00')
@@ -100,7 +130,7 @@ it('defers required consent until the client arrives at the store', function () 
     $this->post(route('appointments.store'), [
         'full_name' => 'Arriving Client', 'contact_number' => '09171234560',
         'service_ids' => [$service->id], 'date' => now()->addDay()->toDateString(), 'time' => '11:00',
-    ])->assertRedirect('/#book');
+    ])->assertRedirect('/#booking-success');
 
     $appointment = Appointment::firstOrFail();
     expect($appointment->consentForm)->toBeNull();
@@ -112,6 +142,42 @@ it('defers required consent until the client arrives at the store', function () 
     ])->assertOk();
 
     expect($appointment->fresh()->consentForm)->not->toBeNull();
+});
+
+it('stores separate immutable consent templates for every group participant', function () {
+    $facial = ConsentTemplate::create(['name' => 'Facial Consent', 'terms' => 'Original facial terms.', 'is_active' => true]);
+    $waxing = ConsentTemplate::create(['name' => 'Waxing Consent', 'terms' => 'Original waxing terms.', 'is_active' => true]);
+    $facialService = Service::create(['name' => 'Facial', 'category' => 'Skin', 'price' => 800, 'is_active' => true, 'requires_consent' => true, 'consent_template_id' => $facial->id]);
+    $waxingService = Service::create(['name' => 'Waxing', 'category' => 'Skin', 'price' => 500, 'is_active' => true, 'requires_consent' => true, 'consent_template_id' => $waxing->id]);
+
+    $this->post(route('appointments.store'), [
+        'full_name' => 'Primary Client', 'contact_number' => '09171234561',
+        'participants' => [
+            ['name' => 'Primary Client', 'service_ids' => [$facialService->id, $waxingService->id]],
+            ['name' => 'Guest Client', 'service_ids' => [$facialService->id]],
+        ],
+        'date' => now()->addDay()->toDateString(), 'time' => '11:30',
+    ])->assertRedirect('/#booking-success');
+
+    $appointment = Appointment::with('participants')->firstOrFail();
+    $reception = User::factory()->create(['role' => 'reception']);
+    $signature = 'data:image/png;base64,'.base64_encode('signature');
+    foreach ([
+        [$appointment->participants[0], $facial],
+        [$appointment->participants[0], $waxing],
+        [$appointment->participants[1], $facial],
+    ] as [$participant, $template]) {
+        $this->actingAs($reception)->postJson(route('appointments.consent.store', $appointment), [
+            'consent_accepted' => true, 'consent_signature' => $signature,
+            'participant_id' => $participant->id, 'consent_template_id' => $template->id,
+        ])->assertOk();
+    }
+
+    $facial->update(['terms' => 'New terms for future signatures.']);
+    $appointment->load('consentForms');
+    expect($appointment->consentForms)->toHaveCount(3)
+        ->and($appointment->consentForms->where('consent_template_id', $facial->id)->pluck('consent_text')->unique()->all())
+        ->toBe(['Original facial terms.']);
 });
 
 it('counts every group member against the daily online capacity', function () {

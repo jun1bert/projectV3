@@ -34,16 +34,16 @@
 
 <style>
     .theme-card {
-        background: rgba(250, 249, 246, .86);
-        border: 1px solid rgba(164, 141, 120, .18);
-        box-shadow: 0 18px 50px rgba(77, 64, 55, .08);
+        background: rgba(252, 251, 248, .97);
+        border: 1px solid rgba(121, 94, 73, .32);
+        box-shadow: 0 20px 52px rgba(77, 64, 55, .14);
     }
 
     .theme-field {
         width: 100%;
         border-radius: 14px;
-        border: 1px solid rgba(164, 141, 120, .25);
-        background: rgba(250, 249, 246, .92);
+        border: 1px solid rgba(121, 94, 73, .38);
+        background: rgba(255, 255, 255, .96);
         color: var(--ink);
         font-size: .875rem;
         outline: none;
@@ -98,9 +98,9 @@
     }
 
     .table-shell {
-        background: rgba(250, 249, 246, .9);
-        border: 1px solid rgba(164, 141, 120, .18);
-        box-shadow: 0 18px 50px rgba(77, 64, 55, .08);
+        background: rgba(252, 251, 248, .97);
+        border: 1px solid rgba(121, 94, 73, .32);
+        box-shadow: 0 20px 52px rgba(77, 64, 55, .14);
     }
 
     .staff-picker-hint { font-size: 10px; line-height: 1.25; color: var(--muted); }
@@ -252,9 +252,13 @@
                         </div>
                         @endif
                         @if($appointment->services->contains('requires_consent', true))
+                        @php
+                            $consentRequirements = collect($appointmentRecords[$appointment->id]['consent_requirements'] ?? []);
+                            $signedConsentCount = $consentRequirements->where('signed', true)->count();
+                        @endphp
                         <span class="mt-2 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ring-1
-                            {{ $appointment->consentForm ? 'bg-emerald-50 text-emerald-700 ring-emerald-200' : 'bg-amber-50 text-amber-700 ring-amber-200' }}">
-                            {{ $appointment->consentForm ? 'Consent signed' : 'Needs consent' }}
+                            {{ ($appointmentRecords[$appointment->id]['has_consent'] ?? false) ? 'bg-emerald-50 text-emerald-700 ring-emerald-200' : 'bg-amber-50 text-amber-700 ring-amber-200' }}">
+                            {{ ($appointmentRecords[$appointment->id]['has_consent'] ?? false) ? 'All consent signed' : $signedConsentCount.' of '.$consentRequirements->count().' consent signed' }}
                         </span>
                         @endif
                     </td>
@@ -307,6 +311,9 @@
                                 Manage
                             </button>
                             @endif
+                            @if($canEdit && $appointment->servicePackage)
+                            <button type="button" class="package-session-btn rounded-xl bg-violet-50 px-3 py-2 text-xs font-semibold text-violet-700 ring-1 ring-violet-200" data-id="{{ $appointment->id }}">Package plan</button>
+                            @endif
 
                             @if($appointment->status === 'completed' && ($appointment->payment_status ?? null) !== 'paid')
                             <button type="button"
@@ -323,14 +330,15 @@
                             </a>
                             @endif
 
-                            @if($appointment->consentForm)
+                            @if($appointment->consentForms->isNotEmpty())
                             <button type="button"
                                     class="consent-btn muted-button rounded-xl px-3 py-2 text-xs font-semibold transition"
                                     data-id="{{ $appointment->id }}">
                                 View Consent
                             </button>
-                            @elseif($appointment->services->contains('requires_consent', true))
-                            <button type="button" class="sign-consent-btn theme-button rounded-xl px-3 py-2 text-xs font-semibold" data-id="{{ $appointment->id }}" data-name="{{ $appointment->full_name }}">Sign Consent</button>
+                            @endif
+                            @if($appointment->services->contains('requires_consent', true) && !($appointmentRecords[$appointment->id]['has_consent'] ?? false))
+                            <button type="button" class="sign-consent-btn theme-button rounded-xl px-3 py-2 text-xs font-semibold" data-id="{{ $appointment->id }}" data-name="{{ $appointment->full_name }}">Complete consent ({{ collect($appointmentRecords[$appointment->id]['consent_requirements'] ?? [])->where('signed', false)->count() }})</button>
                             @endif
                         </div>
                     </td>
@@ -385,8 +393,12 @@
                     <span class="text-right font-medium text-[var(--ink)]">
                         {{ $appointment->service_names }}
                         @if($appointment->services->contains('requires_consent', true))
-                        <span class="mt-1 block text-xs font-semibold {{ $appointment->consentForm ? 'text-emerald-700' : 'text-amber-700' }}">
-                            {{ $appointment->consentForm ? 'Consent signed' : 'Needs consent' }}
+                        @php
+                            $mobileConsentRequirements = collect($appointmentRecords[$appointment->id]['consent_requirements'] ?? []);
+                            $mobileSignedConsentCount = $mobileConsentRequirements->where('signed', true)->count();
+                        @endphp
+                        <span class="mt-1 block text-xs font-semibold {{ ($appointmentRecords[$appointment->id]['has_consent'] ?? false) ? 'text-emerald-700' : 'text-amber-700' }}">
+                            {{ ($appointmentRecords[$appointment->id]['has_consent'] ?? false) ? 'All consent signed' : $mobileSignedConsentCount.' of '.$mobileConsentRequirements->count().' consent signed' }}
                         </span>
                         @endif
                         @if($appointment->party_size > 1)
@@ -429,6 +441,9 @@
                     Manage
                 </button>
                 @endif
+                @if($canEdit && $appointment->servicePackage)
+                <button type="button" class="package-session-btn rounded-xl bg-violet-50 px-3 py-2.5 text-xs font-semibold text-violet-700 ring-1 ring-violet-200" data-id="{{ $appointment->id }}">Package plan</button>
+                @endif
 
                 @if($appointment->status === 'completed' && ($appointment->payment_status ?? null) !== 'paid')
                 <button type="button"
@@ -445,14 +460,15 @@
                 </a>
                 @endif
 
-                @if($appointment->consentForm)
+                @if($appointment->consentForms->isNotEmpty())
                 <button type="button"
                         class="consent-btn muted-button rounded-xl px-3 py-2.5 text-xs font-semibold transition"
                         data-id="{{ $appointment->id }}">
                     View Consent
                 </button>
-                @elseif($appointment->services->contains('requires_consent', true))
-                <button type="button" class="sign-consent-btn theme-button rounded-xl px-3 py-2.5 text-xs font-semibold" data-id="{{ $appointment->id }}" data-name="{{ $appointment->full_name }}">Sign Consent</button>
+                @endif
+                @if($appointment->services->contains('requires_consent', true) && !($appointmentRecords[$appointment->id]['has_consent'] ?? false))
+                <button type="button" class="sign-consent-btn theme-button rounded-xl px-3 py-2.5 text-xs font-semibold" data-id="{{ $appointment->id }}" data-name="{{ $appointment->full_name }}">Complete consent ({{ collect($appointmentRecords[$appointment->id]['consent_requirements'] ?? [])->where('signed', false)->count() }})</button>
                 @endif
             </div>
             @endif
@@ -567,7 +583,7 @@
                         <label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Time</label>
                         <select id="walkInTime" name="time" class="theme-field px-3 py-2.5" required>
                             <option value="">Select time</option>
-                            @for($minutes = 0; $minutes < 1440; $minutes += 30)
+                            @for($minutes = 9 * 60; $minutes <= 19 * 60; $minutes += 30)
                                 @php($slot = sprintf('%02d:%02d', intdiv($minutes, 60), $minutes % 60))
                                 <option value="{{ $slot }}">{{ \Carbon\Carbon::createFromFormat('H:i', $slot)->format('g:i A') }}</option>
                             @endfor
@@ -602,6 +618,38 @@
                     <button type="submit" id="walkInSubmitBtn" class="theme-button rounded-xl px-4 py-2.5 text-sm font-semibold transition">Create appointment</button>
                 </div>
             </form>
+        </div>
+    </div>
+</div>
+@endif
+
+@if($canEdit)
+<div id="packageSessionModal" class="fixed inset-0 z-50 hidden overflow-y-auto" role="dialog" aria-modal="true">
+    <div class="flex min-h-full items-end justify-center p-4 sm:items-center">
+        <button type="button" class="fixed inset-0 bg-black/45 backdrop-blur-sm" onclick="closePackageSessionModal()" aria-label="Close package plan"></button>
+        <div class="theme-card relative w-full max-w-xl overflow-hidden rounded-2xl">
+            <div class="flex items-start justify-between gap-3 border-b border-[rgba(164,141,120,.16)] px-5 py-4">
+                <div><h2 class="text-lg font-semibold text-[var(--ink)]">Package Session Plan</h2><p id="packageSessionMeta" class="mt-1 text-xs text-[var(--muted)]"></p></div>
+                <button type="button" class="muted-button rounded-lg px-3 py-1.5 text-sm" onclick="closePackageSessionModal()">Close</button>
+            </div>
+            <div class="px-5 py-5">
+                <div class="rounded-xl bg-violet-50 p-4 ring-1 ring-violet-100">
+                    <div class="flex items-center justify-between gap-3"><span class="text-xs font-semibold uppercase tracking-wide text-violet-700">Progress</span><strong id="packageSessionProgress" class="text-sm text-violet-800"></strong></div>
+                    <div class="mt-3 h-2 overflow-hidden rounded-full bg-violet-100"><div id="packageSessionProgressBar" class="h-full rounded-full bg-violet-500"></div></div>
+                </div>
+                <div id="packageSessionTimeline" class="mt-5 space-y-3"></div>
+                <form id="packageSessionForm" class="mt-5 space-y-4 border-t border-[rgba(164,141,120,.16)] pt-5">
+                    <input type="hidden" id="packageSessionPackageId">
+                    <div id="packageSessionFields">
+                        <h3 class="text-sm font-semibold text-[var(--ink)]">Schedule next session</h3>
+                        <p class="mt-1 text-xs text-[var(--muted)]">A package cannot have two active sessions on the same date.</p>
+                        <div class="mt-3 grid gap-3 sm:grid-cols-2"><div><label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Date</label><input id="packageSessionDate" type="date" min="{{ now()->toDateString() }}" class="theme-field px-3 py-2.5" required></div><div><label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Time</label><input id="packageSessionTime" type="time" min="09:00" max="19:00" step="1800" class="theme-field px-3 py-2.5" required></div></div>
+                        <div class="mt-3"><label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Session notes <span class="font-normal">(optional)</span></label><textarea id="packageSessionNotes" rows="2" class="theme-field resize-none px-3 py-2.5"></textarea></div>
+                        <button type="submit" id="packageSessionSubmit" class="theme-button mt-4 w-full rounded-xl px-4 py-3 text-sm font-semibold">Schedule next session</button>
+                    </div>
+                    <p id="packageSessionUnavailable" class="hidden rounded-xl bg-stone-100 p-4 text-center text-sm text-stone-600">All package sessions are already completed or reserved.</p>
+                </form>
+            </div>
         </div>
     </div>
 </div>
@@ -741,7 +789,7 @@
                     </div>
                     <div>
                         <label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Time</label>
-                        <input id="edit_time" type="time" name="time" class="theme-field px-3 py-2.5" required>
+                        <input id="edit_time" type="time" name="time" min="09:00" max="19:00" step="1800" class="theme-field px-3 py-2.5" required>
                     </div>
                 </div>
 
@@ -788,11 +836,20 @@
     <div class="flex min-h-full items-end justify-center p-4 sm:items-center">
         <button type="button" class="fixed inset-0 bg-black/45 backdrop-blur-sm" onclick="closeStoreConsent()" aria-label="Close consent form"></button>
         <div class="theme-card relative w-full max-w-2xl rounded-2xl p-5">
-            <div class="mb-4 flex items-start justify-between gap-3"><div><h2 class="text-lg font-semibold text-[var(--ink)]">In-store Client Consent</h2><p id="storeConsentClient" class="mt-1 text-xs text-[var(--muted)]"></p></div><button type="button" onclick="closeStoreConsent()" class="muted-button rounded-lg px-3 py-1.5 text-sm">Close</button></div>
+            <div class="mb-4 flex items-start justify-between gap-3"><div><p class="text-[10px] font-semibold uppercase tracking-[.18em] text-[var(--desert-rock)]">Reception checklist</p><h2 class="mt-1 text-lg font-semibold text-[var(--ink)]">Client consent</h2><p id="storeConsentClient" class="mt-1 text-xs text-[var(--muted)]"></p></div><button type="button" onclick="closeStoreConsent()" class="muted-button rounded-lg px-3 py-1.5 text-sm">Close</button></div>
             <form id="storeConsentForm">
                 <input type="hidden" id="storeConsentAppointmentId">
-                <x-consent-form section-id="storeConsentSection" canvas-id="storeConsentCanvas" signature-input-id="storeConsentSignature" accepted-input-id="storeConsentAccepted" hint-id="storeConsentHint" clear-function="clearStoreConsentSignature" compact />
-                <button type="submit" class="theme-button mt-4 w-full rounded-xl px-4 py-3 text-sm font-semibold">Save signed consent</button>
+                <div id="storeConsentSection" class="rounded-2xl border border-[rgba(164,141,120,.22)] bg-[rgba(250,249,246,.8)] p-4">
+                    <div id="storeConsentProgress" class="mb-4 rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800"></div>
+                    <div id="storeConsentChoice"><div class="flex items-center gap-2"><span class="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--desert-rock)] text-[10px] font-bold text-white">1</span><label class="text-xs font-semibold text-[var(--ink)]">Choose the client and consent form</label></div><select id="storeConsentRequirement" class="theme-field mt-2 px-3 py-2.5"></select></div>
+                    <div class="mt-4"><div class="flex items-center gap-2"><span class="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--desert-rock)] text-[10px] font-bold text-white">2</span><p class="text-xs font-semibold text-[var(--ink)]">Review the terms with the client</p></div><div class="mt-2 rounded-xl bg-white p-3"><p id="storeConsentServices" class="text-xs font-semibold text-[var(--desert-rock)]"></p><p id="storeConsentTerms" class="mt-2 max-h-48 overflow-y-auto whitespace-pre-line text-sm leading-relaxed text-[var(--ink)]"></p></div></div>
+                    <label class="mt-3 flex items-start gap-2 rounded-xl border border-[rgba(164,141,120,.18)] bg-white/70 p-3 text-xs font-medium text-[var(--ink)]"><input id="storeConsentAccepted" type="checkbox" class="mt-0.5 h-4 w-4 accent-[var(--desert-rock)]"> <span>The client confirms that they have read, understood, and accepted these terms.</span></label>
+                    <div class="mt-4 flex items-center gap-2"><span class="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--desert-rock)] text-[10px] font-bold text-white">3</span><p class="text-xs font-semibold text-[var(--ink)]">Ask the client to sign below</p></div>
+                    <div class="mt-2 rounded-xl border border-[rgba(164,141,120,.22)] bg-white p-2"><canvas id="storeConsentCanvas" class="h-36 w-full touch-none rounded-lg bg-white"></canvas></div>
+                    <input type="hidden" id="storeConsentSignature">
+                    <div class="mt-2 flex justify-between gap-3"><p id="storeConsentHint" class="text-xs text-amber-700"></p><button type="button" onclick="clearStoreConsentSignature()" class="text-xs font-semibold text-[var(--desert-rock)]">Clear signature</button></div>
+                </div>
+                <button type="submit" id="storeConsentSubmit" class="theme-button mt-4 w-full rounded-xl px-4 py-3 text-sm font-semibold">Save this consent</button>
             </form>
         </div>
     </div>
@@ -812,6 +869,7 @@
             </div>
 
             <div class="space-y-4 px-5 py-5">
+                <select id="consentViewRecord" class="theme-field hidden px-3 py-2.5"></select>
                 <div>
                     <p class="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">Consent text</p>
                     <p id="consentViewText" class="mt-2 rounded-xl bg-[rgba(230,218,200,.3)] p-4 text-sm leading-relaxed text-[var(--ink)]"></p>
@@ -850,6 +908,10 @@
                         <span>Service</span>
                         <span id="pm_service_price" class="font-semibold text-[var(--ink)]">PHP 0.00</span>
                     </div>
+                    <div id="pm_existing_add_ons_row" class="mt-2 hidden justify-between gap-4 text-[var(--muted)]">
+                        <span>Existing add-ons</span>
+                        <span id="pm_existing_add_ons" class="font-semibold text-[var(--ink)]">PHP 0.00</span>
+                    </div>
                     <div class="mt-3 flex justify-between gap-4 border-t border-[rgba(164,141,120,.18)] pt-3">
                         <span class="font-semibold text-[var(--ink)]">Total</span>
                         <span id="pm_total" class="font-bold text-[var(--desert-rock)]">PHP 0.00</span>
@@ -870,6 +932,12 @@
                         <span>Client services</span>
                         <span class="font-semibold text-[var(--ink)]">Priced individually</span>
                     </div>
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between gap-3"><div><label class="block text-xs font-semibold text-[var(--muted)]">Product add-ons <span class="font-normal">(optional)</span></label><p class="mt-1 text-[11px] text-[var(--muted)]">Added to this invoice only. Stock is not tracked.</p></div><button type="button" id="addPaymentAddOn" class="muted-button shrink-0 rounded-lg px-3 py-2 text-xs font-semibold">+ Add item</button></div>
+                    <div id="paymentAddOnRows" class="mt-3 space-y-2"></div>
+                    <div id="paymentAddOnSummary" class="mt-2 hidden justify-between rounded-lg bg-[rgba(230,218,200,.28)] px-3 py-2 text-xs"><span>New add-ons</span><strong id="paymentAddOnTotal" class="text-[var(--desert-rock)]">PHP 0.00</strong></div>
                 </div>
 
                 <div>
@@ -926,6 +994,10 @@ const appointmentRecords = @json($appointmentRecords);
 const staffRecords = @json(($staff ?? collect())->map(fn ($member) => ['id' => $member->id, 'name' => $member->name])->values());
 const canEditAssignments = @json($canEdit);
 let currentServicePrice = 0;
+let currentInvoiceTotal = 0;
+let currentInvoicePaid = 0;
+let currentInvoiceBalance = 0;
+let paymentAddOnIndex = 0;
 
 function escapeHtml(value) {
     return String(value ?? '').replace(/[&<>"']/g, (char) => ({
@@ -1258,7 +1330,10 @@ function calculatePaymentTotal(totalValue = currentServicePrice, paidValue = 0, 
     const total = Number(totalValue) || 0;
     const paid = Number(paidValue) || 0;
     const balance = Number(balanceValue) || 0;
-    document.getElementById('pm_service_price').textContent = money(total);
+    currentInvoiceTotal = total;
+    currentInvoicePaid = paid;
+    currentInvoiceBalance = balance;
+    document.getElementById('pm_service_price').textContent = money(currentServicePrice);
     document.getElementById('pm_total').textContent = money(total);
     document.getElementById('pm_paid').textContent = money(paid);
     document.getElementById('pm_balance').textContent = money(balance);
@@ -1267,15 +1342,66 @@ function calculatePaymentTotal(totalValue = currentServicePrice, paidValue = 0, 
     document.getElementById('payment_amount').value = balance.toFixed(2);
 }
 
+function newPaymentAddOnTotal() {
+    return Array.from(document.querySelectorAll('[data-payment-add-on-row]')).reduce((sum, row) => {
+        const quantity = Math.max(0, Number(row.querySelector('[data-add-on-quantity]').value) || 0);
+        const price = Math.max(0, Number(row.querySelector('[data-add-on-price]').value) || 0);
+        return sum + quantity * price;
+    }, 0);
+}
+
+function updatePaymentAddOnTotals() {
+    const addOnTotal = newPaymentAddOnTotal();
+    const total = currentInvoiceTotal + addOnTotal;
+    const balance = currentInvoiceBalance + addOnTotal;
+    document.getElementById('paymentAddOnSummary').classList.toggle('hidden', addOnTotal <= 0);
+    document.getElementById('paymentAddOnSummary').classList.toggle('flex', addOnTotal > 0);
+    document.getElementById('paymentAddOnTotal').textContent = money(addOnTotal);
+    document.getElementById('pm_total').textContent = money(total);
+    document.getElementById('pm_balance').textContent = money(balance);
+    const paymentType = document.getElementById('payment_type').value;
+    if (paymentType === 'full') document.getElementById('payment_amount').value = balance.toFixed(2);
+    if (paymentType === 'per_client') {
+        const participantTotal = Array.from(document.querySelectorAll('.payment-participant:checked')).reduce((sum, input) => sum + Number(input.dataset.balance || 0), 0);
+        document.getElementById('payment_amount').value = (participantTotal + addOnTotal).toFixed(2);
+    }
+}
+
+document.getElementById('addPaymentAddOn')?.addEventListener('click', () => {
+    const index = paymentAddOnIndex++;
+    document.getElementById('paymentAddOnRows').insertAdjacentHTML('beforeend', `
+        <div data-payment-add-on-row class="grid gap-2 rounded-xl border border-[rgba(164,141,120,.18)] bg-white/60 p-3 sm:grid-cols-[minmax(0,1fr)_75px_110px_auto]">
+            <input name="add_ons[${index}][name]" class="theme-field px-3 py-2 text-xs" placeholder="Product name" required>
+            <input name="add_ons[${index}][quantity]" data-add-on-quantity type="number" min="1" max="100" value="1" class="theme-field px-3 py-2 text-xs" aria-label="Quantity" required>
+            <input name="add_ons[${index}][unit_price]" data-add-on-price type="number" min="0.01" step="0.01" class="theme-field px-3 py-2 text-xs" placeholder="Price" aria-label="Unit price" required>
+            <button type="button" data-remove-add-on class="rounded-lg px-2 py-2 text-xs font-semibold text-rose-700">Remove</button>
+        </div>`);
+});
+
+document.getElementById('paymentAddOnRows')?.addEventListener('input', updatePaymentAddOnTotals);
+document.getElementById('paymentAddOnRows')?.addEventListener('click', event => {
+    const button = event.target.closest('[data-remove-add-on]');
+    if (!button) return;
+    button.closest('[data-payment-add-on-row]').remove();
+    updatePaymentAddOnTotals();
+});
+
 document.addEventListener('click', (event) => {
     const button = event.target.closest('.pay-btn');
     if (!button) return;
 
     const appointment = appointmentRecords[button.dataset.id];
     if (!appointment) return;
-    currentServicePrice = Number(appointment.billing_total || 0);
+    currentServicePrice = Number(appointment.billing_service_total || appointment.billing_total || 0);
     document.getElementById('payment_appointment_id').value = appointment.id;
     calculatePaymentTotal(appointment.billing_total, appointment.billing_paid, appointment.billing_balance);
+    const existingAddOnTotal = Number(appointment.billing_add_on_total || 0);
+    document.getElementById('pm_existing_add_ons').textContent = money(existingAddOnTotal);
+    document.getElementById('pm_existing_add_ons_row').classList.toggle('hidden', existingAddOnTotal <= 0);
+    document.getElementById('pm_existing_add_ons_row').classList.toggle('flex', existingAddOnTotal > 0);
+    document.getElementById('paymentAddOnRows').innerHTML = '';
+    paymentAddOnIndex = 0;
+    updatePaymentAddOnTotals();
     document.getElementById('pm_clients').textContent = appointment.party_size || 1;
     const unpaidParticipants = (appointment.participants || []).filter(participant => Number(participant.paid) + 0.009 < Number(participant.total));
     document.getElementById('paymentParticipantChoices').innerHTML = unpaidParticipants.map(participant => `
@@ -1294,19 +1420,20 @@ document.addEventListener('click', (event) => {
 document.getElementById('payment_type')?.addEventListener('change', (event) => {
     const amount = document.getElementById('payment_amount');
     const appointment = appointmentRecords[document.getElementById('payment_appointment_id').value];
-    const balance = Number(appointment?.billing_balance || 0);
+    const balance = currentInvoiceBalance + newPaymentAddOnTotal();
     const partial = event.target.value === 'partial';
     const perClient = event.target.value === 'per_client';
     document.getElementById('paymentClientCountField').classList.toggle('hidden', !perClient);
     amount.readOnly = !partial;
     amount.value = partial ? '' : (perClient ? '0.00' : balance.toFixed(2));
     if (partial) amount.focus();
+    updatePaymentAddOnTotals();
 });
 
 document.getElementById('paymentParticipantChoices')?.addEventListener('change', () => {
     const selected = Array.from(document.querySelectorAll('.payment-participant:checked'));
     document.getElementById('payment_client_count').value = Math.max(1, selected.length);
-    document.getElementById('payment_amount').value = selected.reduce((sum, input) => sum + Number(input.dataset.balance || 0), 0).toFixed(2);
+    document.getElementById('payment_amount').value = (selected.reduce((sum, input) => sum + Number(input.dataset.balance || 0), 0) + newPaymentAddOnTotal()).toFixed(2);
 });
 
 document.addEventListener('click', (event) => {
@@ -1324,15 +1451,108 @@ document.addEventListener('click', (event) => {
 });
 
 document.addEventListener('click', (event) => {
+    const button = event.target.closest('.package-session-btn');
+    if (!button) return;
+    openPackageSessionModal(button.dataset.id);
+});
+
+function openPackageSessionModal(appointmentId) {
+    const appointment = appointmentRecords[appointmentId];
+    const packageRecord = appointment?.package;
+    if (!appointment || !packageRecord) return;
+
+    const completed = Number(packageRecord.used_sessions || 0);
+    const total = Math.max(1, Number(packageRecord.total_sessions || 1));
+    document.getElementById('packageSessionPackageId').value = packageRecord.id;
+    document.getElementById('packageSessionMeta').textContent = `${appointment.full_name} · ${appointment.service_name}`;
+    document.getElementById('packageSessionProgress').textContent = `${completed} of ${total} completed`;
+    document.getElementById('packageSessionProgressBar').style.width = `${Math.min(100, (completed / total) * 100)}%`;
+    document.getElementById('packageSessionTimeline').innerHTML = (packageRecord.sessions || []).map((session, index) => {
+        const completedSession = session.status === 'completed';
+        const cancelled = session.status === 'cancelled';
+        return `<div class="flex items-start gap-3 rounded-xl border border-[rgba(164,141,120,.18)] bg-white/60 p-3">
+            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${completedSession ? 'bg-emerald-100 text-emerald-700' : cancelled ? 'bg-rose-100 text-rose-700' : 'bg-violet-100 text-violet-700'}">${index + 1}</span>
+            <div class="min-w-0 flex-1"><div class="flex flex-wrap items-center justify-between gap-2"><strong class="text-sm text-[var(--ink)]">${escapeHtml(session.date)} at ${escapeHtml(session.time)}</strong><span class="rounded-full px-2 py-1 text-[10px] font-semibold capitalize ${completedSession ? 'bg-emerald-50 text-emerald-700' : cancelled ? 'bg-rose-50 text-rose-700' : 'bg-violet-50 text-violet-700'}">${escapeHtml(String(session.status).replace('_', ' '))}</span></div><p class="mt-1 text-xs text-[var(--muted)]">Appointment #${session.id}${session.consumed ? ' · Session consumed' : ''}</p></div>
+        </div>`;
+    }).join('') || '<p class="text-sm text-[var(--muted)]">No sessions recorded yet.</p>';
+
+    const available = packageRecord.can_schedule_next === true;
+    document.getElementById('packageSessionFields').classList.toggle('hidden', !available);
+    const unavailable = document.getElementById('packageSessionUnavailable');
+    unavailable.textContent = Number(packageRecord.available_sessions || 0) < 1
+        ? 'All package sessions are already completed or reserved.'
+        : 'Complete or cancel the current session before scheduling the next one.';
+    unavailable.classList.toggle('hidden', available);
+    document.getElementById('packageSessionDate').value = '';
+    document.getElementById('packageSessionTime').value = '';
+    document.getElementById('packageSessionNotes').value = '';
+    document.getElementById('packageSessionModal').classList.remove('hidden');
+    setBodyLock(true);
+}
+
+function closePackageSessionModal() {
+    document.getElementById('packageSessionModal')?.classList.add('hidden');
+    setBodyLock(false);
+}
+
+document.getElementById('packageSessionForm')?.addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = document.getElementById('packageSessionSubmit');
+    button.disabled = true;
+    button.textContent = 'Scheduling...';
+    try {
+        const packageId = document.getElementById('packageSessionPackageId').value;
+        const response = await fetch(`/service-packages/${packageId}/appointments`, {
+            method: 'POST',
+            headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json', 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                date: document.getElementById('packageSessionDate').value,
+                time: document.getElementById('packageSessionTime').value,
+                notes: document.getElementById('packageSessionNotes').value,
+            }),
+        });
+        const data = await response.json();
+        if (!response.ok || !data.success) throw new Error(data.message || 'Unable to schedule the next session.');
+        window.location.reload();
+    } catch (error) {
+        showToast(error.message || 'Unable to schedule the next session.');
+        button.disabled = false;
+        button.textContent = 'Schedule next session';
+    }
+});
+
+document.addEventListener('click', (event) => {
     const button = event.target.closest('.sign-consent-btn');
     if (!button) return;
+    const appointment = appointmentRecords[button.dataset.id];
+    const requirements = (appointment?.consent_requirements || []).filter(item => !item.signed);
+    if (!requirements.length) { showToast('All required consent forms are already signed.', 'success'); return; }
     document.getElementById('storeConsentAppointmentId').value = button.dataset.id;
-    document.getElementById('storeConsentClient').textContent = `${button.dataset.name} — review and sign before treatment`;
+    const selector = document.getElementById('storeConsentRequirement');
+    selector.innerHTML = requirements.map((item, index) => `<option value="${index}">${escapeHtml(item.participant_name)} — ${escapeHtml(item.template_name)}</option>`).join('');
+    selector._requirements = requirements;
+    selector._totalRequirements = appointment.consent_requirements.length;
+    selector._signedRequirements = appointment.consent_requirements.filter(item => item.signed).length;
+    document.getElementById('storeConsentChoice').classList.toggle('hidden', requirements.length === 1);
+    updateStoreConsentRequirement();
     document.getElementById('storeConsentSection').classList.remove('hidden');
     document.getElementById('storeConsentModal').classList.remove('hidden');
     setBodyLock(true);
     setTimeout(resizeStoreConsentCanvas, 50);
 });
+
+function updateStoreConsentRequirement() {
+    const selector = document.getElementById('storeConsentRequirement');
+    const requirement = selector?._requirements?.[Number(selector.value || 0)];
+    if (!requirement) return;
+    document.getElementById('storeConsentClient').textContent = `${requirement.participant_name} — ${requirement.template_name}`;
+    document.getElementById('storeConsentProgress').textContent = `${selector._signedRequirements} of ${selector._totalRequirements} completed · ${selector._requirements.length} remaining`;
+    document.getElementById('storeConsentServices').textContent = `Covers: ${requirement.services}`;
+    document.getElementById('storeConsentTerms').textContent = requirement.terms;
+    document.getElementById('storeConsentAccepted').checked = false;
+    clearStoreConsentSignature();
+}
+document.getElementById('storeConsentRequirement')?.addEventListener('change', updateStoreConsentRequirement);
 
 const storeConsentCanvas = document.getElementById('storeConsentCanvas');
 const storeConsentContext = storeConsentCanvas?.getContext('2d');
@@ -1359,7 +1579,10 @@ document.getElementById('storeConsentForm')?.addEventListener('submit', async ev
     const signature = document.getElementById('storeConsentSignature').value;
     if (!accepted || !signature) { document.getElementById('storeConsentHint').textContent = 'Acceptance and signature are required.'; return; }
     const id = document.getElementById('storeConsentAppointmentId').value;
-    const response = await fetch(`/appointments/${id}/consent`, { method: 'POST', headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify({ consent_accepted: true, consent_signature: signature }) });
+    const selector = document.getElementById('storeConsentRequirement');
+    const requirement = selector?._requirements?.[Number(selector.value || 0)];
+    if (!requirement) return;
+    const response = await fetch(`/appointments/${id}/consent`, { method: 'POST', headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify({ consent_accepted: true, consent_signature: signature, participant_id: requirement.participant_id, consent_template_id: requirement.template_id }) });
     const data = await response.json();
     if (!response.ok || !data.success) { document.getElementById('storeConsentHint').textContent = data.message || 'Unable to save consent.'; return; }
     window.location.reload();
@@ -1369,16 +1592,28 @@ document.addEventListener('click', (event) => {
     const button = event.target.closest('.consent-btn');
     if (!button) return;
 
-    const record = consentRecords[button.dataset.id];
-    if (!record) return;
-
-    const consentEmail = record.email ? ` - ${record.email}` : '';
-    document.getElementById('consentViewMeta').textContent = `${record.name} - ${record.contact}${consentEmail} - ${record.service} - Signed ${record.signed_at}`;
-    document.getElementById('consentViewText').textContent = record.consent_text;
-    document.getElementById('consentViewSignature').src = record.signature_url;
+    const records = consentRecords[button.dataset.id] || [];
+    if (!records.length) return;
+    const selector = document.getElementById('consentViewRecord');
+    selector._records = records;
+    selector.innerHTML = records.map((record, index) => `<option value="${index}">${escapeHtml(record.participant)} — ${escapeHtml(record.service)}</option>`).join('');
+    selector.classList.toggle('hidden', records.length < 2);
+    selector.value = '0';
+    updateConsentViewRecord();
     document.getElementById('consentViewModal').classList.remove('hidden');
     setBodyLock(true);
 });
+
+function updateConsentViewRecord() {
+    const selector = document.getElementById('consentViewRecord');
+    const record = selector?._records?.[Number(selector.value || 0)];
+    if (!record) return;
+    const consentEmail = record.email ? ` - ${record.email}` : '';
+    document.getElementById('consentViewMeta').textContent = `${record.participant} - ${record.contact}${consentEmail} - ${record.service} - Signed ${record.signed_at}`;
+    document.getElementById('consentViewText').textContent = record.consent_text;
+    document.getElementById('consentViewSignature').src = record.signature_url;
+}
+document.getElementById('consentViewRecord')?.addEventListener('change', updateConsentViewRecord);
 
 function closeConsentView() {
     document.getElementById('consentViewModal').classList.add('hidden');
@@ -1411,7 +1646,7 @@ function openPreviewModal(id) {
                     ${canTrack ? `<div class="mt-2 grid gap-2 border-t border-[rgba(164,141,120,.12)] pt-2 sm:grid-cols-[1fr_auto]">
                         <select class="theme-field service-status-select px-2 py-1.5 text-xs" data-original-status="${escapeHtml(status)}"><option value="scheduled" ${status === 'scheduled' ? 'selected' : ''}>Scheduled</option><option value="completed" ${status === 'completed' ? 'selected' : ''}>Completed</option><option value="not_completed" ${status === 'not_completed' ? 'selected' : ''}>Not completed</option></select>
                         <button type="button" class="theme-button save-service-status rounded-lg px-3 py-1.5 text-xs font-semibold" data-appointment="${appointment.id}" data-participant="${participant.id}" data-service="${service.id}">Update</button>
-                    </div><div class="service-reschedule-fields mt-2 hidden grid gap-2 sm:grid-cols-2"><input type="date" class="theme-field service-reschedule-date px-2 py-1.5 text-xs" min="${new Date().toISOString().slice(0, 10)}" value="${escapeHtml(service.scheduled_date || '')}"><input type="time" class="theme-field service-reschedule-time px-2 py-1.5 text-xs" value="${escapeHtml(service.scheduled_time || '')}"></div>` : ''}
+                    </div><div class="service-reschedule-fields mt-2 hidden grid gap-2 sm:grid-cols-2"><input type="date" class="theme-field service-reschedule-date px-2 py-1.5 text-xs" min="${new Date().toISOString().slice(0, 10)}" value="${escapeHtml(service.scheduled_date || '')}"><input type="time" min="09:00" max="19:00" step="1800" class="theme-field service-reschedule-time px-2 py-1.5 text-xs" value="${escapeHtml(service.scheduled_time || '')}"></div>` : ''}
                 </div>`;
             }).join('')}</div>
         </div>
@@ -1425,7 +1660,7 @@ function openPreviewModal(id) {
     previewAssignments.querySelectorAll('.save-service-status').forEach(button => button.addEventListener('click', () => saveServiceStatus(button)));
     document.getElementById('previewNotes').textContent = appointment.notes || 'No notes.';
 
-    const consent = consentRecords[id];
+    const consent = (consentRecords[id] || [])[0];
     const consentStatus = document.getElementById('previewConsentStatus');
     const consentDetails = document.getElementById('previewConsentDetails');
     const consentSignature = document.getElementById('previewConsentSignature');
@@ -1559,7 +1794,7 @@ function updateAssignmentProgress() {
 
 function allDayTimeOptions() {
     const options = ['<option value="">Select time</option>'];
-    for (let minutes = 0; minutes < 24 * 60; minutes += 30) {
+    for (let minutes = 9 * 60; minutes <= 19 * 60; minutes += 30) {
         const hours = String(Math.floor(minutes / 60)).padStart(2, '0');
         const mins = String(minutes % 60).padStart(2, '0');
         const displayHours = Math.floor(minutes / 60) % 12 || 12;

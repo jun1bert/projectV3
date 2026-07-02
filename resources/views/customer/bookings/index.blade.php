@@ -21,6 +21,32 @@
     </div>
 @endif
 
+@if($packages->isNotEmpty())
+<section class="mb-8">
+    <div class="mb-4"><h3 class="text-xl font-semibold text-[var(--ink)]">My Treatment Plans</h3><p class="mt-1 text-sm text-[var(--muted)]">Follow every package session from the first visit to completion.</p></div>
+    <div class="grid gap-4 lg:grid-cols-2">
+        @foreach($packages as $package)
+        @php
+            $packageAppointments = $package->appointments->sortBy(fn ($appointment) => $appointment->date.' '.$appointment->time)->values();
+            $progress = $package->total_sessions > 0 ? min(100, ($package->used_sessions / $package->total_sessions) * 100) : 0;
+        @endphp
+        <article class="theme-card rounded-2xl p-5">
+            <div class="flex flex-wrap items-start justify-between gap-3"><div><p class="text-xs font-semibold uppercase tracking-wide text-violet-700">Treatment plan</p><h4 class="mt-1 text-lg font-semibold text-[var(--ink)]">{{ $package->service?->name ?? 'Service package' }}</h4></div><span class="rounded-full px-2.5 py-1 text-xs font-semibold capitalize {{ $package->status === 'completed' ? 'bg-emerald-50 text-emerald-700' : 'bg-violet-50 text-violet-700' }}">{{ $package->status }}</span></div>
+            <div class="mt-4 rounded-xl bg-violet-50 p-4"><div class="flex items-center justify-between gap-3 text-xs"><span class="font-semibold text-violet-700">{{ $package->used_sessions }} completed</span><strong class="text-violet-800">{{ $package->remaining_sessions }} remaining</strong></div><div class="mt-2 h-2 overflow-hidden rounded-full bg-violet-100"><div class="h-full rounded-full bg-violet-500" style="width: {{ $progress }}%"></div></div></div>
+            <div class="mt-4 space-y-2">
+                @foreach($packageAppointments as $session)
+                <div class="flex items-center gap-3 rounded-xl border border-[rgba(164,141,120,.26)] bg-white/90 p-3"><span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold {{ $session->status === 'completed' ? 'bg-emerald-100 text-emerald-700' : ($session->status === 'cancelled' ? 'bg-rose-100 text-rose-700' : 'bg-violet-100 text-violet-700') }}">{{ $loop->iteration }}</span><div class="min-w-0 flex-1"><p class="text-sm font-semibold text-[var(--ink)]">{{ \Carbon\Carbon::parse($session->date)->format('M d, Y') }} at {{ $session->formatted_time }}</p><p class="mt-0.5 text-xs capitalize text-[var(--muted)]">{{ str_replace('_', ' ', $session->status) }}</p></div></div>
+                @endforeach
+                @for($position = $packageAppointments->count() + 1; $position <= $package->total_sessions; $position++)
+                <div class="flex items-center gap-3 rounded-xl border border-dashed border-[rgba(164,141,120,.24)] p-3 text-[var(--muted)]"><span class="flex h-7 w-7 items-center justify-center rounded-full bg-stone-100 text-[10px] font-bold">{{ $position }}</span><span class="text-xs">Not scheduled yet</span></div>
+                @endfor
+            </div>
+        </article>
+        @endforeach
+    </div>
+</section>
+@endif
+
 <div class="grid gap-4 lg:grid-cols-2">
     @forelse($upcoming as $appointment)
         <article class="theme-card rounded-2xl p-5">
@@ -69,6 +95,7 @@
             <p class="px-5 py-10 text-center text-sm text-[var(--muted)]">No booking history yet.</p>
         @endforelse
     </div>
+    @if($history->hasPages())<div class="mt-4">{{ $history->links() }}</div>@endif
 </section>
 
 <div id="customerBookingModal" class="fixed inset-0 z-50 hidden overflow-y-auto" role="dialog" aria-modal="true">
@@ -98,7 +125,7 @@
                 <div id="customerAdditionalParticipants" class="space-y-3"></div>
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div><label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Date</label><input type="date" name="date" min="{{ now()->toDateString() }}" value="{{ old('date') }}" class="theme-field px-3 py-2.5" required></div>
-                    <div><label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Time</label><select name="time" class="theme-field px-3 py-2.5" required><option value="">Select time</option>@for($minutes = 0; $minutes < 1440; $minutes += 30) @php($slot = sprintf('%02d:%02d', intdiv($minutes, 60), $minutes % 60)) <option value="{{ $slot }}">{{ \Carbon\Carbon::createFromFormat('H:i', $slot)->format('g:i A') }}</option>@endfor</select></div>
+                    <div><label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Time</label><select name="time" class="theme-field px-3 py-2.5" required><option value="">Select time</option>@for($minutes = 9 * 60; $minutes <= 19 * 60; $minutes += 30) @php($slot = sprintf('%02d:%02d', intdiv($minutes, 60), $minutes % 60)) <option value="{{ $slot }}">{{ \Carbon\Carbon::createFromFormat('H:i', $slot)->format('g:i A') }}</option>@endfor</select><p class="mt-1 text-xs text-[var(--muted)]">Available from 9:00 AM to 7:00 PM.</p></div>
                 </div>
                 <div><label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Special requests <span class="font-normal">(optional)</span></label><textarea name="notes" rows="3" class="theme-field resize-none px-3 py-2.5">{{ old('notes') }}</textarea></div>
 
@@ -120,7 +147,7 @@ const customerSignatureContext = customerSignatureCanvas?.getContext('2d');
 let customerSigning = false;
 
 function renderCustomerParticipants() {
-    const count = Math.max(1, Math.min(50, Number(document.getElementById('customerPartySize')?.value) || 1));
+    const count = Math.max(1, Math.min(10, Number(document.getElementById('customerPartySize')?.value) || 1));
     const container = document.getElementById('customerAdditionalParticipants');
     const options = customerBookService.innerHTML;
     container.innerHTML = '';

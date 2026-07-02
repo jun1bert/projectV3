@@ -35,13 +35,4 @@ class WelcomeController extends Controller
         return view('welcome', compact('galleryImages', 'services', 'bookedSlots'));
     }
 
-    public function catalog()
-    {
-        $services = Service::where('is_active', true)
-            ->orderBy('category')
-            ->orderBy('name')
-            ->get();
-
-        return view('service-catalog', compact('services'));
-    }
 }

@@ -22,9 +22,6 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [WelcomeController::class, 'index'])
     ->name('welcome');
 
-Route::get('/service-catalog', [WelcomeController::class, 'catalog'])
-    ->name('service-catalog');
-
 /*
 |--------------------------------------------------------------------------
 | AUTH DASHBOARD
@@ -60,6 +57,9 @@ Route::middleware(['auth', 'role:admin,staff,reception,management'])->group(func
     Route::get('/appointments/{id}/consent/signature', [AppointmentController::class, 'consentSignature'])
         ->name('appointments.consent.signature');
 
+    Route::get('/consents/{consent}/signature', [AppointmentController::class, 'signedConsentSignature'])
+        ->name('consents.signature');
+
     Route::post('/appointments/{id}/consent', [AppointmentController::class, 'storeConsent'])
         ->name('appointments.consent.store');
 
@@ -87,6 +87,9 @@ Route::middleware(['auth', 'role:admin,management,reception'])->group(function (
         ->name('appointments.update');
     Route::patch('/appointments/{appointment}/participants/{participant}/services/{service}/assignment', [AppointmentController::class, 'updateServiceAssignment'])
         ->name('appointments.services.assignment');
+
+    Route::post('/service-packages/{package}/appointments', [AppointmentController::class, 'scheduleNextPackageSession'])
+        ->name('service-packages.sessions.store');
 });
 
 /*
@@ -136,6 +139,15 @@ Route::middleware(['auth', 'role:admin,management'])->group(function () {
 
     Route::delete('/services/{id}', [ServiceController::class, 'destroy'])
         ->name('services.destroy');
+
+    Route::post('/consent-templates', [ServiceController::class, 'storeConsentTemplate'])
+        ->name('consent-templates.store');
+
+    Route::put('/consent-templates/{template}', [ServiceController::class, 'updateConsentTemplate'])
+        ->name('consent-templates.update');
+
+    Route::delete('/consent-templates/{template}', [ServiceController::class, 'destroyConsentTemplate'])
+        ->name('consent-templates.destroy');
 });
 
 /*

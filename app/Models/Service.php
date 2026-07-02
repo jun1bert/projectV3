@@ -18,6 +18,7 @@ class Service extends Model
         'description',
         'is_active',
         'requires_consent',
+        'consent_template_id',
     ];
 
     protected $casts = [
@@ -34,5 +35,10 @@ class Service extends Model
     public function bookedAppointments()
     {
         return $this->belongsToMany(Appointment::class)->withPivot('price_at_booking')->withTimestamps();
+    }
+
+    public function consentTemplate()
+    {
+        return $this->belongsTo(ConsentTemplate::class);
     }
 }

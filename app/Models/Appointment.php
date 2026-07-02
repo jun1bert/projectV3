@@ -177,4 +177,9 @@ class Appointment extends Model
     {
         return $this->hasOne(ConsentForm::class);
     }
+
+    public function consentForms()
+    {
+        return $this->hasMany(ConsentForm::class);
+    }
 }

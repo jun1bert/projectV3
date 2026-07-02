@@ -7,16 +7,16 @@
 
 <style>
     .theme-card {
-        background: rgba(250, 249, 246, .88);
-        border: 1px solid rgba(164, 141, 120, .18);
-        box-shadow: 0 18px 50px rgba(77, 64, 55, .08);
+        background: rgba(252, 251, 248, .97);
+        border: 1px solid rgba(121, 94, 73, .32);
+        box-shadow: 0 20px 52px rgba(77, 64, 55, .14);
     }
 
     .theme-field {
         width: 100%;
         border-radius: 14px;
-        border: 1px solid rgba(164, 141, 120, .25);
-        background: rgba(250, 249, 246, .92);
+        border: 1px solid rgba(121, 94, 73, .38);
+        background: rgba(255, 255, 255, .96);
         color: var(--ink);
         font-size: .875rem;
         outline: none;
@@ -32,9 +32,9 @@
     .theme-button:hover { background: #927865; }
 
     .muted-button {
-        border: 1px solid rgba(164, 141, 120, .25);
+        border: 1px solid rgba(121, 94, 73, .38);
         color: var(--ink);
-        background: rgba(250, 249, 246, .8);
+        background: rgba(250, 249, 246, .96);
     }
 
     .muted-button:hover { background: rgba(230, 218, 200, .48); }

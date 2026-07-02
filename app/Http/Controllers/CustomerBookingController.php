@@ -30,19 +30,30 @@ class CustomerBookingController extends Controller
             }
         }
 
-        $appointments = $client
-            ? $client->appointments()
-                ->with(['service', 'services', 'participants.services', 'servicePackage', 'assignedStaffMembers', 'invoice'])
-                ->orderByDesc('date')
-                ->orderByDesc('time')
+        $relations = ['service', 'services', 'participants.services', 'servicePackage', 'assignedStaffMembers', 'invoice'];
+        $upcoming = $client
+            ? $client->appointments()->with($relations)
+                ->whereDate('date', '>=', now()->toDateString())
+                ->whereNotIn('status', ['completed', 'cancelled'])
+                ->orderBy('date')->orderBy('time')->limit(12)->get()
+            : collect();
+        $history = $client
+            ? $client->appointments()->with($relations)
+                ->where(function ($query) {
+                    $query->whereDate('date', '<', now()->toDateString())
+                        ->orWhereIn('status', ['completed', 'cancelled']);
+                })
+                ->orderByDesc('date')->orderByDesc('time')
+                ->paginate(15, ['*'], 'history_page')->withQueryString()
+            : new \Illuminate\Pagination\LengthAwarePaginator([], 0, 15);
+        $packages = $client
+            ? $client->servicePackages()
+                ->with(['service', 'appointments' => fn ($query) => $query->orderBy('date')->orderBy('time')])
+                ->orderByDesc('created_at')
                 ->get()
             : collect();
-
-        $upcoming = $appointments->filter(fn ($appointment) => $appointment->date >= now()->toDateString()
-            && ! in_array($appointment->status, ['completed', 'cancelled'], true));
-        $history = $appointments->diff($upcoming);
         $services = Service::where('is_active', true)->orderBy('category')->orderBy('name')->get();
         $bookingClient = $client;
-        return view('customer.bookings.index', compact('upcoming', 'history', 'services', 'bookingClient'));
+        return view('customer.bookings.index', compact('upcoming', 'history', 'packages', 'services', 'bookingClient'));
     }
 }

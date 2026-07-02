@@ -7,16 +7,16 @@
 
 <style>
     .theme-card {
-        background: rgba(250, 249, 246, .88);
-        border: 1px solid rgba(164, 141, 120, .18);
-        box-shadow: 0 18px 50px rgba(77, 64, 55, .08);
+        background: rgba(252, 251, 248, .97);
+        border: 1px solid rgba(121, 94, 73, .32);
+        box-shadow: 0 20px 52px rgba(77, 64, 55, .14);
     }
 
     .theme-field {
         width: 100%;
         border-radius: 14px;
-        border: 1px solid rgba(164, 141, 120, .25);
-        background: rgba(250, 249, 246, .92);
+        border: 1px solid rgba(121, 94, 73, .38);
+        background: rgba(255, 255, 255, .96);
         color: var(--ink);
         font-size: .875rem;
         outline: none;
@@ -52,10 +52,52 @@
     </button>
 </div>
 
+<details class="theme-card mb-6 overflow-hidden rounded-2xl">
+    <summary class="flex cursor-pointer list-none items-center justify-between px-5 py-4">
+        <div><h3 class="font-semibold text-[var(--ink)]">Consent templates</h3><p class="mt-1 text-xs text-[var(--muted)]">Manage reusable terms. Signed records always keep their original wording.</p></div>
+        <span class="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">{{ $consentTemplates->count() }} templates</span>
+    </summary>
+    <div class="border-t border-[rgba(164,141,120,.16)] p-4">
+        @if($consentTemplates->isNotEmpty())
+        <div class="mb-4 rounded-xl border border-[rgba(164,141,120,.18)] bg-white/70 p-3"><label class="block text-xs font-semibold text-[var(--muted)]">Choose a consent form to manage</label><select id="consentTemplateJump" class="theme-field mt-1 px-3 py-2.5"><option value="">Select a consent form</option>@foreach($consentTemplates as $template)<option value="{{ $loop->index }}">{{ $template->name }} · {{ $template->services_count }} services</option>@endforeach</select></div>
+        @endif
+        <div class="mb-4 grid gap-2 sm:grid-cols-3">
+            <div class="rounded-xl bg-[rgba(230,218,200,.25)] p-3"><strong class="text-xs text-[var(--ink)]">1. Create terms</strong><p class="mt-1 text-[11px] text-[var(--muted)]">Write one form for a treatment type.</p></div>
+            <div class="rounded-xl bg-[rgba(230,218,200,.25)] p-3"><strong class="text-xs text-[var(--ink)]">2. Assign services</strong><p class="mt-1 text-[11px] text-[var(--muted)]">Choose the form while editing a service.</p></div>
+            <div class="rounded-xl bg-[rgba(230,218,200,.25)] p-3"><strong class="text-xs text-[var(--ink)]">3. Client signs</strong><p class="mt-1 text-[11px] text-[var(--muted)]">Reception receives a clear checklist.</p></div>
+        </div>
+    <div class="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
+        <form method="POST" action="{{ route('consent-templates.store') }}" class="space-y-3 rounded-xl bg-white/70 p-4">
+            @csrf
+            <div><h4 class="text-sm font-semibold text-[var(--ink)]">Create a consent form</h4><p class="mt-1 text-xs text-[var(--muted)]">You can reuse it for several related services.</p></div>
+            <div><label class="mb-1 block text-xs font-semibold text-[var(--muted)]">Form name</label><input name="name" class="theme-field px-3 py-2.5" placeholder="Example: Facial Treatment Consent" required></div>
+            <div><label class="mb-1 block text-xs font-semibold text-[var(--muted)]">Terms shown to the client</label><textarea name="terms" rows="7" class="theme-field resize-y px-3 py-2.5" placeholder="Write the treatment risks, health disclosures, and aftercare agreement..." required></textarea></div>
+            <div><label class="mb-1 block text-xs font-semibold text-[var(--muted)]">Services covered</label><p class="mb-2 text-[11px] text-[var(--muted)]">Check every service that should use this form.</p><div class="grid max-h-48 gap-1 overflow-y-auto rounded-xl border border-[rgba(164,141,120,.2)] bg-white p-2 sm:grid-cols-2">@foreach($services as $service)<label class="flex cursor-pointer items-start gap-2 rounded-lg p-2 text-xs hover:bg-[rgba(230,218,200,.3)]"><input type="checkbox" name="service_ids[]" value="{{ $service->id }}" class="mt-0.5 accent-[var(--desert-rock)]"><span><strong class="block text-[var(--ink)]">{{ $service->name }}</strong><span class="text-[10px] text-[var(--muted)]">{{ $service->category }}</span></span></label>@endforeach</div></div>
+            <button class="theme-button w-full rounded-xl px-4 py-2.5 text-sm font-semibold">Save consent form</button>
+        </form>
+        <div class="space-y-3">
+            @forelse($consentTemplates as $template)
+            <details class="rounded-xl border border-[rgba(164,141,120,.18)] bg-white/70"><summary class="flex cursor-pointer list-none items-center justify-between gap-3 p-4"><span><strong class="block text-sm text-[var(--ink)]">{{ $template->name }}</strong><span class="mt-1 block text-xs text-[var(--muted)]">Used by {{ $template->services_count }} service{{ $template->services_count === 1 ? '' : 's' }}</span></span><span class="rounded-full px-2 py-1 text-[10px] font-semibold {{ $template->is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-stone-100 text-stone-600' }}">{{ $template->is_active ? 'Available' : 'Inactive' }}</span></summary><form method="POST" action="{{ route('consent-templates.update', $template) }}" class="border-t border-[rgba(164,141,120,.16)] p-4">
+                @csrf @method('PUT')
+                <div class="flex items-center justify-between gap-3"><input name="name" value="{{ $template->name }}" class="theme-field px-3 py-2" required><span class="shrink-0 text-xs text-[var(--muted)]">{{ $template->services_count }} services</span></div>
+                <textarea name="terms" rows="5" class="theme-field mt-3 resize-y px-3 py-2" required>{{ $template->terms }}</textarea>
+                <div class="mt-3"><div class="flex items-center justify-between gap-3"><label class="text-xs font-semibold text-[var(--muted)]">Services using this form</label><button type="button" class="select-all-template-services text-[11px] font-semibold text-[var(--desert-rock)]">Select all</button></div><div class="mt-2 grid max-h-48 gap-1 overflow-y-auto rounded-xl border border-[rgba(164,141,120,.2)] bg-white p-2 sm:grid-cols-2">@foreach($services as $service)<label class="flex cursor-pointer items-start gap-2 rounded-lg p-2 text-xs hover:bg-[rgba(230,218,200,.3)]"><input type="checkbox" name="service_ids[]" value="{{ $service->id }}" {{ (int) $service->consent_template_id === (int) $template->id ? 'checked' : '' }} class="template-service-choice mt-0.5 accent-[var(--desert-rock)]"><span><strong class="block text-[var(--ink)]">{{ $service->name }}</strong><span class="text-[10px] text-[var(--muted)]">{{ $service->category }}@if($service->consent_template_id && (int) $service->consent_template_id !== (int) $template->id) · currently another form @endif</span></span></label>@endforeach</div></div>
+                <div class="mt-3 flex flex-wrap items-center justify-between gap-3"><label class="flex items-center gap-2 text-xs font-semibold text-[var(--ink)]"><input type="checkbox" name="is_active" value="1" {{ $template->is_active ? 'checked' : '' }}> Available for future use</label><div class="flex gap-2"><button type="button" onclick="if(confirm('Delete this consent form? Services using it will no longer require consent.')) document.getElementById('deleteConsentTemplate{{ $template->id }}').submit()" class="rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">Delete</button><button class="theme-button rounded-lg px-3 py-2 text-xs font-semibold">Save changes</button></div></div>
+            </form><form id="deleteConsentTemplate{{ $template->id }}" method="POST" action="{{ route('consent-templates.destroy', $template) }}" class="hidden">@csrf @method('DELETE')</form></details>
+            @empty
+            <p class="rounded-xl bg-white/70 p-4 text-sm text-[var(--muted)]">Create your first consent template.</p>
+            @endforelse
+        </div></div>
+    </div>
+</details>
+
 @if(session('success'))
 <div role="status" class="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">
     {{ session('success') }}
 </div>
+@endif
+@if(session('error'))
+<div role="alert" class="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800">{{ session('error') }}</div>
 @endif
 
 <datalist id="serviceCategoryOptions">
@@ -94,7 +136,7 @@
                                 <span class="rounded-full bg-violet-50 px-2 py-0.5 text-xs font-semibold text-violet-700">{{ $service->session_count }} sessions</span>
                             @endif
                             @if($service->requires_consent)
-                                <span class="rounded-full bg-[rgba(164,141,120,.14)] px-2 py-0.5 text-xs font-semibold text-[var(--ink)]">Consent required</span>
+                                <span class="rounded-full bg-[rgba(164,141,120,.14)] px-2 py-0.5 text-xs font-semibold text-[var(--ink)]">{{ $service->consentTemplate?->name ?? 'Consent template missing' }}</span>
                             @endif
                             <span class="rounded-full px-2 py-0.5 text-xs font-semibold {{ $service->is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-stone-100 text-stone-600' }}">
                                 {{ $service->is_active ? 'Active' : 'Inactive' }}
@@ -167,9 +209,17 @@
                 </div>
 
                 <label class="flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
-                    <input type="checkbox" name="requires_consent" value="1" class="h-4 w-4 rounded accent-[var(--desert-rock)]">
+                    <input id="create_requires_consent" type="checkbox" name="requires_consent" value="1" class="h-4 w-4 rounded accent-[var(--desert-rock)]">
                     Require client consent and signature
                 </label>
+                <div id="create_consent_template_field" class="hidden rounded-xl bg-amber-50/70 p-3">
+                    <label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Consent template</label>
+                    <select name="consent_template_id" class="theme-field px-3 py-2.5">
+                        <option value="">Select a template</option>
+                        @foreach($consentTemplates->where('is_active', true) as $template)<option value="{{ $template->id }}">{{ $template->name }}</option>@endforeach
+                    </select>
+                    <p class="mt-1 text-xs text-[var(--muted)]">Required when consent is enabled.</p>
+                </div>
 
                 <div class="grid gap-2 pt-2 sm:grid-cols-2">
                     <button type="button" class="muted-button rounded-xl px-4 py-2.5 text-sm font-semibold" onclick="closeCreateModal()">Cancel</button>
@@ -194,7 +244,7 @@
                 @csrf
                 @method('PUT')
 
-                <div>
+                <div id="edit_consent_template_field" class="hidden rounded-xl bg-amber-50/70 p-3">
                     <label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Service name</label>
                     <input id="edit_name" name="name" class="theme-field px-3 py-2.5" required>
                 </div>
@@ -230,6 +280,13 @@
                     <input id="edit_requires_consent" type="checkbox" name="requires_consent" value="1" class="h-4 w-4 rounded accent-[var(--desert-rock)]">
                     Require client consent and signature
                 </label>
+                <div>
+                    <label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Consent template</label>
+                    <select id="edit_consent_template_id" name="consent_template_id" class="theme-field px-3 py-2.5">
+                        <option value="">Select a template</option>
+                        @foreach($consentTemplates as $template)<option value="{{ $template->id }}">{{ $template->name }}{{ $template->is_active ? '' : ' (inactive)' }}</option>@endforeach
+                    </select>
+                </div>
 
                 <label class="flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
                     <input id="edit_is_active" type="checkbox" name="is_active" value="1" class="h-4 w-4 rounded accent-[var(--desert-rock)]">
@@ -281,6 +338,8 @@ function openEditModal(service) {
     document.getElementById('edit_session_count').value = service.session_count ?? 1;
     document.getElementById('edit_description').value = service.description ?? '';
     document.getElementById('edit_requires_consent').checked = Boolean(service.requires_consent);
+    document.getElementById('edit_consent_template_id').value = service.consent_template_id ?? '';
+    toggleConsentTemplateField('edit');
     document.getElementById('edit_is_active').checked = Boolean(service.is_active);
 }
 
@@ -293,6 +352,28 @@ function openDeleteModal(id) {
 }
 
 function closeDeleteModal() { document.getElementById('deleteModal').classList.add('hidden'); lockBody(false); }
+
+function toggleConsentTemplateField(prefix) {
+    const checkbox = document.getElementById(`${prefix}_requires_consent`);
+    const field = document.getElementById(`${prefix}_consent_template_field`);
+    const select = field?.querySelector('select');
+    field?.classList.toggle('hidden', !checkbox?.checked);
+    if (select) select.required = Boolean(checkbox?.checked);
+}
+document.getElementById('create_requires_consent')?.addEventListener('change', () => toggleConsentTemplateField('create'));
+document.getElementById('edit_requires_consent')?.addEventListener('change', () => toggleConsentTemplateField('edit'));
+document.getElementById('consentTemplateJump')?.addEventListener('change', function () {
+    if (this.value === '') return;
+    const panels = this.closest('details').querySelectorAll('.space-y-3 > details');
+    panels.forEach((panel, index) => { panel.open = index === Number(this.value); });
+    panels[Number(this.value)]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
+document.querySelectorAll('.select-all-template-services').forEach(button => button.addEventListener('click', () => {
+    const choices = Array.from(button.closest('form').querySelectorAll('.template-service-choice'));
+    const shouldSelect = choices.some(choice => !choice.checked);
+    choices.forEach(choice => { choice.checked = shouldSelect; });
+    button.textContent = shouldSelect ? 'Clear all' : 'Select all';
+}));
 </script>
 
 @endsection

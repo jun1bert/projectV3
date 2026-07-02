@@ -27,6 +27,11 @@ class Invoice extends Model
         return $this->hasMany(InvoicePayment::class);
     }
 
+    public function addOns()
+    {
+        return $this->hasMany(InvoiceAddOn::class);
+    }
+
     public function getBalanceAttribute(): float
     {
         return max(0, (float) $this->grand_total - (float) $this->amount_paid);

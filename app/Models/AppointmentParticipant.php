@@ -33,6 +33,11 @@ class AppointmentParticipant extends Model
         return $this->hasMany(AppointmentServiceAssignment::class);
     }
 
+    public function consentForms()
+    {
+        return $this->hasMany(ConsentForm::class);
+    }
+
     public function getTotalAttribute(): float
     {
         $services = $this->relationLoaded('services') ? $this->services : $this->services()->get();

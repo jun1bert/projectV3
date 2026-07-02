@@ -253,11 +253,22 @@ thead td {
     </div>
     @endif
 
+    @if($invoice->addOns->isNotEmpty())
+    <hr class="divider">
+    <div class="section-title">Add-ons</div>
+    @foreach($invoice->addOns as $addOn)
+    <div class="row">
+        <span>{{ $addOn->name }} &times; {{ $addOn->quantity }} <span class="muted">@ PHP {{ number_format($addOn->unit_price, 2) }}</span></span>
+        <span>PHP {{ number_format($addOn->total, 2) }}</span>
+    </div>
+    @endforeach
+    @endif
+
     <hr class="divider">
 
     <div class="total-box">
         <div class="row">
-            <span>Subtotal</span>
+            <span>Service subtotal</span>
             <span>PHP {{ number_format($invoice->service_total, 2) }}</span>
         </div>
 

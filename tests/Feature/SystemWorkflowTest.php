@@ -80,7 +80,7 @@ it('allows an online client booking to be confirmed by reception', function () {
         'date' => now()->addDay()->toDateString(),
         'time' => '09:00',
         'notes' => 'Online test booking',
-    ])->assertRedirect('/#book');
+    ])->assertRedirect('/#booking-success');
 
     $appointment = Appointment::first();
 
@@ -145,6 +145,17 @@ it('sends customers to a private booking portal instead of the overview', functi
         ->assertDontSee('Another Customer');
 });
 
+it('renders a customer treatment plan with scheduled package sessions', function () {
+    $service = systemService(['name' => 'Customer Package', 'session_count' => 3]);
+    $customer = systemUser('customer');
+    $client = Client::create(['user_id' => $customer->id, 'full_name' => $customer->name, 'contact_number' => '09175554444', 'email' => $customer->email]);
+    $package = \App\Models\ServicePackage::create(['client_id' => $client->id, 'service_id' => $service->id, 'total_sessions' => 3, 'used_sessions' => 1, 'total_price' => 2400, 'status' => 'active']);
+    Appointment::create(['full_name' => $customer->name, 'contact_number' => $client->contact_number, 'client_id' => $client->id, 'service_id' => $service->id, 'service_package_id' => $package->id, 'price_at_booking' => 2400, 'date' => now()->addDay()->toDateString(), 'time' => '10:00', 'status' => 'confirmed', 'booking_type' => 'online']);
+
+    $this->actingAs($customer)->get(route('customer.bookings.index'))
+        ->assertOk()->assertSee('My Treatment Plans')->assertSee('Customer Package');
+});
+
 it('keeps clients with the same name but different contact numbers separate', function () {
     $service = systemService();
 
@@ -156,7 +167,7 @@ it('keeps clients with the same name but different contact numbers separate', fu
             'service_id' => $service->id,
             'date' => now()->addDay()->toDateString(),
             'time' => $time,
-        ])->assertRedirect('/#book');
+        ])->assertRedirect('/#booking-success');
     }
 
     expect(Appointment::where('full_name', 'Same Name')->pluck('client_id')->unique()->count())->toBe(2);
@@ -173,7 +184,7 @@ it('keeps different clients who share a contact number separate', function () {
             'service_id' => $service->id,
             'date' => now()->addDay()->toDateString(),
             'time' => $time,
-        ])->assertRedirect('/#book');
+        ])->assertRedirect('/#booking-success');
     }
 
     expect(Appointment::where('contact_number', '09170000003')->pluck('client_id')->unique()->count())->toBe(2);
@@ -581,6 +592,43 @@ it('processes payment and displays receipt for a completed appointment', functio
         ->assertSee('Paid Client');
 });
 
+it('adds checkout products to an invoice without inventory tracking', function () {
+    $service = systemService(['price' => 1000]);
+    $reception = systemUser('reception');
+    $appointment = Appointment::create([
+        'full_name' => 'Add-on Client',
+        'contact_number' => '09175550123',
+        'service_id' => $service->id,
+        'price_at_booking' => 1000,
+        'date' => now()->toDateString(),
+        'time' => '13:00',
+        'status' => 'completed',
+        'booking_type' => 'walk-in',
+    ]);
+
+    $response = $this->actingAs($reception)->postJson(route('appointments.payment.store', $appointment->id), [
+        'method' => 'cash',
+        'payment_type' => 'full',
+        'add_ons' => [
+            ['name' => 'Cuticle Oil', 'quantity' => 2, 'unit_price' => 150],
+        ],
+    ]);
+
+    $response->assertOk()->assertJson(['status' => 'paid']);
+    $invoice = $appointment->invoice()->with('addOns')->firstOrFail();
+    expect((float) $invoice->service_total)->toBe(1000.0)
+        ->and((float) $invoice->grand_total)->toBe(1300.0)
+        ->and((float) $invoice->amount_paid)->toBe(1300.0)
+        ->and($invoice->addOns)->toHaveCount(1)
+        ->and($invoice->addOns->first()->name)->toBe('Cuticle Oil')
+        ->and($invoice->addOns->first()->total)->toBe(300.0);
+
+    $this->actingAs($reception)
+        ->get(route('invoices.receipt', $invoice->id))
+        ->assertOk()
+        ->assertSee('Cuticle Oil');
+});
+
 it('keeps the booked price when the service catalog price changes', function () {
     $service = systemService(['price' => 1000]);
     $reception = systemUser('reception');
@@ -591,7 +639,7 @@ it('keeps the booked price when the service catalog price changes', function () 
         'service_id' => $service->id,
         'date' => now()->addDay()->toDateString(),
         'time' => '09:00',
-    ])->assertRedirect('/#book');
+    ])->assertRedirect('/#booking-success');
 
     $appointment = Appointment::firstWhere('full_name', 'Original Price Client');
     $appointment->update(['status' => 'completed']);
@@ -615,7 +663,7 @@ it('links package appointments and consumes sessions only when completed', funct
         'service_id' => $service->id,
         'date' => now()->addDay()->toDateString(),
         'time' => '09:00',
-    ])->assertRedirect('/#book');
+    ])->assertRedirect('/#booking-success');
 
     $first = Appointment::firstWhere('full_name', 'Package Client');
     $package = $first->servicePackage;
@@ -659,6 +707,60 @@ it('links package appointments and consumes sessions only when completed', funct
     $package = $package->fresh();
     expect($package->used_sessions)->toBe(2)
         ->and($package->remaining_sessions)->toBe(3);
+});
+
+it('lets reception schedule the next package session without duplicate dates or extra charges', function () {
+    $service = systemService(['name' => 'Three Session Plan', 'price' => 3000, 'session_count' => 3]);
+    $reception = systemUser('reception');
+
+    $this->post(route('appointments.store'), [
+        'full_name' => 'Timeline Client',
+        'contact_number' => '09176661111',
+        'service_id' => $service->id,
+        'date' => now()->addDay()->toDateString(),
+        'time' => '09:00',
+    ])->assertRedirect('/#booking-success');
+
+    $first = Appointment::firstWhere('full_name', 'Timeline Client');
+    $package = $first->servicePackage;
+    $nextDate = now()->addDays(3)->toDateString();
+
+    $this->actingAs($reception)->postJson(route('appointments.updateStatus', $first->id), [
+        'status' => 'confirmed',
+        'assigned_staff_ids' => [],
+    ])->assertOk();
+    $first->load('participants.services');
+    $this->actingAs($reception)->patchJson(route('appointments.services.status', [
+        $first, $first->participants->first()->id, $service->id,
+    ]), ['status' => 'completed'])->assertOk();
+
+    $this->actingAs($reception)
+        ->postJson(route('service-packages.sessions.store', $package), [
+            'date' => $nextDate,
+            'time' => '10:30',
+            'notes' => 'Second treatment visit',
+        ])
+        ->assertOk()
+        ->assertJson(['success' => true]);
+
+    $next = $package->appointments()->whereDate('date', $nextDate)->firstOrFail();
+    expect($next->status)->toBe('confirmed')
+        ->and((float) $next->price_at_booking)->toBe(0.0)
+        ->and((float) $next->services()->first()->pivot->price_at_booking)->toBe(0.0)
+        ->and((float) $next->participants()->first()->services()->first()->pivot->price_at_booking)->toBe(0.0);
+
+    $next->load('participants.services');
+    $this->actingAs($reception)->patchJson(route('appointments.services.status', [
+        $next, $next->participants->first()->id, $service->id,
+    ]), ['status' => 'completed'])->assertOk();
+
+    $this->actingAs($reception)
+        ->postJson(route('service-packages.sessions.store', $package), [
+            'date' => $nextDate,
+            'time' => '14:00',
+        ])
+        ->assertUnprocessable()
+        ->assertJson(['message' => 'This package already has a session scheduled on that date.']);
 });
 
 it('accepts partial payments and then the full remaining balance', function () {
@@ -717,6 +819,31 @@ it('allows management to view reports and customer service history', function ()
         ->get(route('reports.customer-services'))
         ->assertOk()
         ->assertSee('Report Client');
+
+    $this->actingAs($management)
+        ->get(route('reports.download', ['type' => 'summary', 'range' => 'month']))
+        ->assertOk()
+        ->assertHeader('content-type', 'application/pdf');
+});
+
+it('includes partial payments in report revenue and normalizes reversed custom dates', function () {
+    $service = systemService(['price' => 1000]);
+    $reception = systemUser('reception');
+    $management = systemUser('management');
+    $appointment = Appointment::create([
+        'full_name' => 'Partial Report Client', 'contact_number' => '09201112222',
+        'service_id' => $service->id, 'price_at_booking' => 1000,
+        'date' => now()->toDateString(), 'time' => '13:00',
+        'status' => 'completed', 'booking_type' => 'walk-in',
+    ]);
+
+    $this->actingAs($reception)->postJson(route('appointments.payment.store', $appointment), [
+        'method' => 'cash', 'payment_type' => 'partial', 'amount' => 350,
+    ])->assertOk();
+
+    $this->actingAs($management)->get(route('reports.index', [
+        'range' => 'custom', 'from' => now()->addDay()->toDateString(), 'to' => now()->subDay()->toDateString(),
+    ]))->assertOk()->assertViewHas('totalRevenue', fn ($revenue) => (float) $revenue === 350.0);
 });
 
 it('counts a secondary group participant as an independent returning client', function () {
@@ -752,6 +879,14 @@ it('counts a secondary group participant as an independent returning client', fu
         ->assertViewHas('customers', function ($customers) {
             $secondary = $customers->firstWhere('name', 'Secondary Group Client');
 
+            return $secondary !== null && $secondary['visits'] === 2;
+        });
+
+    $this->actingAs($management)
+        ->get(route('reports.index'))
+        ->assertOk()
+        ->assertViewHas('clientRows', function ($clients) {
+            $secondary = $clients->firstWhere('name', 'Secondary Group Client');
             return $secondary !== null && $secondary['visits'] === 2;
         });
 });
