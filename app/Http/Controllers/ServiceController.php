@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Service;
 use App\Models\ConsentTemplate;
-use App\Models\ConsentForm;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -14,17 +13,9 @@ class ServiceController extends Controller
     {
         $services = Service::with('consentTemplate')->orderBy('category')->orderBy('name')->get();
         $categories = $services->pluck('category')->filter()->unique()->values();
-        $consentTemplates = ConsentTemplate::withCount('services')->orderBy('name')->get();
+        $consentTemplates = $this->bladeForms($services);
 
         return view('services.index', compact('services', 'categories', 'consentTemplates'));
-    }
-
-    public function consentTemplates()
-    {
-        $services = Service::orderBy('category')->orderBy('name')->get();
-        $consentTemplates = ConsentTemplate::withCount('services')->orderBy('name')->get();
-
-        return view('consent-templates.index', compact('services', 'consentTemplates'));
     }
 
     public function store(Request $request)
@@ -101,64 +92,13 @@ class ServiceController extends Controller
         return back()->with('success', 'Service deleted.');
     }
 
-    public function storeConsentTemplate(Request $request)
-    {
-        $this->authorizeAdmin();
-        $validated = $request->validate([
-            'name' => 'required|string|max:150',
-            'terms' => 'required|string|max:10000',
-            'service_ids' => 'nullable|array',
-            'service_ids.*' => 'integer|distinct|exists:services,id',
-        ]);
-        $template = ConsentTemplate::create([
-            'name' => $validated['name'], 'terms' => $validated['terms'], 'is_active' => true,
-        ]);
-        Service::whereIn('id', $validated['service_ids'] ?? [])->update([
-            'requires_consent' => true, 'consent_template_id' => $template->id,
-        ]);
-
-        return back()->with('success', 'Consent template created.');
-    }
-
-    public function updateConsentTemplate(Request $request, ConsentTemplate $template)
-    {
-        $this->authorizeAdmin();
-        $validated = $request->validate([
-            'name' => 'required|string|max:150',
-            'terms' => 'required|string|max:10000',
-            'is_active' => 'nullable|boolean',
-            'service_ids' => 'nullable|array',
-            'service_ids.*' => 'integer|distinct|exists:services,id',
-        ]);
-        $template->update([
-            'name' => $validated['name'], 'terms' => $validated['terms'],
-            'is_active' => $request->boolean('is_active'),
-        ]);
-        $selectedIds = collect($validated['service_ids'] ?? [])->map(fn ($id) => (int) $id);
-        Service::where('consent_template_id', $template->id)
-            ->whereNotIn('id', $selectedIds->all())
-            ->update(['requires_consent' => false, 'consent_template_id' => null]);
-        Service::whereIn('id', $selectedIds->all())
-            ->update(['requires_consent' => true, 'consent_template_id' => $template->id]);
-
-        return back()->with('success', 'Consent template updated. Existing signatures were not changed.');
-    }
-
-    public function destroyConsentTemplate(ConsentTemplate $template)
-    {
-        $this->authorizeAdmin();
-        if (ConsentForm::where('consent_template_id', $template->id)->exists()) {
-            return back()->with('error', 'This template has signed records and cannot be deleted. Mark it inactive instead.');
-        }
-        Service::where('consent_template_id', $template->id)
-            ->update(['requires_consent' => false, 'consent_template_id' => null]);
-        $template->delete();
-
-        return back()->with('success', 'Consent template deleted.');
-    }
-
     private function authorizeAdmin(): void
     {
         abort_unless(in_array(Auth::user()->role, ['admin', 'management']), 403);
+    }
+
+    private function bladeForms($services)
+    {
+        return ConsentTemplate::whereNotNull('form_key')->withCount('services')->orderBy('name')->get();
     }
 }

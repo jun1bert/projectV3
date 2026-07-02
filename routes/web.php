@@ -140,17 +140,7 @@ Route::middleware(['auth', 'role:admin,management'])->group(function () {
     Route::delete('/services/{id}', [ServiceController::class, 'destroy'])
         ->name('services.destroy');
 
-    Route::get('/consent-templates', [ServiceController::class, 'consentTemplates'])
-        ->name('consent-templates.index');
 
-    Route::post('/consent-templates', [ServiceController::class, 'storeConsentTemplate'])
-        ->name('consent-templates.store');
-
-    Route::put('/consent-templates/{template}', [ServiceController::class, 'updateConsentTemplate'])
-        ->name('consent-templates.update');
-
-    Route::delete('/consent-templates/{template}', [ServiceController::class, 'destroyConsentTemplate'])
-        ->name('consent-templates.destroy');
 });
 
 /*

@@ -294,7 +294,7 @@
 
 {{-- Hero --}}
 @php
-    $heroImage = asset('images/image14.jpeg');
+    $heroImage = asset('images/image11.jpeg');
 @endphp
 <section class="hero-media relative min-h-[92vh] px-4 pt-28 sm:pt-32"
          style="--hero-image: url('{{ $heroImage }}');">
@@ -341,7 +341,7 @@
         <div class="relative hidden min-h-[560px] lg:block">
             <img src="{{ asset('images/3.jpg') }}" alt="Manicure station at Martinis and Manicures"
                  class="hero-photo absolute right-0 top-4 h-[420px] w-72 rounded-2xl object-cover">
-            <img src="{{ asset('images/image11.jpeg') }}" alt="Body care treatment room at Martinis and Manicures"
+            <img src="{{ asset('images/image14.jpeg') }}" alt="Body care treatment room at Martinis and Manicures"
                  class="hero-photo absolute left-0 top-36 h-80 w-56 rounded-2xl object-cover">
             <img src="{{ asset('images/4.jpg') }}" alt="Comfortable pedicure lounge at Martinis and Manicures"
                  class="hero-photo absolute bottom-0 right-16 h-56 w-48 rounded-2xl object-cover">
@@ -415,8 +415,6 @@
                                     @endif
                                 </div>
                                 <div class="mt-2 flex items-center gap-2 text-sm">
-                                    <span class="service-gold-text font-bold">&#8369;{{ number_format($service->price, 2) }}</span>
-                                    <span class="text-[var(--soft-sandstone)]">&bull;</span>
                                     <span class="text-[var(--muted)]">{{ $service->duration ? $service->duration.' mins' : 'No fixed duration' }}</span>
                                     @if($service->session_count > 1)
                                         <span class="text-[var(--soft-sandstone)]">&bull;</span>
@@ -732,7 +730,7 @@
                     <span class="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-[var(--muted)]" aria-hidden="true">⌕</span>
                 </div>
                 <div id="serviceCategoryFilters" class="mb-4 flex max-w-full flex-wrap gap-2">
-                    <button type="button" data-service-filter="all" class="service-filter shrink-0 rounded-full border border-[var(--desert-rock)] bg-[var(--desert-rock)] px-4 py-2 text-xs font-semibold text-white">All</button>
+                    <button type="button" data-service-filter="all" class="service-filter shrink-0 rounded-full border border-[var(--soft-sandstone)] bg-white/70 px-4 py-2 text-xs font-semibold text-[var(--ink)]">All</button>
                     @foreach($services->pluck('category')->unique() as $category)
                         <button type="button" data-service-filter="{{ $category }}" class="service-filter shrink-0 rounded-full border border-[var(--soft-sandstone)] bg-white/70 px-4 py-2 text-xs font-semibold text-[var(--ink)]">{{ $category }}</button>
                     @endforeach
@@ -749,6 +747,8 @@
                         </option>
                     @endforeach
                 </select>
+                <p id="serviceCatalogPrompt" class="rounded-xl border border-dashed border-[var(--soft-sandstone)] bg-white/40 px-4 py-5 text-center text-sm text-[var(--muted)]">Choose <strong class="text-[var(--ink)]">All</strong> or a category above to view available services.</p>
+                <div id="serviceCatalogContent" class="hidden">
                 <p class="mb-2 text-sm font-semibold text-[var(--ink)]">Tap a service to add it</p>
                 <div class="rounded-2xl border border-[var(--soft-sandstone)]/45 bg-white/35 p-3 sm:p-4">
                     <div class="mb-3 flex items-center justify-between gap-3"><strong id="currentParticipantTitle" class="text-sm text-[var(--ink)]">Client 1</strong><span id="currentParticipantBadge" class="text-xs text-[var(--muted)]">Primary client</span></div>
@@ -776,6 +776,7 @@
                     @endforeach
                 </div>
                 <p id="serviceCatalogEmpty" class="hidden py-6 text-center text-sm text-[var(--muted)]">No available services match your search.</p>
+                </div>
                 </div>
                 <p id="hint_participant" class="field-hint hidden"></p>
                 <div class="mt-3 grid gap-2 sm:grid-cols-2">
@@ -1221,6 +1222,19 @@ document.addEventListener('DOMContentLoaded', function () {
 
     document.querySelectorAll('.service-filter').forEach(button => button.addEventListener('click', () => {
         const category = button.dataset.serviceFilter;
+        const catalog = document.getElementById('serviceCatalogContent');
+        const prompt = document.getElementById('serviceCatalogPrompt');
+        const isOpen = catalog && !catalog.classList.contains('hidden');
+        const isActive = button.classList.contains('bg-[var(--desert-rock)]');
+        if (isOpen && isActive) {
+            catalog.classList.add('hidden');
+            prompt?.classList.remove('hidden');
+            button.classList.remove('bg-[var(--desert-rock)]', 'text-white');
+            button.classList.add('bg-white/70', 'text-[var(--ink)]');
+            return;
+        }
+        catalog?.classList.remove('hidden');
+        prompt?.classList.add('hidden');
         categoryField.value = category === 'all' ? '' : category;
         filterClientServices(category);
         document.querySelectorAll('.service-filter').forEach(item => {

@@ -226,6 +226,8 @@ class AppointmentController extends Controller
                     'service' => $consent->template_name ?? $consent->service?->name ?? 'Service',
                     'signed_at' => optional($consent->signed_at)->format('M d, Y h:i A'),
                     'consent_text' => $consent->consent_text,
+                    'form_key' => $consent->template?->form_key,
+                    'intake_details' => $consent->intake_details,
                     'signature_url' => route('consents.signature', $consent),
                 ])->values(),
             ]);
@@ -926,6 +928,19 @@ class AppointmentController extends Controller
             'consent_signature' => 'required|string|max:3000000',
             'participant_id' => 'nullable|integer|exists:appointment_participants,id',
             'consent_template_id' => 'nullable|integer|exists:consent_templates,id',
+            'intake_details' => 'nullable|array',
+            'client_information' => 'nullable|array',
+            'client_information.full_name' => 'required_with:client_information|string|min:2|max:255',
+            'client_information.contact_number' => 'required_with:client_information|string|max:30',
+            'client_information.email' => 'nullable|email|max:255',
+            'intake_details.date_of_birth' => 'required_with:intake_details|date|before:today',
+            'intake_details.emergency_contact' => 'required_with:intake_details|string|max:255',
+            'intake_details.pregnant_or_breastfeeding' => 'required_with:intake_details|boolean',
+            'intake_details.allergies' => 'required_with:intake_details|boolean',
+            'intake_details.uses_prescription_skincare' => 'required_with:intake_details|boolean',
+            'intake_details.skin_conditions' => 'required_with:intake_details|boolean',
+            'intake_details.recent_facial_procedures' => 'required_with:intake_details|boolean',
+            'intake_details.details' => 'nullable|string|max:2000',
         ]);
         $appointment = Appointment::with(['participants.services.consentTemplate', 'consentForms'])->findOrFail($id);
         $this->authorizeAppointmentAccess($appointment);
@@ -939,7 +954,7 @@ class AppointmentController extends Controller
         if ($appointment->consentForms->contains(fn ($consent) => (int) $consent->appointment_participant_id === $participant->id && (int) $consent->consent_template_id === (int) $template?->id)) {
             return response()->json(['success' => false, 'message' => 'This consent has already been signed.'], 422);
         }
-        $this->storeConsentIfRequired($appointment, $service, $validated['consent_signature'], $participant, $template);
+        $this->storeConsentIfRequired($appointment, $service, $validated['consent_signature'], $participant, $template, $validated['intake_details'] ?? null, $validated['client_information'] ?? null);
 
         return response()->json(['success' => true, 'message' => 'Consent saved successfully.']);
     }
@@ -1022,20 +1037,6 @@ class AppointmentController extends Controller
             && ($services->count() > 1 || $validated['party_size'] > 1)) {
             return response()->json(['success' => false, 'message' => 'A multi-session package must be booked alone for one client.'], 422);
         }
-        if ($consentService && empty($validated['consent_accepted'])) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Please ask the client to read and accept the consent form for this service.',
-            ], 422);
-        }
-
-        if ($consentService && empty($validated['consent_signature'])) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Please ask the client to sign the consent form for this service.',
-            ], 422);
-        }
-
         if (! $this->areStaffMembers($validated['assigned_staff_ids'] ?? [])) {
             return response()->json(['success' => false, 'message' => 'Selected user is not a staff member.'], 422);
         }
@@ -1072,15 +1073,6 @@ class AppointmentController extends Controller
                 );
 
                 $this->syncServiceAssignments($appointment, [], $validated['assigned_staff_ids'] ?? []);
-
-                if ($consentService) {
-                    $appointment->load('participants.services.consentTemplate');
-                    foreach ($appointment->participants as $participant) {
-                        foreach ($participant->services->where('requires_consent', true)->filter->consentTemplate->unique('consent_template_id') as $requiredService) {
-                            $this->storeConsentIfRequired($appointment, $requiredService, $validated['consent_signature'] ?? null, $participant, $requiredService->consentTemplate);
-                        }
-                    }
-                }
 
                 return $appointment;
             });
@@ -1355,7 +1347,7 @@ class AppointmentController extends Controller
         }
     }
 
-    private function storeConsentIfRequired(Appointment $appointment, Service $service, ?string $signatureData, ?AppointmentParticipant $participant = null, ?ConsentTemplate $template = null): void
+    private function storeConsentIfRequired(Appointment $appointment, Service $service, ?string $signatureData, ?AppointmentParticipant $participant = null, ?ConsentTemplate $template = null, ?array $intakeDetails = null, ?array $clientInformation = null): void
     {
         if (! $service->requires_consent) {
             return;
@@ -1383,9 +1375,10 @@ class AppointmentController extends Controller
             'service_id' => $service->id,
             'consent_template_id' => $template?->id,
             'template_name' => $template?->name,
-            'full_name' => $appointment->full_name,
-            'contact_number' => $appointment->contact_number,
-            'email' => $appointment->email,
+            'full_name' => $clientInformation['full_name'] ?? $participant?->display_name ?? $appointment->full_name,
+            'contact_number' => $clientInformation['contact_number'] ?? $appointment->contact_number,
+            'email' => $clientInformation['email'] ?? $appointment->email,
+            'intake_details' => $intakeDetails,
             'consent_text' => $template?->terms ?? $this->consentText($service),
             'signature_path' => $path,
             'signed_at' => now(),
@@ -1404,6 +1397,7 @@ class AppointmentController extends Controller
                         'participant_name' => $participant->display_name,
                         'template_id' => $template->id,
                         'template_name' => $template->name,
+                        'form_key' => $template->form_key,
                         'terms' => $template->terms,
                         'services' => $services->pluck('name')->join(', '),
                         'signed' => $signed->has($participant->id.':'.$templateId),

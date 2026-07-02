@@ -28,12 +28,6 @@
             'roles' => ['admin', 'management'],
         ],
         [
-            'label' => 'Consent Templates',
-            'href' => route('consent-templates.index'),
-            'active' => request()->routeIs('consent-templates.*'),
-            'roles' => ['admin', 'management'],
-        ],
-        [
             'label' => 'Staff',
             'href' => route('staff.index'),
             'active' => request()->routeIs('staff.*'),

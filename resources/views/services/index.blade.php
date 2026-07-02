@@ -56,7 +56,7 @@
 <details class="theme-card mb-6 overflow-hidden rounded-2xl">
     <summary class="flex cursor-pointer list-none items-center justify-between px-5 py-4">
         <div><h3 class="font-semibold text-[var(--ink)]">Consent templates</h3><p class="mt-1 text-xs text-[var(--muted)]">Manage reusable terms. Signed records always keep their original wording.</p></div>
-        <span class="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">{{ $consentTemplates->count() }} templates</span>
+        <span class="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">{{ $consentTemplates->count() }} Blade forms</span>
     </summary>
     <div class="border-t border-[rgba(164,141,120,.16)] p-4">
         @if($consentTemplates->isNotEmpty())

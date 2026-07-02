@@ -15,6 +15,7 @@ class ConsentForm extends Model
         'full_name',
         'contact_number',
         'email',
+        'intake_details',
         'consent_text',
         'signature_path',
         'signed_at',
@@ -22,6 +23,7 @@ class ConsentForm extends Model
 
     protected $casts = [
         'signed_at' => 'datetime',
+        'intake_details' => 'array',
     ];
 
     public function appointment()
@@ -43,4 +45,5 @@ class ConsentForm extends Model
     {
         return $this->belongsTo(ConsentTemplate::class, 'consent_template_id');
     }
+
 }

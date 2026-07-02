@@ -603,15 +603,16 @@
                 </div>
                 @endif
 
-                <x-consent-form
-                    section-id="walkInConsentSection"
-                    canvas-id="walkInSignatureCanvas"
-                    signature-input-id="walkInConsentSignature"
-                    accepted-input-id="walkInConsentAccepted"
-                    hint-id="walkInConsentHint"
-                    clear-function="clearWalkInSignature"
-                    :compact="true"
-                />
+                <div id="walkInConsentSection" class="hidden rounded-2xl border border-rose-200 bg-rose-50/60 p-4">
+                    <div class="flex items-start gap-3">
+                        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#c98fa0] text-lg font-bold text-white">!</span>
+                        <div>
+                            <h3 class="text-sm font-bold text-[var(--ink)]">Client consent required</h3>
+                            <p class="mt-1 text-xs leading-relaxed text-[var(--muted)]">One or more selected services require a consent form. Create the appointment first, then open it and click <strong class="text-[var(--ink)]">Complete Consent</strong>. The full service-specific form will open for the client to fill out, read, and sign in the shop.</p>
+                            <p id="walkInConsentHint" class="mt-2 text-xs font-semibold text-[#a86678]">Consent must be completed before treatment begins.</p>
+                        </div>
+                    </div>
+                </div>
 
                 <div class="grid gap-2 pt-2 sm:grid-cols-2">
                     <button type="button" class="muted-button rounded-xl px-4 py-2.5 text-sm font-semibold" onclick="closeWalkIn()">Cancel</button>
@@ -842,7 +843,8 @@
                 <div id="storeConsentSection" class="rounded-2xl border border-[rgba(164,141,120,.22)] bg-[rgba(250,249,246,.8)] p-4">
                     <div id="storeConsentProgress" class="mb-4 rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800"></div>
                     <div id="storeConsentChoice"><div class="flex items-center gap-2"><span class="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--desert-rock)] text-[10px] font-bold text-white">1</span><label class="text-xs font-semibold text-[var(--ink)]">Choose the client and consent form</label></div><select id="storeConsentRequirement" class="theme-field mt-2 px-3 py-2.5"></select></div>
-                    <div class="mt-4"><div class="flex items-center gap-2"><span class="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--desert-rock)] text-[10px] font-bold text-white">2</span><p class="text-xs font-semibold text-[var(--ink)]">Review the terms with the client</p></div><div class="mt-2 rounded-xl bg-white p-3"><p id="storeConsentServices" class="text-xs font-semibold text-[var(--desert-rock)]"></p><p id="storeConsentTerms" class="mt-2 max-h-48 overflow-y-auto whitespace-pre-line text-sm leading-relaxed text-[var(--ink)]"></p></div></div>
+                    <x-consent-forms.facial-treatment />
+                    <div class="mt-4"><p class="text-xs font-semibold text-[var(--ink)]">Consent &amp; acknowledgement</p><div class="mt-2 rounded-xl bg-white p-3"><p id="storeConsentServices" class="text-xs font-semibold text-[var(--desert-rock)]"></p><p id="storeConsentTerms" class="mt-2 max-h-48 overflow-y-auto whitespace-pre-line text-sm leading-relaxed text-[var(--ink)]"></p></div></div>
                     <label class="mt-3 flex items-start gap-2 rounded-xl border border-[rgba(164,141,120,.18)] bg-white/70 p-3 text-xs font-medium text-[var(--ink)]"><input id="storeConsentAccepted" type="checkbox" class="mt-0.5 h-4 w-4 accent-[var(--desert-rock)]"> <span>The client confirms that they have read, understood, and accepted these terms.</span></label>
                     <div class="mt-4 flex items-center gap-2"><span class="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--desert-rock)] text-[10px] font-bold text-white">3</span><p class="text-xs font-semibold text-[var(--ink)]">Ask the client to sign below</p></div>
                     <div class="mt-2 rounded-xl border border-[rgba(164,141,120,.22)] bg-white p-2"><canvas id="storeConsentCanvas" class="h-36 w-full touch-none rounded-lg bg-white"></canvas></div>
@@ -873,6 +875,16 @@
 
             <div class="space-y-4 px-5 py-5">
                 <select id="consentViewRecord" class="theme-field hidden px-3 py-2.5"></select>
+                <div id="consentViewFacial" class="hidden overflow-hidden rounded-2xl border border-rose-100 bg-[#fffdfc]">
+                    <div class="bg-rose-50/60 px-5 py-5 text-center">
+                        <img src="{{ asset('images/martinis-logo.png') }}" alt="Martinis & Manicures" class="mx-auto h-14 w-auto object-contain">
+                        <h3 class="mt-3 text-lg font-bold uppercase tracking-wide text-[#d69cab]">Facial Treatment Consent Form</h3>
+                    </div>
+                    <div class="space-y-5 p-5">
+                        <div><h4 class="border-b border-rose-100 pb-2 text-sm font-bold">Client Information</h4><dl id="consentViewClientInfo" class="mt-3 grid gap-3 text-sm sm:grid-cols-2"></dl></div>
+                        <div><h4 class="border-b border-rose-100 pb-2 text-sm font-bold">Medical &amp; Skin History</h4><dl id="consentViewHistory" class="mt-3 space-y-2 text-sm"></dl></div>
+                    </div>
+                </div>
                 <div>
                     <p class="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">Consent text</p>
                     <p id="consentViewText" class="mt-2 rounded-xl bg-[rgba(230,218,200,.3)] p-4 text-sm leading-relaxed text-[var(--ink)]"></p>
@@ -1308,15 +1320,9 @@ function toggleWalkInConsent() {
     if (!section) return;
 
     section.classList.toggle('hidden', !walkInRequiresConsent());
-    if (walkInRequiresConsent()) {
-        resizeWalkInSignatureCanvas();
-        document.getElementById('walkInConsentHint').textContent = 'Signature is required for this service.';
-    } else {
-        clearWalkInSignature();
-        const accepted = document.getElementById('walkInConsentAccepted');
-        if (accepted) accepted.checked = false;
-        document.getElementById('walkInConsentHint').textContent = '';
-    }
+    document.getElementById('walkInConsentHint').textContent = walkInRequiresConsent()
+        ? 'Consent must be completed before treatment begins.'
+        : '';
 }
 
 function closePayment() {
@@ -1551,7 +1557,18 @@ function updateStoreConsentRequirement() {
     document.getElementById('storeConsentClient').textContent = `${requirement.participant_name} — ${requirement.template_name}`;
     document.getElementById('storeConsentProgress').textContent = `${selector._signedRequirements} of ${selector._totalRequirements} completed · ${selector._requirements.length} remaining`;
     document.getElementById('storeConsentServices').textContent = `Covers: ${requirement.services}`;
+    const treatmentLabel = document.getElementById('storeConsentTreatment');
+    if (treatmentLabel) treatmentLabel.textContent = requirement.services;
     document.getElementById('storeConsentTerms').textContent = requirement.terms;
+    document.querySelectorAll('[data-consent-form]').forEach(form => {
+        const active = form.dataset.consentForm === requirement.form_key;
+        form.classList.toggle('hidden', !active);
+        form.querySelectorAll('input, textarea, select').forEach(field => field.disabled = !active);
+    });
+    const appointment = appointmentRecords[document.getElementById('storeConsentAppointmentId').value];
+    document.getElementById('storeConsentFullName').value = requirement.participant_name || appointment?.full_name || '';
+    document.getElementById('storeConsentContact').value = appointment?.contact_number || '';
+    document.getElementById('storeConsentEmail').value = appointment?.email || '';
     document.getElementById('storeConsentAccepted').checked = false;
     clearStoreConsentSignature();
 }
@@ -1591,7 +1608,29 @@ document.getElementById('storeConsentForm')?.addEventListener('submit', async ev
     const selector = document.getElementById('storeConsentRequirement');
     const requirement = selector?._requirements?.[Number(selector.value || 0)];
     if (!requirement) return;
-    const response = await fetch(`/appointments/${id}/consent`, { method: 'POST', headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify({ consent_accepted: true, consent_signature: signature, participant_id: requirement.participant_id, consent_template_id: requirement.template_id }) });
+    const isFacialForm = requirement.form_key === 'facial-treatment';
+    let intakeDetails = null;
+    let clientInformation = null;
+    if (isFacialForm) {
+    intakeDetails = {
+        date_of_birth: document.getElementById('storeConsentDob').value,
+        emergency_contact: document.getElementById('storeConsentEmergency').value,
+        details: document.getElementById('storeConsentDetails').value,
+    };
+    clientInformation = {
+        full_name: document.getElementById('storeConsentFullName').value.trim(),
+        contact_number: document.getElementById('storeConsentContact').value.trim(),
+        email: document.getElementById('storeConsentEmail').value.trim() || null,
+    };
+    if (!clientInformation.full_name || !clientInformation.contact_number) { document.getElementById('storeConsentHint').textContent = 'Full name and contact number are required.'; return; }
+    for (const key of ['pregnant_or_breastfeeding', 'allergies', 'uses_prescription_skincare', 'skin_conditions', 'recent_facial_procedures']) {
+        const choice = document.querySelector(`input[name="intake_${key}"]:checked`);
+        if (!choice) { document.getElementById('storeConsentHint').textContent = 'Please answer every medical and skin history question.'; return; }
+        intakeDetails[key] = choice.value === '1';
+    }
+    if (!intakeDetails.date_of_birth || !intakeDetails.emergency_contact) { document.getElementById('storeConsentHint').textContent = 'Date of birth and emergency contact are required.'; return; }
+    }
+    const response = await fetch(`/appointments/${id}/consent`, { method: 'POST', headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify({ consent_accepted: true, consent_signature: signature, participant_id: requirement.participant_id, consent_template_id: requirement.template_id, client_information: clientInformation, intake_details: intakeDetails }) });
     const data = await response.json();
     if (!response.ok || !data.success) { document.getElementById('storeConsentHint').textContent = data.message || 'Unable to save consent.'; return; }
     window.location.reload();
@@ -1621,6 +1660,22 @@ function updateConsentViewRecord() {
     document.getElementById('consentViewMeta').textContent = `${record.participant} - ${record.contact}${consentEmail} - ${record.service} - Signed ${record.signed_at}`;
     document.getElementById('consentViewText').textContent = record.consent_text;
     document.getElementById('consentViewSignature').src = record.signature_url;
+    const facial = record.form_key === 'facial-treatment' && record.intake_details;
+    document.getElementById('consentViewFacial').classList.toggle('hidden', !facial);
+    if (facial) {
+        const details = record.intake_details;
+        document.getElementById('consentViewClientInfo').innerHTML = [
+            ['Full name', record.name], ['Date of birth', details.date_of_birth],
+            ['Contact number', record.contact], ['Email address', record.email || 'Not provided'],
+            ['Emergency contact', details.emergency_contact], ['Treatment', record.service],
+        ].map(([label, value]) => `<div><dt class="text-xs font-semibold text-[var(--muted)]">${escapeHtml(label)}</dt><dd class="mt-1 font-semibold text-[var(--ink)]">${escapeHtml(value || 'Not provided')}</dd></div>`).join('');
+        const questions = {
+            pregnant_or_breastfeeding: 'Pregnant or breastfeeding?', allergies: 'Any allergies?',
+            uses_prescription_skincare: 'Using Retinol, Accutane, or prescription skincare?',
+            skin_conditions: 'Any skin conditions?', recent_facial_procedures: 'Recent facial treatments, peels, or laser procedures?',
+        };
+        document.getElementById('consentViewHistory').innerHTML = Object.entries(questions).map(([key, label]) => `<div class="flex justify-between gap-3 rounded-lg bg-white px-3 py-2"><dt>${escapeHtml(label)}</dt><dd class="font-bold ${details[key] ? 'text-rose-700' : 'text-emerald-700'}">${details[key] ? 'Yes' : 'No'}</dd></div>`).join('') + `<div class="rounded-lg bg-white px-3 py-2"><dt class="font-semibold">Details</dt><dd class="mt-1 whitespace-pre-line text-[var(--muted)]">${escapeHtml(details.details || 'None provided')}</dd></div>`;
+    }
 }
 document.getElementById('consentViewRecord')?.addEventListener('change', updateConsentViewRecord);
 
@@ -2122,18 +2177,6 @@ document.getElementById('walkInForm')?.addEventListener('submit', async function
     if (selectedWalkInServices().length === 0) {
         showToast('Select at least one service for this walk-in.');
         walkInService?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        return;
-    }
-
-    if (walkInRequiresConsent() && !document.getElementById('walkInConsentAccepted')?.checked) {
-        document.getElementById('walkInConsentHint').textContent = 'Please ask the client to read and accept the consent statements.';
-        document.getElementById('walkInConsentSection')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        return;
-    }
-
-    if (walkInRequiresConsent() && !document.getElementById('walkInConsentSignature').value) {
-        document.getElementById('walkInConsentHint').textContent = 'Please ask the client to sign before creating the appointment.';
-        document.getElementById('walkInConsentSection')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         return;
     }
 
