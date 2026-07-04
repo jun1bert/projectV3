@@ -55,7 +55,43 @@
                     <h4 class="text-lg font-semibold text-[var(--ink)]">{{ $appointment->service_names }}</h4>
                     <p class="mt-1 text-sm text-[var(--muted)]">{{ \Carbon\Carbon::parse($appointment->date)->format('M d, Y') }} at {{ $appointment->formatted_time }}</p>
                     <p class="mt-1 text-xs font-semibold text-[var(--desert-rock)]">{{ $appointment->party_size }} client{{ $appointment->party_size === 1 ? '' : 's' }}</p>
-                    <div class="mt-2 space-y-1 text-xs text-[var(--muted)]">@foreach($appointment->participants as $participant) @foreach($participant->services as $service)<p><strong>{{ $participant->display_name }} · {{ $service->name }}:</strong> {{ ucfirst(str_replace('_', ' ', $service->pivot->status ?? 'scheduled')) }}@if($service->pivot->scheduled_date) · {{ $service->pivot->scheduled_date }} at {{ \Carbon\Carbon::parse($service->pivot->scheduled_time)->format('g:i A') }}@endif</p>@endforeach @endforeach</div>
+                    <div class="mt-3 space-y-2">
+                        @foreach($appointment->participants as $participant)
+                            @foreach($participant->services as $service)
+                                @php
+                                    $lineStatus = $service->pivot->status ?? 'scheduled';
+                                    $lineStatusLabel = ucfirst(str_replace('_', ' ', $lineStatus));
+                                    $lineSchedule = $service->pivot->scheduled_date
+                                        ? $service->pivot->scheduled_date.' at '.\Carbon\Carbon::parse($service->pivot->scheduled_time)->format('g:i A')
+                                        : null;
+                                    $rescheduleCount = (int) ($service->pivot->reschedule_count ?? 0);
+                                    $rescheduledAppointmentId = $service->pivot->rescheduled_to_appointment_id;
+                                @endphp
+                                <div class="rounded-lg border border-[rgba(164,141,120,.16)] bg-white/90 p-3" data-customer-service-record>
+                                    <div class="flex flex-wrap items-start justify-between gap-2">
+                                        <div>
+                                            <p class="text-sm font-semibold text-[var(--ink)]">{{ $participant->display_name }} · {{ $service->name }}</p>
+                                            <p class="mt-1 text-[11px] uppercase tracking-wide text-[var(--muted)]">{{ $lineStatusLabel }}</p>
+                                        </div>
+                                        <span class="rounded-full bg-[var(--creamed-oat)] px-2.5 py-1 text-[10px] font-semibold capitalize text-[var(--ink)]">{{ $lineStatusLabel }}</span>
+                                    </div>
+                                    @if($lineSchedule)
+                                        <p class="mt-2 text-xs text-[var(--muted)]">Scheduled for {{ $lineSchedule }}</p>
+                                    @endif
+                                    @if($lineStatus === 'rescheduled' || $rescheduleCount > 0 || $rescheduledAppointmentId)
+                                        <p class="mt-2 text-xs font-semibold text-violet-700">
+                                            @if($lineStatus === 'rescheduled')
+                                                Rescheduled
+                                                @if($rescheduledAppointmentId) to appointment #{{ $rescheduledAppointmentId }}@endif
+                                            @elseif($rescheduleCount > 0)
+                                                Rescheduled {{ $rescheduleCount }} time{{ $rescheduleCount === 1 ? '' : 's' }}
+                                            @endif
+                                        </p>
+                                    @endif
+                                </div>
+                            @endforeach
+                        @endforeach
+                    </div>
                 </div>
                 <span class="rounded-full bg-[var(--creamed-oat)] px-3 py-1 text-xs font-semibold capitalize text-[var(--ink)]">{{ $appointment->status }}</span>
             </div>
@@ -84,7 +120,43 @@
                     <p class="font-semibold text-[var(--ink)]">{{ $appointment->service_names }}</p>
                     <p class="mt-1 text-xs text-[var(--muted)]">{{ \Carbon\Carbon::parse($appointment->date)->format('M d, Y') }} at {{ $appointment->formatted_time }}</p>
                     <p class="mt-1 text-xs font-semibold text-[var(--desert-rock)]">{{ $appointment->party_size }} client{{ $appointment->party_size === 1 ? '' : 's' }}</p>
-                    <div class="mt-2 space-y-1 text-xs text-[var(--muted)]">@foreach($appointment->participants as $participant) @foreach($participant->services as $service)<p><strong>{{ $participant->display_name }} · {{ $service->name }}:</strong> {{ ucfirst(str_replace('_', ' ', $service->pivot->status ?? 'scheduled')) }}@if($service->pivot->scheduled_date) · {{ $service->pivot->scheduled_date }} at {{ \Carbon\Carbon::parse($service->pivot->scheduled_time)->format('g:i A') }}@endif</p>@endforeach @endforeach</div>
+                    <div class="mt-3 space-y-2">
+                        @foreach($appointment->participants as $participant)
+                            @foreach($participant->services as $service)
+                                @php
+                                    $lineStatus = $service->pivot->status ?? 'scheduled';
+                                    $lineStatusLabel = ucfirst(str_replace('_', ' ', $lineStatus));
+                                    $lineSchedule = $service->pivot->scheduled_date
+                                        ? $service->pivot->scheduled_date.' at '.\Carbon\Carbon::parse($service->pivot->scheduled_time)->format('g:i A')
+                                        : null;
+                                    $rescheduleCount = (int) ($service->pivot->reschedule_count ?? 0);
+                                    $rescheduledAppointmentId = $service->pivot->rescheduled_to_appointment_id;
+                                @endphp
+                                <div class="rounded-lg border border-[rgba(164,141,120,.16)] bg-white/90 p-3" data-customer-service-record>
+                                    <div class="flex flex-wrap items-start justify-between gap-2">
+                                        <div>
+                                            <p class="text-sm font-semibold text-[var(--ink)]">{{ $participant->display_name }} · {{ $service->name }}</p>
+                                            <p class="mt-1 text-[11px] uppercase tracking-wide text-[var(--muted)]">{{ $lineStatusLabel }}</p>
+                                        </div>
+                                        <span class="rounded-full bg-[var(--creamed-oat)] px-2.5 py-1 text-[10px] font-semibold capitalize text-[var(--ink)]">{{ $lineStatusLabel }}</span>
+                                    </div>
+                                    @if($lineSchedule)
+                                        <p class="mt-2 text-xs text-[var(--muted)]">Scheduled for {{ $lineSchedule }}</p>
+                                    @endif
+                                    @if($lineStatus === 'rescheduled' || $rescheduleCount > 0 || $rescheduledAppointmentId)
+                                        <p class="mt-2 text-xs font-semibold text-violet-700">
+                                            @if($lineStatus === 'rescheduled')
+                                                Rescheduled
+                                                @if($rescheduledAppointmentId) to appointment #{{ $rescheduledAppointmentId }}@endif
+                                            @elseif($rescheduleCount > 0)
+                                                Rescheduled {{ $rescheduleCount }} time{{ $rescheduleCount === 1 ? '' : 's' }}
+                                            @endif
+                                        </p>
+                                    @endif
+                                </div>
+                            @endforeach
+                        @endforeach
+                    </div>
                 </div>
                 <div class="flex items-center gap-2 text-xs">
                     <span class="rounded-full bg-[var(--creamed-oat)] px-3 py-1 font-semibold capitalize">{{ $appointment->status }}</span>

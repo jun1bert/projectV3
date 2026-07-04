@@ -20,7 +20,7 @@ it('books two services in one appointment and snapshots their combined price', f
         'service_ids' => $services->pluck('id')->all(),
         'date' => now()->addDay()->toDateString(),
         'time' => '09:00',
-    ])->assertRedirect('/#booking-success');
+    ])->assertRedirect('/?booking=success#book');
 
     $appointment = Appointment::with('services')->firstOrFail();
 
@@ -40,7 +40,7 @@ it('only accepts appointment start times from nine am through seven pm', functio
     $this->post(route('appointments.store'), [
         'full_name' => 'Closing Client', 'contact_number' => '09171234002',
         'service_ids' => [$service->id], 'date' => now()->addDays(2)->toDateString(), 'time' => '19:00',
-    ])->assertRedirect('/#booking-success');
+    ])->assertRedirect('/?booking=success#book');
 
     expect(Appointment::where('full_name', 'Early Client')->exists())->toBeFalse()
         ->and(Appointment::where('full_name', 'Closing Client')->exists())->toBeTrue();
@@ -52,9 +52,9 @@ it('shows a confirmation screen after a public booking instead of returning to i
     $this->post(route('appointments.store'), [
         'full_name' => 'Confirmed Screen Client', 'contact_number' => '09171234003',
         'service_ids' => [$service->id], 'date' => now()->addDays(3)->toDateString(), 'time' => '10:00',
-    ])->assertRedirect('/#booking-success');
+    ])->assertRedirect('/?booking=success#book');
 
-    $this->get('/#booking-success')->assertOk()
+    $this->get('/')->assertOk()
         ->assertSee('Request received')->assertSee('Thank you for booking');
 });
 
@@ -73,7 +73,7 @@ it('books a group and accepts payment for selected clients', function () {
         'party_size' => 3,
         'date' => now()->addDay()->toDateString(),
         'time' => '09:30',
-    ])->assertRedirect('/#booking-success');
+    ])->assertRedirect('/?booking=success#book');
 
     $appointment = Appointment::firstOrFail();
     $appointment->update(['status' => 'completed']);
@@ -106,7 +106,7 @@ it('assigns different services to each client and charges the selected client to
         ],
         'date' => now()->addDay()->toDateString(),
         'time' => '10:00',
-    ])->assertRedirect('/#booking-success');
+    ])->assertRedirect('/?booking=success#book');
 
     $appointment = Appointment::with('participants.services')->firstOrFail();
     expect($appointment->price_at_booking)->toEqual('1600.00')
@@ -130,7 +130,7 @@ it('defers required consent until the client arrives at the store', function () 
     $this->post(route('appointments.store'), [
         'full_name' => 'Arriving Client', 'contact_number' => '09171234560',
         'service_ids' => [$service->id], 'date' => now()->addDay()->toDateString(), 'time' => '11:00',
-    ])->assertRedirect('/#booking-success');
+    ])->assertRedirect('/?booking=success#book');
 
     $appointment = Appointment::firstOrFail();
     expect($appointment->consentForm)->toBeNull();
@@ -142,6 +142,37 @@ it('defers required consent until the client arrives at the store', function () 
     ])->assertOk();
 
     expect($appointment->fresh()->consentForm)->not->toBeNull();
+});
+
+it('stores separate consent records for each service even when they share the same template', function () {
+    $template = ConsentTemplate::create(['name' => 'Shared Consent', 'terms' => 'Shared terms.', 'is_active' => true]);
+    $serviceOne = Service::create(['name' => 'Service One', 'category' => 'Skin', 'price' => 800, 'is_active' => true, 'requires_consent' => true, 'consent_template_id' => $template->id]);
+    $serviceTwo = Service::create(['name' => 'Service Two', 'category' => 'Skin', 'price' => 500, 'is_active' => true, 'requires_consent' => true, 'consent_template_id' => $template->id]);
+
+    $this->post(route('appointments.store'), [
+        'full_name' => 'Service-Based Client', 'contact_number' => '09171234562',
+        'participants' => [
+            ['name' => 'Service-Based Client', 'service_ids' => [$serviceOne->id, $serviceTwo->id]],
+        ],
+        'date' => now()->addDay()->toDateString(), 'time' => '12:00',
+    ])->assertRedirect('/?booking=success#book');
+
+    $appointment = Appointment::with('participants')->firstOrFail();
+    $reception = User::factory()->create(['role' => 'reception']);
+    $signature = 'data:image/png;base64,'.base64_encode('signature');
+
+    $this->actingAs($reception)->postJson(route('appointments.consent.store', $appointment), [
+        'consent_accepted' => true, 'consent_signature' => $signature,
+        'participant_id' => $appointment->participants[0]->id, 'service_id' => $serviceOne->id,
+    ])->assertOk();
+
+    $this->actingAs($reception)->postJson(route('appointments.consent.store', $appointment), [
+        'consent_accepted' => true, 'consent_signature' => $signature,
+        'participant_id' => $appointment->participants[0]->id, 'service_id' => $serviceTwo->id,
+    ])->assertOk();
+
+    expect($appointment->fresh()->consentForms)->toHaveCount(2)
+        ->and($appointment->fresh()->consentForms->pluck('service_id')->all())->toEqual([$serviceOne->id, $serviceTwo->id]);
 });
 
 it('stores separate immutable consent templates for every group participant', function () {
@@ -157,7 +188,7 @@ it('stores separate immutable consent templates for every group participant', fu
             ['name' => 'Guest Client', 'service_ids' => [$facialService->id]],
         ],
         'date' => now()->addDay()->toDateString(), 'time' => '11:30',
-    ])->assertRedirect('/#booking-success');
+    ])->assertRedirect('/?booking=success#book');
 
     $appointment = Appointment::with('participants')->firstOrFail();
     $reception = User::factory()->create(['role' => 'reception']);

@@ -104,7 +104,7 @@ class AppointmentController extends Controller
 
         $destination = Auth::check() && Auth::user()->role === 'customer'
             ? route('customer.bookings.index')
-            : '/#booking-success';
+            : route('welcome', ['booking' => 'success']) . '#book';
 
         return redirect($destination)->with('success', 'Appointment submitted successfully!');
     }
@@ -118,7 +118,7 @@ class AppointmentController extends Controller
     {
         $user = Auth::user();
         if ($user->role === 'customer') {
-            return redirect()->route('customer.bookings.index');
+            return app(CustomerBookingController::class)->index();
         }
 
         $calendarFrom = now()->startOfMonth()->startOfWeek(\Carbon\Carbon::SUNDAY)->toDateString();
@@ -927,34 +927,57 @@ class AppointmentController extends Controller
             'consent_accepted' => 'accepted',
             'consent_signature' => 'required|string|max:3000000',
             'participant_id' => 'nullable|integer|exists:appointment_participants,id',
+            'service_id' => 'nullable|integer|exists:services,id',
             'consent_template_id' => 'nullable|integer|exists:consent_templates,id',
             'intake_details' => 'nullable|array',
             'client_information' => 'nullable|array',
             'client_information.full_name' => 'required_with:client_information|string|min:2|max:255',
             'client_information.contact_number' => 'required_with:client_information|string|max:30',
             'client_information.email' => 'nullable|email|max:255',
-            'intake_details.date_of_birth' => 'required_with:intake_details|date|before:today',
-            'intake_details.emergency_contact' => 'required_with:intake_details|string|max:255',
-            'intake_details.pregnant_or_breastfeeding' => 'required_with:intake_details|boolean',
-            'intake_details.allergies' => 'required_with:intake_details|boolean',
-            'intake_details.uses_prescription_skincare' => 'required_with:intake_details|boolean',
-            'intake_details.skin_conditions' => 'required_with:intake_details|boolean',
-            'intake_details.recent_facial_procedures' => 'required_with:intake_details|boolean',
+            'intake_details.date_of_birth' => 'nullable|date|before:today',
+            'intake_details.emergency_contact' => 'nullable|string|max:255',
+            'intake_details.pregnant_or_breastfeeding' => 'nullable|boolean',
+            'intake_details.allergies' => 'nullable|boolean',
+            'intake_details.uses_prescription_skincare' => 'nullable|boolean',
+            'intake_details.skin_conditions' => 'nullable|boolean',
+            'intake_details.recent_facial_procedures' => 'nullable|boolean',
             'intake_details.details' => 'nullable|string|max:2000',
         ]);
+        // Consent Blade forms have different field sets. Preserve their complete
+        // JSON payload after validating the shared fields above and bounding size.
+        $intakeDetails = $request->input('intake_details');
+        if ($intakeDetails !== null) {
+            if (! is_array($intakeDetails) || strlen(json_encode($intakeDetails)) > 20000) {
+                return response()->json(['success' => false, 'message' => 'The consent form details are invalid or too large.'], 422);
+            }
+            array_walk_recursive($intakeDetails, function (&$value) {
+                if (is_string($value)) $value = mb_substr(trim($value), 0, 2000);
+            });
+        }
         $appointment = Appointment::with(['participants.services.consentTemplate', 'consentForms'])->findOrFail($id);
         $this->authorizeAppointmentAccess($appointment);
         $participant = ! empty($validated['participant_id'])
             ? $appointment->participants->firstWhere('id', (int) $validated['participant_id'])
             : $appointment->participants->first();
         $templateId = $validated['consent_template_id'] ?? null;
-        $service = $participant?->services->first(fn ($service) => $service->requires_consent && ($templateId === null || (int) $service->consent_template_id === (int) $templateId));
+        $serviceId = $validated['service_id'] ?? null;
+        $service = $participant?->services->first(function ($service) use ($serviceId, $templateId) {
+            if (! $service->requires_consent) {
+                return false;
+            }
+
+            if ($serviceId !== null && (int) $service->id !== (int) $serviceId) {
+                return false;
+            }
+
+            return $templateId === null || (int) $service->consent_template_id === (int) $templateId;
+        });
         if (! $participant || ! $service) return response()->json(['success' => false, 'message' => 'That consent is not required for this client.'], 422);
         $template = $service->consentTemplate;
-        if ($appointment->consentForms->contains(fn ($consent) => (int) $consent->appointment_participant_id === $participant->id && (int) $consent->consent_template_id === (int) $template?->id)) {
+        if ($appointment->consentForms->contains(fn ($consent) => (int) $consent->appointment_participant_id === $participant->id && (int) ($consent->service_id ?? 0) === (int) $service->id)) {
             return response()->json(['success' => false, 'message' => 'This consent has already been signed.'], 422);
         }
-        $this->storeConsentIfRequired($appointment, $service, $validated['consent_signature'], $participant, $template, $validated['intake_details'] ?? null, $validated['client_information'] ?? null);
+        $this->storeConsentIfRequired($appointment, $service, $validated['consent_signature'], $participant, $template, $intakeDetails, $validated['client_information'] ?? null);
 
         return response()->json(['success' => true, 'message' => 'Consent saved successfully.']);
     }
@@ -1387,23 +1410,30 @@ class AppointmentController extends Controller
 
     private function consentRequirements(Appointment $appointment)
     {
-        $signed = $appointment->consentForms->keyBy(fn ($consent) => ($consent->appointment_participant_id ?? 0).':'.($consent->consent_template_id ?? 0));
+        $signed = $appointment->consentForms->keyBy(fn ($consent) => ($consent->appointment_participant_id ?? 0).':'.($consent->service_id ?? 0));
+
         return $appointment->participants->flatMap(function ($participant) use ($signed) {
-            return $participant->services->where('requires_consent', true)->filter->consentTemplate
-                ->groupBy('consent_template_id')->map(function ($services, $templateId) use ($participant, $signed) {
-                    $template = $services->first()->consentTemplate;
-                    return [
-                        'participant_id' => $participant->id,
-                        'participant_name' => $participant->display_name,
-                        'template_id' => $template->id,
-                        'template_name' => $template->name,
-                        'form_key' => $template->form_key,
-                        'terms' => $template->terms,
-                        'services' => $services->pluck('name')->join(', '),
-                        'signed' => $signed->has($participant->id.':'.$templateId),
-                    ];
-                });
-        });
+            return $participant->services->where('requires_consent', true)->map(function ($service) use ($participant, $signed) {
+                $template = $service->consentTemplate;
+
+                return [
+                    'participant_id' => $participant->id,
+                    'participant_name' => $participant->display_name,
+                    'service_id' => $service->id,
+                    'service_name' => $service->name,
+                    'template_id' => $template?->id,
+                    'template_name' => $template?->name ?? $service->name,
+                    'form_key' => $template?->form_key,
+                    'terms' => $template?->terms ?? $this->consentText($service),
+                    'services' => $service->name,
+                    'staff_name' => $participant->serviceAssignments
+                        ->where('service_id', $service->id)
+                        ->map(fn ($assignment) => $assignment->staff?->name)
+                        ->filter()->unique()->join(', '),
+                    'signed' => $signed->has($participant->id.':'.$service->id),
+                ];
+            });
+        })->values();
     }
 
     private function allRequiredConsentsSigned(Appointment $appointment): bool

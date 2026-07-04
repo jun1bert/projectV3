@@ -9,7 +9,7 @@
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Allura&family=Cormorant+Garamond:wght@500;600;700&family=Montserrat:wght@500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Allura&family=Cormorant+Garamond:wght@500;600;700&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
 
     <style>
         @font-face {
@@ -76,6 +76,15 @@
                 radial-gradient(circle at 100% 0%, rgba(126,96,72,.20), transparent 36%);
             border: 1px solid rgba(126,96,72,.34);
             box-shadow: 0 20px 56px rgba(77,64,55,.10);
+        }
+
+        .contact-panel {
+            font-family: 'Montserrat', Arial, sans-serif;
+            font-weight: 400;
+        }
+
+        .contact-panel h2 {
+            font-family: 'Cormorant Garamond', Georgia, serif;
         }
 
         .cursive-accent { font-family: 'Priestacy', "Segoe Script", cursive; font-weight: 400; letter-spacing: .01em; }
@@ -451,18 +460,23 @@
     @if($galleryImages->isEmpty())
         <div class="text-center py-10 text-[var(--muted)] text-sm">No gallery images yet.</div>
     @else
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 max-w-7xl mx-auto">
+        @php
+            $visibleGalleryCount = 6;
+        @endphp
+        <div class="mx-auto grid max-w-7xl grid-cols-1 gap-5 lg:grid-cols-3">
             @foreach($galleryImages as $image)
                 @php
                     $galleryUrl = $image->url;
+                    $isHiddenGalleryItem = $loop->index >= $visibleGalleryCount;
                 @endphp
                 <button type="button"
                     class="gallery-card relative overflow-hidden rounded-2xl bg-[var(--creamed-oat)] group animate-fade-up w-full text-left shadow-xl shadow-[#4d4037]/10
-                           {{ $loop->first ? 'lg:col-span-2 lg:row-span-2' : '' }}"
+                           {{ $loop->first ? 'lg:col-span-2 lg:row-span-2' : '' }} {{ $isHiddenGalleryItem ? 'hidden' : '' }}"
                     @if($image->exists_on_disk) onclick="openGalleryModal(this)" @endif
                     data-gallery-src="{{ $galleryUrl }}"
                     data-gallery-title="{{ $image->title ?? 'Gallery image' }}"
-                    data-gallery-caption="{{ $image->caption ?? '' }}">
+                    data-gallery-caption="{{ $image->caption ?? '' }}"
+                    @if($isHiddenGalleryItem) data-gallery-extra="1" @endif>
 
                     <div class="absolute inset-0 bg-[var(--soft-sandstone)]/35 animate-pulse"></div>
 
@@ -503,6 +517,17 @@
                 </button>
             @endforeach
         </div>
+
+        @if($galleryImages->count() > $visibleGalleryCount)
+            <div class="mt-8 text-center">
+                <button type="button"
+                    id="galleryToggle"
+                    data-expanded="false"
+                    class="rounded-full border border-[var(--desert-rock)]/30 bg-[var(--feather-white)] px-5 py-2.5 text-sm font-semibold text-[var(--ink)] transition hover:bg-[var(--creamed-oat)]">
+                    Show all gallery
+                </button>
+            </div>
+        @endif
     @endif
 </section>
 
@@ -511,54 +536,71 @@
     <div class="mx-auto grid max-w-7xl gap-6 lg:grid-cols-[0.8fr_1.2fr] lg:items-stretch">
 
         {{-- Contact Information --}}
-        <div class="warm-panel rounded-2xl p-6 sm:p-8">
-            <p class="text-xs font-bold uppercase tracking-[.22em] text-[var(--desert-rock)]">
+        <div class="contact-panel warm-panel rounded-2xl p-6 sm:p-8">
+            <p class="text-xs font-semibold uppercase tracking-[.22em] text-[var(--desert-rock)]">
                 Visit Us
             </p>
 
-            <h2 class="mt-4 text-3xl">
+            <h2 class="mt-4 text-3xl font-medium tracking-tight">
                 Contact &amp; Location
             </h2>
 
-            <p class="mt-4 text-sm leading-7 text-[var(--muted)]">
+            <p class="mt-4 text-base leading-7 text-[var(--muted)]">
                 Visit Martinis & Manicures on the
-                <strong>2nd Floor of Alvarez Building</strong>,
-                directly above <strong>FICOBank</strong> in
+                <strong class="font-medium text-[var(--ink)]">2nd Floor of Alvarez Building</strong>,
+                directly above <strong class="font-medium text-[var(--ink)]">FICOBank</strong> in
                 Solano, Nueva Vizcaya.
             </p>
 
             <div class="mt-6 space-y-4">
 
                 <div class="rounded-2xl bg-[var(--feather-white)]/70 p-4">
-                    <p class="text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
+                    <p class="text-xs font-medium uppercase tracking-wide text-[var(--muted)]">
                         Contact Number
                     </p>
 
                     <a href="tel:+639190943803"
-                       class="mt-1 block text-xl font-bold text-[var(--ink)] hover:text-[var(--desert-rock)]">
+                       class="mt-1 block text-xl font-medium tracking-wide text-[var(--ink)] transition-colors hover:text-[var(--desert-rock)] sm:text-2xl">
                         0919 094 3803
                     </a>
                 </div>
 
                 <div class="rounded-2xl bg-[var(--feather-white)]/70 p-4">
-                    <p class="text-xs font-bold uppercase tracking-wide text-[var(--muted)]">
+                    <p class="text-xs font-medium uppercase tracking-wide text-[var(--muted)]">
                         Address
                     </p>
 
-                    <p class="mt-2 text-sm leading-6 text-[var(--ink)]">
-                        2nd Floor, Alvarez Building<br>
-                        Above FICOBank<br>
-                        Corner Burgos &amp; Luna Street<br>
-                        Brgy. Quirino, Solano, Nueva Vizcaya 3709<br>
-                        Parking is available for clients at the back of the building. Please inform the staff if you need assistance with parking.
-                    </p>
+                    <div class="mt-3 flex items-start gap-3 text-[var(--ink)]">
+                        <span class="mt-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-[var(--creamed-oat)]/70 text-[var(--desert-rock)]" aria-hidden="true">
+                            <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 21s6-5.1 6-11a6 6 0 1 0-12 0c0 5.9 6 11 6 11Z" />
+                                <circle cx="12" cy="10" r="2" />
+                            </svg>
+                        </span>
+                        <address class="text-base not-italic leading-7">
+                            <span class="font-medium">2nd Floor, Alvarez Building</span><br>
+                            <span class="text-[var(--muted)]">Above FICOBank</span><br>
+                            Corner Burgos &amp; Luna Street<br>
+                            Brgy. Quirino, Solano, Nueva Vizcaya 3709
+                        </address>
+                    </div>
+
+                    <div class="mt-4 rounded-xl border border-[var(--desert-rock)]/20 bg-[var(--creamed-oat)]/35 px-4 py-3">
+                        <p class="text-sm leading-6 text-[var(--muted)]">
+                            <span class="font-medium text-[var(--ink)]">Parking available</span> at the front of the building. Please inform our staff if you need assistance.
+                        </p>
+                    </div>
                 </div>
 
-                <div class="rounded-2xl border border-[var(--desert-rock)]/25 bg-[var(--creamed-oat)]/75 p-4">
+                <div class="rounded-2xl border border-[var(--desert-rock)]/25 bg-[var(--creamed-oat)]/75 p-4 sm:p-5">
                     <p class="text-xs font-bold uppercase tracking-wide text-[var(--muted)]">Opening Hours</p>
-                    <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
-                        <span class="text-sm font-semibold text-[var(--ink)]">Open daily</span>
-                        <strong class="service-gold-text text-lg">9:00 AM &ndash; 9:00 PM</strong>
+                    <div class="mt-3 grid gap-1 border-b border-[var(--desert-rock)]/15 pb-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-4">
+                        <span class="text-sm font-semibold text-[var(--ink)]">Monday - Saturday</span>
+                        <strong class="service-gold-text whitespace-nowrap text-base sm:text-lg">9:00 AM &ndash; 9:00 PM</strong>
+                    </div>
+                    <div class="mt-3 grid gap-1 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-4">
+                        <span class="text-sm font-semibold text-[var(--ink)]">Sunday</span>
+                        <strong class="service-gold-text whitespace-nowrap text-base sm:text-lg">9:00 AM &ndash; 10:00 PM</strong>
                     </div>
                 </div>
             </div>
@@ -642,7 +684,7 @@
                     <div class="rounded-xl bg-white p-3"><strong class="block text-[var(--ink)]">2. Confirm</strong><span class="mt-1 block text-xs text-[var(--muted)]">Your booking is confirmed.</span></div>
                     <div class="rounded-xl bg-white p-3"><strong class="block text-[var(--ink)]">3. Visit</strong><span class="mt-1 block text-xs text-[var(--muted)]">Arrive at your scheduled time.</span></div>
                 </div>
-                <div class="mt-7 flex flex-col justify-center gap-2 sm:flex-row"><a href="#home" class="rounded-xl border border-emerald-300 bg-white px-5 py-3 text-sm font-semibold text-emerald-800">Back to home</a><a href="{{ route('welcome', ['new_booking' => 1]) }}#book" class="rounded-xl bg-[var(--desert-rock)] px-5 py-3 text-sm font-semibold text-white">Book another appointment</a></div>
+                <div class="mt-7 flex flex-col justify-center gap-2 sm:flex-row"><a href="#top" class="rounded-xl border border-emerald-300 bg-white px-5 py-3 text-sm font-semibold text-emerald-800">Back to home</a><a href="{{ route('welcome', ['new_booking' => 1]) }}#book" class="rounded-xl bg-[var(--desert-rock)] px-5 py-3 text-sm font-semibold text-white">Book another appointment</a></div>
             </div>
         @endif
 
@@ -965,6 +1007,30 @@
 </div>
 
 <script>
+function scrollToBookingSection(force = false) {
+    const target = document.getElementById('book');
+    if (!target) return;
+    const top = target.getBoundingClientRect().top + window.pageYOffset - 96;
+    window.scrollTo({ top, behavior: force ? 'auto' : 'smooth' });
+}
+
+window.addEventListener('load', function () {
+    const params = new URLSearchParams(window.location.search);
+    const shouldShowBookingSuccess = window.location.pathname === '/' && params.get('booking') === 'success';
+
+    if (shouldShowBookingSuccess) {
+        const nextUrl = new URL(window.location.href);
+        nextUrl.searchParams.delete('booking');
+        nextUrl.hash = 'book';
+        window.history.replaceState({}, '', `${nextUrl.pathname}${nextUrl.search}${nextUrl.hash}`);
+    }
+
+    if (window.location.pathname === '/' && window.location.hash === '#book') {
+        setTimeout(() => scrollToBookingSection(true), 60);
+        setTimeout(() => scrollToBookingSection(true), 220);
+    }
+});
+
 /* Subtle section entrance motion */
 const revealSections = document.querySelectorAll('body > section:not(.hero-media)');
 if ('IntersectionObserver' in window && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -1758,6 +1824,20 @@ function closeGalleryModal() {
 document.getElementById('galleryModal')?.addEventListener('click', function (e) {
     if (e.target === this) closeGalleryModal();
 });
+
+const galleryToggle = document.getElementById('galleryToggle');
+const galleryExtraItems = Array.from(document.querySelectorAll('[data-gallery-extra="1"]'));
+
+if (galleryToggle && galleryExtraItems.length) {
+    galleryToggle.addEventListener('click', function () {
+        const expanded = this.dataset.expanded === 'true';
+
+        galleryExtraItems.forEach((item) => item.classList.toggle('hidden', expanded));
+
+        this.dataset.expanded = String(!expanded);
+        this.textContent = expanded ? 'Show all gallery' : 'Show fewer photos';
+    });
+}
 
 /* Keyboard escape */
 document.addEventListener('keydown', function (e) {

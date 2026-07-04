@@ -844,6 +844,14 @@
                     <div id="storeConsentProgress" class="mb-4 rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800"></div>
                     <div id="storeConsentChoice"><div class="flex items-center gap-2"><span class="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--desert-rock)] text-[10px] font-bold text-white">1</span><label class="text-xs font-semibold text-[var(--ink)]">Choose the client and consent form</label></div><select id="storeConsentRequirement" class="theme-field mt-2 px-3 py-2.5"></select></div>
                     <x-consent-forms.facial-treatment />
+                    <x-consent-forms.glutathione-treatment-consent />
+                    <x-consent-forms.lash-extensions-consent />
+                    <x-consent-forms.laser-treatment-consent />
+                    <x-consent-forms.lash-lift-brow-lamination-consent />
+                    <x-consent-forms.massage-waiver-health-declaration />
+                    <x-consent-forms.nail-services-consent />
+                    <x-consent-forms.sauna-consent-waiver />
+                    <x-consent-forms.waxing-consent />
                     <div class="mt-4"><p class="text-xs font-semibold text-[var(--ink)]">Consent &amp; acknowledgement</p><div class="mt-2 rounded-xl bg-white p-3"><p id="storeConsentServices" class="text-xs font-semibold text-[var(--desert-rock)]"></p><p id="storeConsentTerms" class="mt-2 max-h-48 overflow-y-auto whitespace-pre-line text-sm leading-relaxed text-[var(--ink)]"></p></div></div>
                     <label class="mt-3 flex items-start gap-2 rounded-xl border border-[rgba(164,141,120,.18)] bg-white/70 p-3 text-xs font-medium text-[var(--ink)]"><input id="storeConsentAccepted" type="checkbox" class="mt-0.5 h-4 w-4 accent-[var(--desert-rock)]"> <span>The client confirms that they have read, understood, and accepted these terms.</span></label>
                     <div class="mt-4 flex items-center gap-2"><span class="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--desert-rock)] text-[10px] font-bold text-white">3</span><p class="text-xs font-semibold text-[var(--ink)]">Ask the client to sign below</p></div>
@@ -884,6 +892,10 @@
                         <div><h4 class="border-b border-rose-100 pb-2 text-sm font-bold">Client Information</h4><dl id="consentViewClientInfo" class="mt-3 grid gap-3 text-sm sm:grid-cols-2"></dl></div>
                         <div><h4 class="border-b border-rose-100 pb-2 text-sm font-bold">Medical &amp; Skin History</h4><dl id="consentViewHistory" class="mt-3 space-y-2 text-sm"></dl></div>
                     </div>
+                </div>
+                <div id="consentViewFilledForm" class="hidden overflow-hidden rounded-2xl border border-rose-100 bg-[#fffdfc]">
+                    <div class="bg-rose-50/60 px-5 py-5 text-center"><img src="{{ asset('images/martinis-logo.png') }}" alt="Martinis & Manicures" class="mx-auto h-14 w-auto"><h3 id="consentViewFormTitle" class="mt-3 text-lg font-bold uppercase tracking-wide text-[#d69cab]"></h3></div>
+                    <div class="space-y-5 p-4 sm:p-6"><dl id="consentViewFormClient" class="grid gap-3 text-sm sm:grid-cols-2"></dl><div><h4 class="border-b border-rose-100 pb-2 text-sm font-bold">Completed Form Details</h4><dl id="consentViewFormDetails" class="mt-3 grid gap-2 text-sm sm:grid-cols-2"></dl></div></div>
                 </div>
                 <div>
                     <p class="text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">Consent text</p>
@@ -1538,7 +1550,7 @@ document.addEventListener('click', (event) => {
     if (!requirements.length) { showToast('All required consent forms are already signed.', 'success'); return; }
     document.getElementById('storeConsentAppointmentId').value = button.dataset.id;
     const selector = document.getElementById('storeConsentRequirement');
-    selector.innerHTML = requirements.map((item, index) => `<option value="${index}">${escapeHtml(item.participant_name)} — ${escapeHtml(item.template_name)}</option>`).join('');
+    selector.innerHTML = requirements.map((item, index) => `<option value="${index}">${escapeHtml(item.participant_name)} — ${escapeHtml(item.service_name || item.template_name)}</option>`).join('');
     selector._requirements = requirements;
     selector._totalRequirements = appointment.consent_requirements.length;
     selector._signedRequirements = appointment.consent_requirements.filter(item => item.signed).length;
@@ -1554,7 +1566,7 @@ function updateStoreConsentRequirement() {
     const selector = document.getElementById('storeConsentRequirement');
     const requirement = selector?._requirements?.[Number(selector.value || 0)];
     if (!requirement) return;
-    document.getElementById('storeConsentClient').textContent = `${requirement.participant_name} — ${requirement.template_name}`;
+    document.getElementById('storeConsentClient').textContent = `${requirement.participant_name} — ${requirement.service_name || requirement.template_name}`;
     document.getElementById('storeConsentProgress').textContent = `${selector._signedRequirements} of ${selector._totalRequirements} completed · ${selector._requirements.length} remaining`;
     document.getElementById('storeConsentServices').textContent = `Covers: ${requirement.services}`;
     const treatmentLabel = document.getElementById('storeConsentTreatment');
@@ -1569,6 +1581,27 @@ function updateStoreConsentRequirement() {
     document.getElementById('storeConsentFullName').value = requirement.participant_name || appointment?.full_name || '';
     document.getElementById('storeConsentContact').value = appointment?.contact_number || '';
     document.getElementById('storeConsentEmail').value = appointment?.email || '';
+    document.getElementById('glutathioneClientName').value = requirement.participant_name || appointment?.full_name || '';
+    document.getElementById('glutathioneContact').value = appointment?.contact_number || '';
+    document.getElementById('glutathionePrintedName').value = requirement.participant_name || appointment?.full_name || '';
+    document.getElementById('lashClientName').value = requirement.participant_name || appointment?.full_name || '';
+    document.getElementById('laserClientName').value = requirement.participant_name || appointment?.full_name || '';
+    document.getElementById('laserContact').value = appointment?.contact_number || '';
+    document.getElementById('lashLiftClientName').value = requirement.participant_name || appointment?.full_name || '';
+    document.getElementById('massageClientName').value = requirement.participant_name || appointment?.full_name || '';
+    document.getElementById('massageContact').value = appointment?.contact_number || '';
+    document.getElementById('nailClientName').value = requirement.participant_name || appointment?.full_name || '';
+    document.getElementById('saunaClientName').value = requirement.participant_name || appointment?.full_name || '';
+    document.getElementById('saunaContact').value = appointment?.contact_number || '';
+    document.getElementById('waxingClientName').value = requirement.participant_name || appointment?.full_name || '';
+    ['lashStaffSignature','lashLiftStaffSignature','laserTherapistSignature','massageTherapistSignature','nailStaffSignature','saunaStaffSignature','waxingStaffSignature'].forEach(fieldId => {
+        const field = document.getElementById(fieldId);
+        if (field) {
+            field.value = requirement.staff_name || '';
+            field.readOnly = Boolean(requirement.staff_name);
+            field.placeholder = requirement.staff_name ? '' : 'Enter staff or therapist name';
+        }
+    });
     document.getElementById('storeConsentAccepted').checked = false;
     clearStoreConsentSignature();
 }
@@ -1629,8 +1662,64 @@ document.getElementById('storeConsentForm')?.addEventListener('submit', async ev
         intakeDetails[key] = choice.value === '1';
     }
     if (!intakeDetails.date_of_birth || !intakeDetails.emergency_contact) { document.getElementById('storeConsentHint').textContent = 'Date of birth and emergency contact are required.'; return; }
+    } else if (requirement.form_key === 'glutathione-treatment-consent') {
+        const form = document.querySelector('[data-consent-form="glutathione-treatment-consent"]');
+        const data = new FormData(document.getElementById('storeConsentForm'));
+        const healthConditions = data.getAll('health_conditions[]');
+        clientInformation = {
+            full_name: document.getElementById('glutathioneClientName').value.trim(),
+            contact_number: document.getElementById('glutathioneContact').value.trim(),
+            email: null,
+        };
+        intakeDetails = {
+            date_of_birth: document.getElementById('glutathioneDob').value,
+            health_conditions: healthConditions,
+            other_medical_conditions: data.get('other_medical_conditions') || '',
+            photo_consent_medical: data.has('photo_consent_medical'),
+            photo_consent_marketing: data.has('photo_consent_marketing'),
+            printed_name: document.getElementById('glutathionePrintedName').value.trim(),
+        };
+        if (!clientInformation.full_name || !clientInformation.contact_number || !intakeDetails.date_of_birth || !intakeDetails.printed_name) {
+            document.getElementById('storeConsentHint').textContent = 'Please complete all required Glutathione consent fields.';
+            form?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            return;
+        }
+    } else if (requirement.form_key === 'lash-extensions-consent') {
+        clientInformation = { full_name: document.getElementById('lashClientName').value.trim(), contact_number: appointmentRecords[id]?.contact_number || '', email: appointmentRecords[id]?.email || null };
+        intakeDetails = { acknowledged: document.getElementById('lashAcknowledged').checked, staff_signature: document.getElementById('lashStaffSignature').value.trim(), signed_date: new Date().toISOString().slice(0, 10) };
+        if (!clientInformation.full_name || !intakeDetails.acknowledged || !intakeDetails.staff_signature) {
+            document.getElementById('storeConsentHint').textContent = 'Client acknowledgement and staff signature are required.';
+            return;
+        }
+    } else if (requirement.form_key === 'laser-treatment-consent') {
+        const data = new FormData(document.getElementById('storeConsentForm'));
+        clientInformation = { full_name: document.getElementById('laserClientName').value.trim(), contact_number: document.getElementById('laserContact').value.trim(), email: data.get('laser_email') || null };
+        intakeDetails = { age: data.get('laser_age'), date_of_birth: data.get('laser_birthdate'), address: data.get('laser_address'), emergency_contact: data.get('laser_emergency_contact'), treatment_types: data.getAll('laser_treatment_types[]'), treatment_other: data.get('laser_treatment_other') || '', health_conditions: data.getAll('laser_health_conditions[]'), health_other: data.get('laser_health_other') || '', acknowledged: document.getElementById('laserAcknowledged').checked, therapist_signature: document.getElementById('laserTherapistSignature').value.trim(), signed_date: new Date().toISOString().slice(0,10) };
+        if (!clientInformation.full_name || !clientInformation.contact_number || !intakeDetails.age || !intakeDetails.date_of_birth || !intakeDetails.address || !intakeDetails.emergency_contact || !intakeDetails.acknowledged || !intakeDetails.therapist_signature || (!intakeDetails.treatment_types.length && !intakeDetails.treatment_other)) { document.getElementById('storeConsentHint').textContent = 'Please complete all required laser consent fields and select a treatment type.'; return; }
+    } else if (requirement.form_key === 'lash-lift-brow-lamination-consent') {
+        clientInformation = { full_name: document.getElementById('lashLiftClientName').value.trim(), contact_number: appointmentRecords[id]?.contact_number || '', email: appointmentRecords[id]?.email || null };
+        intakeDetails = { acknowledged: document.getElementById('lashLiftAcknowledged').checked, staff_signature: document.getElementById('lashLiftStaffSignature').value.trim(), signed_date: new Date().toISOString().slice(0,10) };
+        if (!clientInformation.full_name || !intakeDetails.acknowledged || !intakeDetails.staff_signature) { document.getElementById('storeConsentHint').textContent = 'Client acknowledgement and staff signature are required.'; return; }
+    } else if (requirement.form_key === 'massage-waiver-health-declaration') {
+        const data = new FormData(document.getElementById('storeConsentForm'));
+        clientInformation = { full_name: document.getElementById('massageClientName').value.trim(), contact_number: document.getElementById('massageContact').value.trim(), email: data.get('massage_email') || null };
+        intakeDetails = { age:data.get('massage_age'), date_of_birth:data.get('massage_birthdate'), address:data.get('massage_address'), emergency_contact:data.get('massage_emergency_name'), emergency_relationship:data.get('massage_emergency_relationship'), emergency_contact_number:data.get('massage_emergency_number'), health_conditions:data.getAll('massage_health_conditions[]'), health_other:data.get('massage_health_other')||'', optional_consents:data.getAll('massage_optional_consents[]'), acknowledged:document.getElementById('massageAcknowledged').checked, therapist_signature:document.getElementById('massageTherapistSignature').value.trim(), signed_date:new Date().toISOString().slice(0,10) };
+        if (!clientInformation.full_name || !clientInformation.contact_number || !intakeDetails.age || !intakeDetails.date_of_birth || !intakeDetails.address || !intakeDetails.emergency_contact || !intakeDetails.emergency_relationship || !intakeDetails.emergency_contact_number || !intakeDetails.acknowledged || !intakeDetails.therapist_signature) { document.getElementById('storeConsentHint').textContent='Please complete all required massage waiver fields.'; return; }
+    } else if (requirement.form_key === 'nail-services-consent') {
+        clientInformation = { full_name:document.getElementById('nailClientName').value.trim(), contact_number:appointmentRecords[id]?.contact_number || '', email:appointmentRecords[id]?.email || null };
+        intakeDetails = { acknowledged:document.getElementById('nailAcknowledged').checked, staff_signature:document.getElementById('nailStaffSignature').value.trim(), signed_date:new Date().toISOString().slice(0,10) };
+        if (!clientInformation.full_name || !intakeDetails.acknowledged || !intakeDetails.staff_signature) { document.getElementById('storeConsentHint').textContent='Client acknowledgement and staff signature are required.'; return; }
+    } else if (requirement.form_key === 'sauna-consent-waiver') {
+        const data = new FormData(document.getElementById('storeConsentForm'));
+        clientInformation={full_name:document.getElementById('saunaClientName').value.trim(),contact_number:document.getElementById('saunaContact').value.trim(),email:data.get('sauna_email')||null};
+        intakeDetails={age:data.get('sauna_age'),address:data.get('sauna_address'),emergency_contact:data.get('sauna_emergency_name'),emergency_contact_number:data.get('sauna_emergency_number'),health_conditions:data.getAll('sauna_health_conditions[]'),health_other:data.get('sauna_health_other')||'',session_minutes:data.get('sauna_session_minutes'),acknowledged:document.getElementById('saunaAcknowledged').checked,staff_signature:document.getElementById('saunaStaffSignature').value.trim(),signed_date:new Date().toISOString().slice(0,10)};
+        if(!clientInformation.full_name||!clientInformation.contact_number||!intakeDetails.age||!intakeDetails.address||!intakeDetails.emergency_contact||!intakeDetails.emergency_contact_number||!intakeDetails.session_minutes||!intakeDetails.acknowledged||!intakeDetails.staff_signature){document.getElementById('storeConsentHint').textContent='Please complete all required sauna waiver fields.';return;}
+    } else if (requirement.form_key === 'waxing-consent') {
+        clientInformation={full_name:document.getElementById('waxingClientName').value.trim(),contact_number:appointmentRecords[id]?.contact_number||'',email:appointmentRecords[id]?.email||null};
+        intakeDetails={acknowledged:document.getElementById('waxingAcknowledged').checked,staff_signature:document.getElementById('waxingStaffSignature').value.trim(),signed_date:new Date().toISOString().slice(0,10)};
+        if(!clientInformation.full_name||!intakeDetails.acknowledged||!intakeDetails.staff_signature){document.getElementById('storeConsentHint').textContent='Client acknowledgement and staff signature are required.';return;}
     }
-    const response = await fetch(`/appointments/${id}/consent`, { method: 'POST', headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify({ consent_accepted: true, consent_signature: signature, participant_id: requirement.participant_id, consent_template_id: requirement.template_id, client_information: clientInformation, intake_details: intakeDetails }) });
+    const response = await fetch(`/appointments/${id}/consent`, { method: 'POST', headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify({ consent_accepted: true, consent_signature: signature, participant_id: requirement.participant_id, service_id: requirement.service_id, consent_template_id: requirement.template_id, client_information: clientInformation, intake_details: intakeDetails }) });
     const data = await response.json();
     if (!response.ok || !data.success) { document.getElementById('storeConsentHint').textContent = data.message || 'Unable to save consent.'; return; }
     window.location.reload();
@@ -1675,6 +1764,35 @@ function updateConsentViewRecord() {
             skin_conditions: 'Any skin conditions?', recent_facial_procedures: 'Recent facial treatments, peels, or laser procedures?',
         };
         document.getElementById('consentViewHistory').innerHTML = Object.entries(questions).map(([key, label]) => `<div class="flex justify-between gap-3 rounded-lg bg-white px-3 py-2"><dt>${escapeHtml(label)}</dt><dd class="font-bold ${details[key] ? 'text-rose-700' : 'text-emerald-700'}">${details[key] ? 'Yes' : 'No'}</dd></div>`).join('') + `<div class="rounded-lg bg-white px-3 py-2"><dt class="font-semibold">Details</dt><dd class="mt-1 whitespace-pre-line text-[var(--muted)]">${escapeHtml(details.details || 'None provided')}</dd></div>`;
+    }
+    const filledForm = !facial && record.form_key && record.intake_details;
+    document.getElementById('consentViewFilledForm').classList.toggle('hidden', !filledForm);
+    if (filledForm) {
+        const titles = {
+            'glutathione-treatment-consent':'Glutathione Treatment Consent & Waiver Form', 'lash-extensions-consent':'Lash Extensions Consent & Waiver',
+            'laser-treatment-consent':'Laser Treatment Consent & Waiver Form', 'lash-lift-brow-lamination-consent':'Lash Lift & Brow Lamination Consent',
+            'massage-waiver-health-declaration':'Massage Waiver & Health Declaration Form', 'nail-services-consent':'Nail Services Consent & Waiver',
+            'sauna-consent-waiver':'Sauna Consent & Liability Waiver Form', 'waxing-consent':'Waxing Consent & Waiver'
+        };
+        document.getElementById('consentViewFormTitle').textContent = titles[record.form_key] || record.service;
+        document.getElementById('consentViewFormClient').innerHTML = [['Full name',record.name],['Contact number',record.contact],['Email',record.email||'Not provided'],['Signed',record.signed_at],['Service / Form',record.service]].map(([k,v])=>`<div class="rounded-lg bg-white px-3 py-2"><dt class="text-xs font-semibold text-[var(--muted)]">${escapeHtml(k)}</dt><dd class="mt-1 font-semibold">${escapeHtml(v||'Not provided')}</dd></div>`).join('');
+        const labels = {date_of_birth:'Date of birth',age:'Age',address:'Address',emergency_contact:'Emergency contact',emergency_contact_number:'Emergency contact number',emergency_relationship:'Emergency relationship',health_conditions:'Health conditions',other_medical_conditions:'Other medical conditions',health_other:'Other health conditions',treatment_types:'Treatment types',treatment_other:'Other treatment',optional_consents:'Optional consents',session_minutes:'Recommended session minutes',photo_consent_medical:'Medical photo consent',photo_consent_marketing:'Marketing photo consent',printed_name:'Printed name',staff_signature:'Staff signature',therapist_signature:'Therapist signature',acknowledged:'Acknowledged',signed_date:'Date signed'};
+        const optionSets = {
+            'glutathione-treatment-consent': { health_conditions:['pregnant_breastfeeding','asthma','kidney_disease','liver_disease','heart_condition','diabetes','allergies','taking_medications'] },
+            'laser-treatment-consent': { treatment_types:['Diode Laser Hair Removal','Carbon Laser Facial','Skin Rejuvenation Laser'], health_conditions:['Pregnant / breastfeeding','High blood pressure','Diabetes','Skin disease or infection','Keloid or poor wound healing history','Taking photosensitizing medications','Recent sun exposure / tanning','Epilepsy or seizures','Allergies to skincare products'] },
+            'massage-waiver-health-declaration': { health_conditions:['Pregnant','High blood pressure','Heart condition','Diabetes','Cancer or undergoing treatment','Recent surgery (last 6–12 months)','Skin allergies or skin disease','Varicose veins','Epilepsy or seizures','Back pain or chronic pain','Allergic to oils, lotions, or fragrances'], optional_consents:['Essential oils / aromatherapy','Deep tissue soreness understood','Additional recommended treatments'] },
+            'sauna-consent-waiver': { health_conditions:['High blood pressure','Heart condition','Diabetes','Pregnancy','Asthma or breathing condition','Skin condition or open wounds','Fever or infection','Epilepsy / seizures','Low/high blood pressure episodes'] }
+        };
+        const friendlyOptions = {pregnant_breastfeeding:'Pregnant or breastfeeding',asthma:'Asthma',kidney_disease:'Kidney disease',liver_disease:'Liver disease',heart_condition:'Heart condition',diabetes:'Diabetes',allergies:'Allergies to medications or supplements',taking_medications:'Currently taking medications'};
+        document.getElementById('consentViewFormDetails').innerHTML = Object.entries(record.intake_details).map(([key,value]) => {
+            const allOptions = optionSets[record.form_key]?.[key];
+            if (allOptions) {
+                const selected = new Set(Array.isArray(value) ? value : []);
+                return `<div class="rounded-lg bg-white px-3 py-3 sm:col-span-2"><dt class="text-xs font-semibold text-[var(--muted)]">${escapeHtml(labels[key] || key.replaceAll('_',' '))}</dt><dd class="mt-2 grid gap-2 sm:grid-cols-2">${allOptions.map(option => `<span class="flex items-start gap-2 text-sm"><span class="font-bold ${selected.has(option) ? 'text-emerald-700' : 'text-stone-400'}">${selected.has(option) ? '☑' : '☐'}</span><span>${escapeHtml(friendlyOptions[option] || option)}</span></span>`).join('')}</dd></div>`;
+            }
+            const shown = Array.isArray(value) ? (value.join(', ') || 'None selected') : typeof value === 'boolean' ? (value ? '☑ Checked' : '☐ Unchecked') : (value || 'Not provided');
+            return `<div class="rounded-lg bg-white px-3 py-2"><dt class="text-xs font-semibold text-[var(--muted)]">${escapeHtml(labels[key] || key.replaceAll('_',' '))}</dt><dd class="mt-1 break-words font-semibold text-[var(--ink)]">${escapeHtml(String(shown))}</dd></div>`;
+        }).join('');
     }
 }
 document.getElementById('consentViewRecord')?.addEventListener('change', updateConsentViewRecord);

@@ -80,7 +80,7 @@ it('allows an online client booking to be confirmed by reception', function () {
         'date' => now()->addDay()->toDateString(),
         'time' => '09:00',
         'notes' => 'Online test booking',
-    ])->assertRedirect('/#booking-success');
+    ])->assertRedirect('/?booking=success#book');
 
     $appointment = Appointment::first();
 
@@ -136,7 +136,10 @@ it('sends customers to a private booking portal instead of the overview', functi
 
     $this->actingAs($customer)
         ->get(route('dashboard'))
-        ->assertRedirect(route('customer.bookings.index'));
+        ->assertOk()
+        ->assertSee('Upcoming Appointments')
+        ->assertSee($service->name)
+        ->assertDontSee('Another Customer');
 
     $this->actingAs($customer)
         ->get(route('customer.bookings.index'))
@@ -167,7 +170,7 @@ it('keeps clients with the same name but different contact numbers separate', fu
             'service_id' => $service->id,
             'date' => now()->addDay()->toDateString(),
             'time' => $time,
-        ])->assertRedirect('/#booking-success');
+        ])->assertRedirect('/?booking=success#book');
     }
 
     expect(Appointment::where('full_name', 'Same Name')->pluck('client_id')->unique()->count())->toBe(2);
@@ -184,7 +187,7 @@ it('keeps different clients who share a contact number separate', function () {
             'service_id' => $service->id,
             'date' => now()->addDay()->toDateString(),
             'time' => $time,
-        ])->assertRedirect('/#booking-success');
+        ])->assertRedirect('/?booking=success#book');
     }
 
     expect(Appointment::where('contact_number', '09170000003')->pluck('client_id')->unique()->count())->toBe(2);
@@ -639,7 +642,7 @@ it('keeps the booked price when the service catalog price changes', function () 
         'service_id' => $service->id,
         'date' => now()->addDay()->toDateString(),
         'time' => '09:00',
-    ])->assertRedirect('/#booking-success');
+    ])->assertRedirect('/?booking=success#book');
 
     $appointment = Appointment::firstWhere('full_name', 'Original Price Client');
     $appointment->update(['status' => 'completed']);
@@ -663,7 +666,7 @@ it('links package appointments and consumes sessions only when completed', funct
         'service_id' => $service->id,
         'date' => now()->addDay()->toDateString(),
         'time' => '09:00',
-    ])->assertRedirect('/#booking-success');
+    ])->assertRedirect('/?booking=success#book');
 
     $first = Appointment::firstWhere('full_name', 'Package Client');
     $package = $first->servicePackage;
@@ -719,7 +722,7 @@ it('lets reception schedule the next package session without duplicate dates or 
         'service_id' => $service->id,
         'date' => now()->addDay()->toDateString(),
         'time' => '09:00',
-    ])->assertRedirect('/#booking-success');
+    ])->assertRedirect('/?booking=success#book');
 
     $first = Appointment::firstWhere('full_name', 'Timeline Client');
     $package = $first->servicePackage;
