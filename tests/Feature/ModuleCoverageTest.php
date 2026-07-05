@@ -29,7 +29,7 @@ it('covers staff account creation updating deletion and admin protection', funct
     expect($user->fresh()->name)->toBe('Updated Receptionist')->and($user->fresh()->role)->toBe('staff');
 
     $this->actingAs($admin)->delete(route('staff.destroy', $user))->assertSessionHas('success');
-    $this->assertDatabaseMissing('users', ['id' => $user->id]);
+    $this->assertSoftDeleted('users', ['id' => $user->id]);
 
     $this->actingAs($admin)->delete(route('staff.destroy', $admin))
         ->assertSessionHas('error', 'Admin account cannot be deleted.');

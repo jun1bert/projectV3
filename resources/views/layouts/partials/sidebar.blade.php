@@ -66,7 +66,7 @@
     </a>
 
     <p class="mt-4 px-2 text-xs font-semibold uppercase tracking-[0.22em] text-[var(--muted)]">
-        {{ $role === 'customer' ? 'Client Portal' : 'Spa Management' }}
+        {{ $role === 'customer' ? 'Client Portal' : 'System Management' }}
     </p>
 
     <nav class="mt-8 space-y-2 text-sm font-semibold">

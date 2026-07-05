@@ -109,7 +109,7 @@
                                 <div class="mt-1 flex items-center justify-between gap-2">
                                     <span class="truncate text-[10px] font-semibold text-[var(--muted)]">{{ $appointment->service_names }}</span>
                                     <span class="rounded-full px-2 py-0.5 text-[9px] font-bold {{ $badgeClass[$appointment->status] ?? 'bg-white text-[var(--muted)] ring-1 ring-[var(--soft-sandstone)]' }}">
-                                        {{ ucfirst($appointment->status) }}
+                                        {{ $appointment->friendly_status }}
                                     </span>
                                 </div>
                             </a>
@@ -146,7 +146,7 @@
                             <p class="mt-1 text-xs font-semibold text-[var(--muted)]">{{ $appointment->service_names }}</p>
                         </div>
                         <span class="shrink-0 rounded-full px-2.5 py-1 text-xs font-bold {{ $badgeClass[$appointment->status] ?? 'bg-white text-[var(--muted)] ring-1 ring-[var(--soft-sandstone)]' }}">
-                            {{ ucfirst($appointment->status) }}
+                            {{ $appointment->friendly_status }}
                         </span>
                     </div>
                     <div class="mt-3 flex items-center justify-between gap-3 text-xs font-semibold text-[var(--muted)]">

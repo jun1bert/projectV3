@@ -52,6 +52,37 @@ class Appointment extends Model
         return Carbon::parse((string) $this->time)->format('g:i A');
     }
 
+    public function getFriendlyDateAttribute(): string
+    {
+        $date = Carbon::parse((string) $this->date);
+
+        return match (true) {
+            $date->isToday() => 'Today, '.$date->format('F j, Y'),
+            $date->isTomorrow() => 'Tomorrow, '.$date->format('F j, Y'),
+            $date->isYesterday() => 'Yesterday, '.$date->format('F j, Y'),
+            default => $date->format('l, F j, Y'),
+        };
+    }
+
+    public function getFriendlyStatusAttribute(): string
+    {
+        return match ($this->status) {
+            'in_progress' => 'In progress',
+            'not_completed' => 'Not completed',
+            'rescheduled' => 'Rescheduled',
+            default => ucfirst(str_replace('_', ' ', (string) $this->status)),
+        };
+    }
+
+    public function getFriendlyPaymentStatusAttribute(): string
+    {
+        return match ($this->payment_status) {
+            'partially_paid' => 'Partially paid',
+            'unpaid' => 'Not yet paid',
+            default => ucfirst(str_replace('_', ' ', (string) $this->payment_status)),
+        };
+    }
+
     public function client()
     {
         return $this->belongsTo(Client::class);

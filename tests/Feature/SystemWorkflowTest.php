@@ -346,7 +346,7 @@ it('tracks each service result and reschedules only unfinished services', functi
     $this->actingAs($reception)->patchJson(route('appointments.services.status', [
         $newAppointment, $newParticipant->id, $service->id,
     ]), ['status' => 'completed'])->assertOk();
-    expect($appointment->fresh()->status)->toBe('cancelled')
+    expect($appointment->fresh()->status)->toBe('rescheduled')
         ->and($newAppointment->fresh()->status)->toBe('completed');
     $this->assertDatabaseCount('appointment_service_status_logs', 3);
 });

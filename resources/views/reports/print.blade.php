@@ -103,8 +103,8 @@
                     <tr>
                         <td>{{ $appointment->full_name }}</td>
                         <td>{{ $appointment->service_names }}</td>
-                        <td>{{ $appointment->date }} {{ $appointment->formatted_time }}</td>
-                        <td>{{ ucfirst($appointment->status) }}</td>
+                        <td>{{ $appointment->friendly_date }} at {{ $appointment->formatted_time }}</td>
+                        <td>{{ $appointment->friendly_status }}</td>
                     </tr>
                 @empty
                     <tr><td colspan="4">No appointments for this period.</td></tr>
@@ -129,7 +129,7 @@
             <tbody>
                 @forelse($salesRows as $appointment)
                     <tr>
-                        <td>{{ $appointment->date }} {{ $appointment->formatted_time }}</td>
+                        <td>{{ $appointment->friendly_date }} at {{ $appointment->formatted_time }}</td>
                         <td>{{ $appointment->full_name }}</td>
                         <td>
                             {{ $appointment->contact_number }}

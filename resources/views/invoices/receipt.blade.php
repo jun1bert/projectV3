@@ -207,13 +207,6 @@ thead td {
         <span>{{ $invoice->appointment->party_size }} client{{ $invoice->appointment->party_size === 1 ? '' : 's' }}</span>
     </div>
 
-    @foreach($invoice->appointment->participants as $participant)
-    <div class="row">
-        <span>{{ $participant->display_name }} — {{ $participant->services->pluck('name')->join(', ') }}</span>
-        <span>PHP {{ number_format($participant->total, 2) }}</span>
-    </div>
-    @endforeach
-
     @if($invoice->appointment)
     <hr class="divider">
 
@@ -239,12 +232,30 @@ thead td {
 
     <hr class="divider">
 
-    <div class="section-title">Service</div>
+    <div class="section-title">Services and prices</div>
 
+    @if($invoice->appointment->servicePackage)
     <div class="row">
-        <span>{{ $invoice->appointment->service_names }}</span>
+        <span>{{ $invoice->appointment->service_names }} <span class="muted">(package)</span></span>
         <span>PHP {{ number_format($invoice->service_total, 2) }}</span>
     </div>
+    @elseif($invoice->appointment->participants->isNotEmpty())
+        @foreach($invoice->appointment->participants as $participant)
+            @foreach($participant->services as $service)
+            <div class="row">
+                <span>{{ $service->name }}@if($invoice->appointment->party_size > 1) <span class="muted">— {{ $participant->display_name }}</span>@endif</span>
+                <span>PHP {{ number_format((float) $service->pivot->price_at_booking, 2) }}</span>
+            </div>
+            @endforeach
+        @endforeach
+    @else
+        @foreach($invoice->appointment->services as $service)
+        <div class="row">
+            <span>{{ $service->name }}</span>
+            <span>PHP {{ number_format((float) $service->pivot->price_at_booking * max(1, (int) $invoice->appointment->party_size), 2) }}</span>
+        </div>
+        @endforeach
+    @endif
 
     @if($invoice->appointment->servicePackage)
     <div class="row muted">

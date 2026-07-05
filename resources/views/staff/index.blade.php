@@ -243,16 +243,16 @@
             <div class="theme-card modal-panel relative w-full max-w-sm rounded-2xl p-6">
                 <h2 class="text-lg font-bold text-[var(--ink)]">Delete User?</h2>
                 <p id="deleteUserName" class="mt-1 text-sm text-[var(--muted)]"></p>
-                <p class="mt-4 text-sm text-[var(--muted)]">This action cannot be undone.</p>
+                <p class="mt-4 text-sm text-[var(--muted)]">This user will lose access and disappear from the active list. Their name will remain in past appointment records.</p>
 
                 <div class="mt-6 grid grid-cols-2 gap-2">
                     <button onclick="closeDeleteModal()" class="rounded-xl border border-[var(--soft-sandstone)]/60 px-4 py-2.5 text-sm font-bold text-[var(--muted)] hover:bg-[var(--porcelain-mist)]">
                         Cancel
                     </button>
-                    <form id="deleteForm" method="POST">
+                    <form id="deleteForm" method="POST" class="h-full">
                         @csrf
                         @method('DELETE')
-                        <button type="submit" class="w-full rounded-xl bg-red-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-red-700">
+                        <button type="submit" class="h-full w-full rounded-xl bg-red-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-red-700">
                             Delete
                         </button>
                     </form>

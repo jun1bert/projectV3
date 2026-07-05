@@ -81,6 +81,6 @@ class StaffController extends Controller
 
         return redirect()
             ->route('staff.index')
-            ->with('success', 'Staff deleted successfully.');
+            ->with('success', 'User removed. Their name remains in past appointment records.');
     }
 }

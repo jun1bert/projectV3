@@ -207,9 +207,9 @@ class AppointmentController extends Controller
             ->when($payment === 'unpaid', fn ($query) => $query->where(function ($unpaid) {
                 $unpaid->whereDoesntHave('invoice')->orWhereHas('invoice', fn ($invoice) => $invoice->where('status', '!=', 'paid'));
             }))
-            ->orderByRaw("CASE WHEN date = ? THEN 0 WHEN date > ? THEN 1 ELSE 2 END", [today()->toDateString(), today()->toDateString()])
-            ->orderBy('date')
-            ->orderBy('time')
+            ->orderByRaw("CASE status WHEN 'in_progress' THEN 0 WHEN 'pending' THEN 1 WHEN 'confirmed' THEN 1 WHEN 'completed' THEN 2 WHEN 'cancelled' THEN 4 ELSE 3 END")
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
             ->paginate(12)
             ->withQueryString();
         $staff = User::where('role', 'staff')->orderBy('name')->get();
@@ -441,7 +441,7 @@ class AppointmentController extends Controller
             'date' => 'required|date',
             'time' => ['required', 'date_format:H:i', Rule::in($this->appointmentTimeSlots())],
             'notes' => 'nullable|string|max:1000',
-            'status' => 'required|in:pending,confirmed,in_progress,cancelled,completed',
+            'status' => 'required|in:pending,confirmed,in_progress,cancelled,completed,rescheduled',
             'service_assignments' => 'nullable|array',
             'service_assignments.*' => 'array',
             'service_assignments.*.*' => 'array',
@@ -584,7 +584,7 @@ class AppointmentController extends Controller
         }
 
         $request->validate([
-            'status' => 'required|in:pending,confirmed,cancelled,completed',
+            'status' => 'required|in:pending,confirmed,cancelled,completed,rescheduled',
             'assigned_staff_ids' => 'nullable|array',
             'assigned_staff_ids.*' => 'integer|distinct|exists:users,id',
         ]);
@@ -773,7 +773,7 @@ class AppointmentController extends Controller
         abort_unless($canManage || $isAssignedStaff, 403);
 
         $serviceModel = Service::withTrashed()->findOrFail($service);
-        if ($validated['status'] === 'completed' && $serviceModel->requires_consent && ! ConsentForm::where('appointment_id', $appointment->id)
+        if (in_array($validated['status'], ['in_progress', 'completed'], true) && $serviceModel->requires_consent && ! ConsentForm::where('appointment_id', $appointment->id)
             ->where('appointment_participant_id', $participantModel->id)
             ->where('consent_template_id', $serviceModel->consent_template_id)->exists()) {
             return response()->json(['success' => false, 'message' => 'Client consent must be signed before completing this service.'], 422);
@@ -973,6 +973,13 @@ class AppointmentController extends Controller
             return $templateId === null || (int) $service->consent_template_id === (int) $templateId;
         });
         if (! $participant || ! $service) return response()->json(['success' => false, 'message' => 'That consent is not required for this client.'], 422);
+        $hasAssignedStaff = $appointment->serviceAssignments()
+            ->where('appointment_participant_id', $participant->id)
+            ->where('service_id', $service->id)
+            ->exists();
+        if (! $hasAssignedStaff) {
+            return response()->json(['success' => false, 'message' => 'Assign staff to this service before completing consent.'], 422);
+        }
         $template = $service->consentTemplate;
         if ($appointment->consentForms->contains(fn ($consent) => (int) $consent->appointment_participant_id === $participant->id && (int) ($consent->service_id ?? 0) === (int) $service->id)) {
             return response()->json(['success' => false, 'message' => 'This consent has already been signed.'], 422);
@@ -1289,10 +1296,11 @@ class AppointmentController extends Controller
         $hasActive = $lines->contains(fn ($status) => in_array($status, ['scheduled', 'in_progress', 'not_completed'], true));
         $hasInProgress = $lines->contains('in_progress');
         $hasCompleted = $lines->contains('completed');
+        $hasRescheduled = $lines->contains('rescheduled');
 
         $appointment->status = $hasActive
             ? ($hasInProgress ? 'in_progress' : 'confirmed')
-            : ($hasCompleted ? 'completed' : 'cancelled');
+            : ($hasCompleted ? 'completed' : ($hasRescheduled ? 'rescheduled' : 'cancelled'));
         $appointment->save();
     }
 

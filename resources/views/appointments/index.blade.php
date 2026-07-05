@@ -16,6 +16,7 @@
         'confirmed' => 'bg-emerald-50 text-emerald-700 ring-emerald-200',
         'in_progress' => 'bg-blue-50 text-blue-700 ring-blue-200',
         'cancelled' => 'bg-rose-50 text-rose-700 ring-rose-200',
+        'rescheduled' => 'bg-violet-50 text-violet-700 ring-violet-200',
         'completed' => 'bg-[var(--creamed-oat)] text-[var(--ink)] ring-[var(--soft-sandstone)]',
     ];
 @endphp
@@ -136,7 +137,7 @@
     .workflow-tab { border: 1px solid rgba(164,141,120,.2); background: rgba(250,249,246,.76); color: var(--muted); }
     .workflow-tab:hover { background: rgba(230,218,200,.35); color: var(--ink); }
     .workflow-tab-active { border-color: var(--desert-rock); background: var(--desert-rock); color: white; }
-    .service-workspace { max-height: 46vh; overflow-y: auto; padding-right: .25rem; }
+    .service-workspace { padding-right: .25rem; }
     .service-client-card { border: 1px solid rgba(164,141,120,.2); background: rgba(250,249,246,.7); }
     .service-task { border-left: 3px solid rgba(164,141,120,.35); background: white; }
     .service-task[data-state="completed"] { border-left-color: #10b981; }
@@ -179,7 +180,7 @@
 
 <section class="space-y-5">
     <div class="soft-panel rounded-2xl p-4 md:p-5">
-        <div class="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+        <div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(420px,700px)] xl:items-end">
             <div class="min-w-0">
                 <p class="text-xs font-semibold uppercase tracking-[.18em] text-[var(--desert-rock)]">Appointment Desk</p>
                 <div class="mt-2 flex flex-wrap items-end gap-x-4 gap-y-2">
@@ -190,19 +191,20 @@
                 </div>
             </div>
 
-            <form method="GET" action="{{ route('appointments.index') }}" class="grid gap-2 sm:grid-cols-[minmax(220px,1fr)_170px_auto] xl:min-w-[650px]">
-                <input type="hidden" name="workflow" value="{{ $workflow }}">
-                <input type="search" name="search" value="{{ request('search') }}" class="theme-field px-4 py-2.5" placeholder="Search every appointment">
-                <button class="muted-button rounded-xl px-4 py-2.5 text-sm font-semibold">Search</button>
-            </form>
-
+            <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
+                <form method="GET" action="{{ route('appointments.index') }}" class="flex min-w-0 flex-1 gap-2">
+                    <input type="hidden" name="workflow" value="{{ $workflow }}">
+                    <label class="min-w-0 flex-1"><span class="sr-only">Search appointments</span><input type="search" name="search" value="{{ request('search') }}" class="theme-field w-full px-4 py-2.5" placeholder="Search client, contact, or service"></label>
+                    <button class="muted-button shrink-0 rounded-xl px-4 py-2.5 text-sm font-semibold">Search</button>
+                </form>
                 @if($canManage)
                 <button type="button"
                         onclick="openWalkInModal()"
-                        class="theme-button inline-flex items-center justify-center rounded-xl px-4 py-2.5 text-sm font-semibold transition">
-                    New walk-in
+                        class="theme-button inline-flex shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition">
+                    <span aria-hidden="true" class="text-base leading-none">+</span> New walk-in
                 </button>
                 @endif
+            </div>
         </div>
 
         <div class="mt-4 flex gap-2 overflow-x-auto pb-1">
@@ -264,14 +266,14 @@
                     </td>
 
                     <td class="px-5 py-4 align-top">
-                        <p class="font-medium text-[var(--ink)]">{{ $appointment->date }}</p>
+                        <p class="font-medium text-[var(--ink)]">{{ $appointment->friendly_date }}</p>
                         <p class="mt-1 text-xs text-[var(--muted)]">{{ $appointment->formatted_time }}</p>
                     </td>
 
                     <td class="px-5 py-4 align-top">
                         <div class="flex flex-wrap items-center gap-2">
                             <span class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ring-1 {{ $statusStyles[$appointment->status] ?? 'bg-stone-50 text-stone-700 ring-stone-200' }}">
-                                {{ ucfirst(str_replace('_', ' ', $appointment->status)) }}
+                                {{ $appointment->friendly_status }}
                             </span>
 
                             @if(($appointment->payment_status ?? null) === 'paid')
@@ -330,16 +332,6 @@
                             </a>
                             @endif
 
-                            @if($appointment->consentForms->isNotEmpty())
-                            <button type="button"
-                                    class="consent-btn muted-button rounded-xl px-3 py-2 text-xs font-semibold transition"
-                                    data-id="{{ $appointment->id }}">
-                                View Consent
-                            </button>
-                            @endif
-                            @if($appointment->services->contains('requires_consent', true) && !($appointmentRecords[$appointment->id]['has_consent'] ?? false))
-                            <button type="button" class="sign-consent-btn theme-button rounded-xl px-3 py-2 text-xs font-semibold" data-id="{{ $appointment->id }}" data-name="{{ $appointment->full_name }}">Complete consent ({{ collect($appointmentRecords[$appointment->id]['consent_requirements'] ?? [])->where('signed', false)->count() }})</button>
-                            @endif
                         </div>
                     </td>
                     @endif
@@ -373,7 +365,7 @@
 
                     <div class="flex shrink-0 flex-col items-end gap-1">
                         <span class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ring-1 {{ $statusStyles[$appointment->status] ?? 'bg-stone-50 text-stone-700 ring-stone-200' }}">
-                            {{ ucfirst(str_replace('_', ' ', $appointment->status)) }}
+                            {{ $appointment->friendly_status }}
                         </span>
                         @if(($appointment->payment_status ?? null) === 'paid')
                             <span class="inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">Paid</span>
@@ -416,7 +408,7 @@
                 </div>
                 <div class="grid grid-cols-[82px_1fr] gap-3">
                     <span>Schedule</span>
-                    <span class="text-right font-medium text-[var(--ink)]">{{ $appointment->date }} at {{ $appointment->formatted_time }}</span>
+                    <span class="text-right font-medium text-[var(--ink)]">{{ $appointment->friendly_date }} at {{ $appointment->formatted_time }}</span>
                 </div>
                 <div class="grid grid-cols-[82px_1fr] gap-3">
                     <span>Staff</span>
@@ -460,16 +452,6 @@
                 </a>
                 @endif
 
-                @if($appointment->consentForms->isNotEmpty())
-                <button type="button"
-                        class="consent-btn muted-button rounded-xl px-3 py-2.5 text-xs font-semibold transition"
-                        data-id="{{ $appointment->id }}">
-                    View Consent
-                </button>
-                @endif
-                @if($appointment->services->contains('requires_consent', true) && !($appointmentRecords[$appointment->id]['has_consent'] ?? false))
-                <button type="button" class="sign-consent-btn theme-button rounded-xl px-3 py-2.5 text-xs font-semibold" data-id="{{ $appointment->id }}" data-name="{{ $appointment->full_name }}">Complete consent ({{ collect($appointmentRecords[$appointment->id]['consent_requirements'] ?? [])->where('signed', false)->count() }})</button>
-                @endif
             </div>
             @endif
         </article>
@@ -644,7 +626,7 @@
                     <div id="packageSessionFields">
                         <h3 class="text-sm font-semibold text-[var(--ink)]">Schedule next session</h3>
                         <p class="mt-1 text-xs text-[var(--muted)]">A package cannot have two active sessions on the same date.</p>
-                        <div class="mt-3 grid gap-3 sm:grid-cols-2"><div><label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Date</label><input id="packageSessionDate" type="date" min="{{ now()->toDateString() }}" class="theme-field px-3 py-2.5" required></div><div><label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Time</label><input id="packageSessionTime" type="time" min="09:00" max="19:00" step="1800" class="theme-field px-3 py-2.5" required></div></div>
+                        <div class="mt-3 grid gap-3 sm:grid-cols-2"><div><label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Date</label><input id="packageSessionDate" type="date" min="{{ now()->toDateString() }}" class="theme-field px-3 py-2.5" required></div><div><label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Time</label><select id="packageSessionTime" class="theme-field px-3 py-2.5" required><option value="">Select a time</option>@for($minutes = 9 * 60; $minutes <= 19 * 60; $minutes += 30)@php($slot = sprintf('%02d:%02d', intdiv($minutes, 60), $minutes % 60))<option value="{{ $slot }}">{{ \Carbon\Carbon::createFromFormat('H:i', $slot)->format('g:i A') }}</option>@endfor</select></div></div>
                         <div class="mt-3"><label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Session notes <span class="font-normal">(optional)</span></label><textarea id="packageSessionNotes" rows="2" class="theme-field resize-none px-3 py-2.5"></textarea></div>
                         <button type="submit" id="packageSessionSubmit" class="theme-button mt-4 w-full rounded-xl px-4 py-3 text-sm font-semibold">Schedule next session</button>
                     </div>
@@ -728,7 +710,7 @@
     <div class="flex min-h-full items-end justify-center p-4 sm:items-center">
         <button type="button" class="fixed inset-0 bg-black/45 backdrop-blur-sm" onclick="closeEditAppointmentModal()" aria-label="Close edit appointment modal"></button>
 
-        <div class="theme-card relative w-full max-w-2xl overflow-hidden rounded-2xl">
+        <div class="theme-card relative my-3 w-full max-w-4xl overflow-visible rounded-2xl">
             <div class="flex items-start justify-between gap-3 border-b border-[rgba(164,141,120,.16)] px-5 py-4">
                 <div>
                     <h2 class="text-lg font-semibold text-[var(--ink)]">Manage Appointment</h2>
@@ -803,6 +785,7 @@
                             <option value="in_progress" disabled>In progress — controlled by services</option>
                             <option value="cancelled">Cancelled</option>
                             <option value="completed" disabled>Completed automatically after all services</option>
+                            <option value="rescheduled" disabled>Rescheduled — moved to a new appointment</option>
                         </select>
                         <p class="mt-1 text-[11px] text-[var(--muted)]">Reception confirms or cancels a booking. Completion is calculated from its services.</p>
                     </div>
@@ -812,8 +795,13 @@
 
                 <div>
                     <div class="mb-2 flex items-end justify-between gap-3">
-                        <div><label class="block text-sm font-semibold text-[var(--ink)]">Client service checklist</label><p class="mt-1 text-xs text-[var(--muted)]">Each row is one piece of work. Assign its staff and record its result.</p></div>
+                        <div><label class="block text-sm font-semibold text-[var(--ink)]">Guided service workflow</label><p class="mt-1 text-xs text-[var(--muted)]">Complete each step in order: assign staff, collect consent, then deliver the service.</p></div>
                         <span id="editAssignmentProgress" class="shrink-0 text-xs font-semibold text-[var(--desert-rock)]"></span>
+                    </div>
+                    <div class="mb-3 grid gap-2 sm:grid-cols-3">
+                        <div id="workflowAssignStep" class="rounded-xl border border-[rgba(164,141,120,.2)] bg-white px-3 py-2"><span class="text-[10px] font-bold uppercase text-[var(--muted)]">1 · Assign staff</span><p id="workflowAssignStatus" class="mt-1 text-xs font-semibold text-[var(--ink)]">Select staff for each service</p><button type="button" id="workflowAssignAction" class="theme-button mt-2 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold">Assign staff</button></div>
+                        <div class="rounded-xl border border-[rgba(164,141,120,.2)] bg-white px-3 py-2"><span class="text-[10px] font-bold uppercase text-[var(--muted)]">2 · Client consent</span><p id="workflowConsentStatus" class="mt-1 text-xs font-semibold text-[var(--ink)]">Available after assignment</p><div class="mt-2 flex gap-2"><button type="button" id="workflowConsentStep" class="sign-consent-btn theme-button rounded-lg px-2.5 py-1.5 text-[11px] font-semibold disabled:cursor-not-allowed disabled:opacity-50">Complete consent</button><button type="button" id="workflowViewConsent" class="consent-btn muted-button hidden rounded-lg px-2.5 py-1.5 text-[11px] font-semibold">View consent</button></div></div>
+                        <div id="workflowServiceStep" class="rounded-xl border border-[rgba(164,141,120,.2)] bg-white px-3 py-2 opacity-50"><span class="text-[10px] font-bold uppercase text-[var(--muted)]">3 · Service</span><p class="mt-1 text-xs font-semibold text-[var(--ink)]">Start after consent</p></div>
                     </div>
                     <div id="editServiceAssignments" class="service-workspace space-y-3"></div>
                 </div>
@@ -832,6 +820,22 @@
     </div>
 </div>
 @endif
+
+<div id="completeServiceConfirmModal" class="fixed inset-0 hidden" style="z-index: 9999;" role="dialog" aria-modal="true" aria-labelledby="completeServiceConfirmTitle">
+    <div class="flex min-h-full items-center justify-center p-4">
+        <button type="button" class="fixed inset-0 bg-black/45 backdrop-blur-sm" data-completion-cancel aria-label="Cancel completion"></button>
+        <div class="theme-card relative w-full max-w-md rounded-2xl p-5 shadow-2xl">
+            <div class="flex h-11 w-11 items-center justify-center rounded-full bg-amber-50 text-xl text-amber-700">✓</div>
+            <h2 id="completeServiceConfirmTitle" class="mt-4 text-lg font-semibold text-[var(--ink)]">Complete this service?</h2>
+            <p class="mt-2 text-sm leading-relaxed text-[var(--muted)]"><strong id="completeServiceConfirmName" class="text-[var(--ink)]"></strong> will be marked completed. This may also complete the whole appointment.</p>
+            <p class="mt-3 rounded-xl bg-[rgba(230,218,200,.28)] px-3 py-2 text-xs font-medium text-[var(--muted)]">Please confirm only after the service has actually finished.</p>
+            <div class="mt-5 grid grid-cols-2 gap-2">
+                <button type="button" class="muted-button rounded-xl px-4 py-2.5 text-sm font-semibold" data-completion-cancel>Go back</button>
+                <button type="button" id="confirmServiceCompletion" class="theme-button rounded-xl px-4 py-2.5 text-sm font-semibold">Confirm completion</button>
+            </div>
+        </div>
+    </div>
+</div>
 
 <div id="storeConsentModal" class="fixed inset-0 z-50 hidden overflow-y-auto" role="dialog" aria-modal="true">
     <div class="flex min-h-full items-end justify-center p-4 sm:items-center">
@@ -1049,9 +1053,6 @@ function enhanceStaffPicker(select) {
         </button>
         <div class="staff-picker-menu hidden">
             <div class="staff-picker-options"></div>
-            <div class="staff-picker-footer">
-                <button type="button" class="staff-picker-done theme-button rounded-lg px-3 py-1.5 text-xs font-semibold">Done</button>
-            </div>
         </div>`;
     select.insertAdjacentElement('afterend', picker);
 
@@ -1086,11 +1087,6 @@ function enhanceStaffPicker(select) {
         document.querySelectorAll('.staff-picker-menu').forEach((other) => other.classList.add('hidden'));
         menu.classList.toggle('hidden', !opening);
         trigger.setAttribute('aria-expanded', opening ? 'true' : 'false');
-    });
-
-    picker.querySelector('.staff-picker-done').addEventListener('click', () => {
-        menu.classList.add('hidden');
-        trigger.setAttribute('aria-expanded', 'false');
     });
 
     select._updateStaffPicker = updateSummary;
@@ -1548,6 +1544,8 @@ document.addEventListener('click', (event) => {
     const appointment = appointmentRecords[button.dataset.id];
     const requirements = (appointment?.consent_requirements || []).filter(item => !item.signed);
     if (!requirements.length) { showToast('All required consent forms are already signed.', 'success'); return; }
+    const unassigned = requirements.filter(item => !item.staff_name);
+    if (unassigned.length) { showToast('Assign staff to every required service before completing consent.'); return; }
     document.getElementById('storeConsentAppointmentId').value = button.dataset.id;
     const selector = document.getElementById('storeConsentRequirement');
     selector.innerHTML = requirements.map((item, index) => `<option value="${index}">${escapeHtml(item.participant_name)} — ${escapeHtml(item.service_name || item.template_name)}</option>`).join('');
@@ -1893,6 +1891,10 @@ function openEditAppointmentModal(id) {
     document.getElementById('edit_time').value = appointment.time;
     document.getElementById('edit_status').value = appointment.status;
     document.getElementById('edit_notes').value = appointment.notes || '';
+    const consentStep = document.getElementById('workflowConsentStep');
+    consentStep.dataset.id = appointment.id;
+    consentStep.dataset.name = appointment.full_name;
+    document.getElementById('workflowViewConsent').dataset.id = appointment.id;
     renderServiceAssignmentEditor(appointment);
     updateOperationalBanner(appointment);
 
@@ -1921,7 +1923,8 @@ function updateOperationalBanner(appointment) {
         ? 'Confirm this booking before starting, completing, or rescheduling services.'
         : appointment.status === 'confirmed' ? 'Services can now be assigned and updated.'
         : appointment.status === 'in_progress' ? 'At least one service is currently in progress.'
-        : appointment.status === 'completed' ? 'All active services are complete.' : 'This booking is cancelled.';
+        : appointment.status === 'completed' ? 'All active services are complete.'
+        : appointment.status === 'rescheduled' ? 'This service was moved to a new appointment.' : 'This booking is cancelled.';
     confirm.classList.toggle('hidden', appointment.status !== 'pending');
     confirm.dataset.id = appointment.id;
 }
@@ -1996,32 +1999,34 @@ function renderServiceAssignmentEditor(appointment) {
                 const selected = new Set((service.staff_ids || []).map(String));
                 const serviceStatus = service.status || 'scheduled';
                 const terminalService = ['completed', 'rescheduled'].includes(serviceStatus);
+                const consentRequirement = (appointment.consent_requirements || []).find(requirement => String(requirement.participant_id) === String(participant.id) && String(requirement.service_id) === String(service.id));
+                const consentReady = !consentRequirement || consentRequirement.signed;
                 const canUpdateDelivery = ['confirmed', 'in_progress'].includes(appointment.status) && service.line_id && !terminalService;
                 const statusLabel = serviceStatus === 'scheduled' && service.scheduled_date ? 'Rescheduled' : (serviceStatus === 'scheduled' ? 'Not started' : serviceStatus.replace('_', ' '));
                 const scheduleLabel = serviceStatus === 'rescheduled'
                     ? `Moved to appointment #${service.rescheduled_to_appointment_id || '—'} · ${service.scheduled_date || ''} ${service.scheduled_time || ''}`
                     : (service.scheduled_date ? ` · ${service.scheduled_date} ${service.scheduled_time || ''}` : '');
                 return `<div class="service-task rounded-lg px-3 py-2.5" data-service-delivery-card data-state="${escapeHtml(serviceStatus)}">
-                    <div class="flex items-center gap-2"><div class="min-w-0 flex-1"><strong class="block truncate text-sm text-[var(--ink)]">${escapeHtml(service.name)}</strong><span class="service-staff-summary block truncate text-[11px] text-[var(--muted)]">${escapeHtml((service.staff_names || []).join(', ') || (serviceStatus === 'rescheduled' ? 'Assignment moved to new appointment' : 'Unassigned'))}</span><span class="block text-[10px] text-[var(--muted)]">${escapeHtml(scheduleLabel)}</span></div><span class="rounded-full px-2 py-1 text-[10px] font-semibold capitalize ${serviceStatus === 'completed' ? 'bg-emerald-50 text-emerald-700' : serviceStatus === 'in_progress' ? 'bg-blue-50 text-blue-700' : serviceStatus === 'rescheduled' ? 'bg-violet-50 text-violet-700' : serviceStatus === 'not_completed' ? 'bg-amber-50 text-amber-700' : 'bg-stone-100 text-stone-600'}">${escapeHtml(statusLabel)}</span>${terminalService ? '<span class="rounded-lg bg-stone-100 px-2.5 py-1.5 text-[10px] font-semibold text-stone-500">Locked</span>' : '<button type="button" class="edit-service-task muted-button rounded-lg px-2.5 py-1.5 text-xs font-semibold">Edit</button>'}</div>
-                    <div class="service-task-editor mt-2 hidden grid gap-3 pt-3 sm:grid-cols-2">
+                    <div class="flex items-center gap-2"><div class="min-w-0 flex-1"><strong class="block truncate text-sm text-[var(--ink)]">${escapeHtml(service.name)}</strong><span class="service-staff-summary block truncate text-[11px] text-[var(--muted)]">${escapeHtml((service.staff_names || []).join(', ') || (serviceStatus === 'rescheduled' ? 'Assignment moved to new appointment' : 'Unassigned'))}</span><span class="block text-[10px] text-[var(--muted)]">${escapeHtml(scheduleLabel)}</span></div><span class="rounded-full px-2 py-1 text-[10px] font-semibold capitalize ${serviceStatus === 'completed' ? 'bg-emerald-50 text-emerald-700' : serviceStatus === 'in_progress' ? 'bg-blue-50 text-blue-700' : serviceStatus === 'rescheduled' ? 'bg-violet-50 text-violet-700' : serviceStatus === 'not_completed' ? 'bg-amber-50 text-amber-700' : 'bg-stone-100 text-stone-600'}">${escapeHtml(statusLabel)}</span>${terminalService ? '<span class="rounded-lg bg-stone-100 px-2.5 py-1.5 text-[10px] font-semibold text-stone-500">Locked</span>' : ''}</div>
+                    <div class="service-task-editor mt-2 ${terminalService ? 'hidden' : ''} grid gap-3 pt-3 sm:grid-cols-2">
                       <div><label class="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]">Assigned staff</label>
                         <select multiple name="service_assignments[${participant.position}][${service.id}][]" class="theme-field service-assignment-select px-3 py-2">
                             ${staffRecords.map(member => `<option value="${member.id}" ${selected.has(String(member.id)) ? 'selected' : ''}>${escapeHtml(member.name)}</option>`).join('')}
                         </select>
-                        ${canEditAssignments ? `<button type="button" class="save-service-assignment muted-button mt-2 w-full rounded-lg px-3 py-2 text-xs font-semibold" data-appointment="${appointment.id}" data-participant="${participant.id}" data-service="${service.id}">Save staff assignment</button>` : ''}
+                        ${canEditAssignments ? `<span class="assignment-save-state mt-1 block text-[10px] font-semibold text-[var(--muted)]" data-appointment="${appointment.id}" data-participant="${participant.id}" data-service="${service.id}">Changes save automatically</span>` : ''}
                       </div>
                       <div><label class="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]">Service result</label>
                         <div class="grid grid-cols-[1fr_auto] gap-2">
                             <select class="theme-field service-status-select px-3 py-2 text-xs" data-original-status="${escapeHtml(serviceStatus)}" ${canUpdateDelivery ? '' : 'disabled'}>
-                                <option value="no_change" selected>Choose action</option>${serviceStatus === 'scheduled' ? '<option value="in_progress">Start service</option>' : ''}${serviceStatus !== 'completed' && serviceStatus !== 'rescheduled' ? '<option value="completed">Mark completed</option><option value="reschedule">Reschedule</option>' : ''}
+                                <option value="no_change" selected>Choose action</option>${serviceStatus === 'scheduled' && consentReady ? '<option value="in_progress">Start service</option>' : ''}${serviceStatus !== 'completed' && serviceStatus !== 'rescheduled' && consentReady ? '<option value="completed">Mark completed</option>' : ''}${serviceStatus !== 'completed' && serviceStatus !== 'rescheduled' ? '<option value="reschedule">Reschedule</option>' : ''}
                             </select>
-                            <button type="button" class="theme-button save-service-status rounded-lg px-3 py-2 text-xs font-semibold" data-appointment="${appointment.id}" data-participant="${participant.id}" data-service="${service.id}" ${canUpdateDelivery ? '' : 'disabled'}>Save</button>
+                            <button type="button" class="theme-button save-service-status hidden rounded-lg px-3 py-2 text-xs font-semibold" data-appointment="${appointment.id}" data-participant="${participant.id}" data-service="${service.id}" ${canUpdateDelivery ? '' : 'disabled'}>Reschedule</button>
                         </div></div>
                       <div class="service-reschedule-fields hidden grid gap-2 sm:col-span-2 sm:grid-cols-2">
                             <div><label class="mb-1 block text-[10px] font-semibold uppercase text-[var(--muted)]">New date</label><input type="date" class="theme-field service-reschedule-date px-3 py-2 text-xs" min="${new Date().toISOString().slice(0, 10)}"></div>
                             <div><label class="mb-1 block text-[10px] font-semibold uppercase text-[var(--muted)]">New time</label><select class="theme-field service-reschedule-time px-3 py-2 text-xs">${allDayTimeOptions()}</select></div>
                         </div>
-                        ${canUpdateDelivery ? '' : '<p class="mt-1 text-[11px] text-[var(--muted)]">Confirm the appointment to track individual service results.</p>'}
+                        ${consentRequirement && !consentRequirement.signed && canUpdateDelivery ? '<p class="mt-1 text-[11px] text-[var(--muted)]">You may reschedule now. Complete consent before starting or completing this service.</p>' : (canUpdateDelivery ? '' : '<p class="mt-1 text-[11px] text-[var(--muted)]">Confirm the appointment to update this service.</p>')}
                     </div>
                 </div>`;
             }).join('')}</div>
@@ -2030,38 +2035,107 @@ function renderServiceAssignmentEditor(appointment) {
 
     container.querySelectorAll('.service-assignment-select').forEach(select => {
         enhanceStaffPicker(select);
-        select.addEventListener('change', updateAssignmentProgress);
+        select.addEventListener('change', () => {
+            updateAssignmentProgress();
+            const state = select.closest('[data-service-delivery-card]').querySelector('.assignment-save-state');
+            if (state) saveServiceAssignment(state);
+        });
     });
     container.querySelectorAll('.service-status-select').forEach(select => {
         const toggleReschedule = () => {
             const fields = select.closest('[data-service-delivery-card]').querySelector('.service-reschedule-fields');
             fields?.classList.toggle('hidden', select.value !== 'reschedule');
+            select.closest('[data-service-delivery-card]').querySelector('.save-service-status')?.classList.toggle('hidden', select.value !== 'reschedule');
             if (select.value === 'reschedule') {
                 const dateInput = fields?.querySelector('.service-reschedule-date');
                 dateInput?.focus();
                 try { dateInput?.showPicker?.(); } catch (error) { /* Browser may require a direct gesture. */ }
             }
+            if (!['no_change', 'reschedule'].includes(select.value)) {
+                if (select.value === 'completed') {
+                    const card = select.closest('[data-service-delivery-card]');
+                    const serviceName = card?.querySelector('strong')?.textContent?.trim() || 'this service';
+                    openServiceCompletionConfirm(serviceName, () => saveServiceStatus(select.closest('[data-service-delivery-card]').querySelector('.save-service-status')), () => { select.value = 'no_change'; });
+                    return;
+                }
+                saveServiceStatus(select.closest('[data-service-delivery-card]').querySelector('.save-service-status'));
+            }
         };
         select.addEventListener('change', toggleReschedule);
         toggleReschedule();
     });
-    container.querySelectorAll('.edit-service-task').forEach(button => button.addEventListener('click', () => {
-        const editor = button.closest('[data-service-delivery-card]').querySelector('.service-task-editor');
-        const opening = editor.classList.contains('hidden');
-        container.querySelectorAll('.service-task-editor').forEach(other => other.classList.add('hidden'));
-        container.querySelectorAll('.edit-service-task').forEach(other => { other.textContent = 'Edit'; });
-        editor.classList.toggle('hidden', !opening);
-        button.textContent = opening ? 'Close' : 'Edit';
-    }));
     container.querySelectorAll('.save-service-status').forEach(button => button.addEventListener('click', () => saveServiceStatus(button)));
-    container.querySelectorAll('.save-service-assignment').forEach(button => button.addEventListener('click', () => saveServiceAssignment(button)));
     updateAssignmentProgress();
+    updateGuidedWorkflow(appointment);
 }
+
+let completionConfirmAction = null;
+let completionCancelAction = null;
+
+function openServiceCompletionConfirm(serviceName, onConfirm, onCancel) {
+    completionConfirmAction = onConfirm;
+    completionCancelAction = onCancel;
+    const modal = document.getElementById('completeServiceConfirmModal');
+    if (modal.parentElement !== document.body) document.body.appendChild(modal);
+    document.getElementById('completeServiceConfirmName').textContent = serviceName;
+    modal.classList.remove('hidden');
+    document.getElementById('confirmServiceCompletion').focus();
+}
+
+function closeServiceCompletionConfirm(confirmed = false) {
+    document.getElementById('completeServiceConfirmModal').classList.add('hidden');
+    const action = confirmed ? completionConfirmAction : completionCancelAction;
+    completionConfirmAction = null;
+    completionCancelAction = null;
+    action?.();
+}
+
+document.getElementById('confirmServiceCompletion')?.addEventListener('click', () => closeServiceCompletionConfirm(true));
+document.querySelectorAll('[data-completion-cancel]').forEach(button => button.addEventListener('click', () => closeServiceCompletionConfirm(false)));
+
+function updateGuidedWorkflow(appointment) {
+    const services = (appointment.participants || []).flatMap(participant => participant.service_items || []);
+    const allAssigned = services.length > 0 && services.every(service => (service.staff_ids || []).length > 0 || service.status === 'rescheduled');
+    const requirements = appointment.consent_requirements || [];
+    const unsigned = requirements.filter(requirement => !requirement.signed);
+    const consentComplete = unsigned.length === 0;
+    const consent = document.getElementById('workflowConsentStep');
+    const assignStatus = document.getElementById('workflowAssignStatus');
+    const assignAction = document.getElementById('workflowAssignAction');
+    const consentStatus = document.getElementById('workflowConsentStatus');
+    const viewConsent = document.getElementById('workflowViewConsent');
+    const service = document.getElementById('workflowServiceStep');
+    if (consent) {
+        consent.disabled = !allAssigned || consentComplete;
+        consent.classList.toggle('hidden', requirements.length === 0 || consentComplete);
+        consent.textContent = `Complete consent${unsigned.length > 1 ? ` (${unsigned.length})` : ''}`;
+    }
+    if (assignStatus) assignStatus.textContent = allAssigned ? 'All services assigned' : 'Select staff for each service';
+    if (assignAction) {
+        assignAction.textContent = allAssigned ? 'Review assignments' : 'Assign staff';
+        assignAction.classList.toggle('muted-button', allAssigned);
+        assignAction.classList.toggle('theme-button', !allAssigned);
+    }
+    if (consentStatus) consentStatus.textContent = requirements.length === 0 ? 'Not required' : (consentComplete ? 'Completed' : (allAssigned ? `${unsigned.length} form${unsigned.length === 1 ? '' : 's'} remaining` : 'Assign all services first'));
+    viewConsent?.classList.toggle('hidden', !(consentRecords[appointment.id] || []).length);
+    document.getElementById('workflowAssignStep')?.classList.toggle('ring-2', allAssigned);
+    service?.classList.toggle('opacity-50', !consentComplete);
+    if (service) service.querySelector('p').textContent = consentComplete ? 'Ready to start' : 'Start after consent';
+}
+
+document.getElementById('workflowAssignAction')?.addEventListener('click', () => {
+    const cards = Array.from(document.querySelectorAll('#editServiceAssignments [data-service-delivery-card]'));
+    const target = cards.find(card => {
+        const select = card.querySelector('.service-assignment-select');
+        return select && select.selectedOptions.length === 0;
+    }) || cards[0];
+    target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    target?.querySelector('.staff-picker-trigger')?.focus();
+});
 
 async function saveServiceAssignment(button) {
     const card = button.closest('[data-service-delivery-card]');
     const staffIds = Array.from(card.querySelector('.service-assignment-select').selectedOptions).map(option => option.value);
-    button.disabled = true;
     button.textContent = 'Saving...';
     try {
         const response = await fetch(`/appointments/${button.dataset.appointment}/participants/${button.dataset.participant}/services/${button.dataset.service}/assignment`, {
@@ -2080,14 +2154,15 @@ async function saveServiceAssignment(button) {
             service.staff_ids = (data.staff || []).map(member => member.id);
             service.staff_names = names;
         }
+        (record?.consent_requirements || []).filter(requirement => String(requirement.participant_id) === String(button.dataset.participant) && String(requirement.service_id) === String(button.dataset.service)).forEach(requirement => { requirement.staff_name = names.join(', '); });
         if (record) record.assigned_staff = data.appointment_staff || 'Unassigned';
-        button.textContent = 'Assignment saved';
+        if (record) updateGuidedWorkflow(record);
+        button.textContent = 'Saved';
         showToast(data.message, 'success');
-        setTimeout(() => { button.disabled = false; button.textContent = 'Save staff assignment'; }, 1200);
+        setTimeout(() => { button.textContent = 'Changes save automatically'; }, 1200);
     } catch (error) {
         showToast(error.message || 'Unable to save staff assignment.');
-        button.disabled = false;
-        button.textContent = 'Save staff assignment';
+        button.textContent = 'Not saved — change selection to retry';
     }
 }
 

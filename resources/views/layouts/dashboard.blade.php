@@ -187,9 +187,6 @@ main > * {
             <h2 class="text-xl md:text-2xl font-semibold">
                 @yield('header', 'Dashboard Overview')
             </h2>
-            <p class="text-sm text-[var(--muted)]">
-                @yield('subheader', 'Spa Management System')
-            </p>
         </header>
 
         <!-- CONTENT -->

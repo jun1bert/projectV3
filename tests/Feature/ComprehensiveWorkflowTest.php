@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Appointment;
+use App\Models\AppointmentServiceAssignment;
 use App\Models\ConsentTemplate;
 use App\Models\Service;
 use App\Models\User;
@@ -128,6 +129,8 @@ it('requires consent before staff can complete a protected service', function ()
     ]);
     [$appointment, $participant] = comprehensiveAppointment($service);
     $reception = User::factory()->create(['role' => 'reception']);
+    $staff = User::factory()->create(['role' => 'staff']);
+    AppointmentServiceAssignment::create(['appointment_participant_id' => $participant->id, 'service_id' => $service->id, 'user_id' => $staff->id]);
     $route = route('appointments.services.status', [$appointment, $participant, $service]);
 
     $this->actingAs($reception)->patchJson($route, ['status' => 'completed'])

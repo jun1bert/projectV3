@@ -35,7 +35,7 @@
             <div class="mt-4 rounded-xl bg-violet-50 p-4"><div class="flex items-center justify-between gap-3 text-xs"><span class="font-semibold text-violet-700">{{ $package->used_sessions }} completed</span><strong class="text-violet-800">{{ $package->remaining_sessions }} remaining</strong></div><div class="mt-2 h-2 overflow-hidden rounded-full bg-violet-100"><div class="h-full rounded-full bg-violet-500" style="width: {{ $progress }}%"></div></div></div>
             <div class="mt-4 space-y-2">
                 @foreach($packageAppointments as $session)
-                <div class="flex items-center gap-3 rounded-xl border border-[rgba(164,141,120,.26)] bg-white/90 p-3"><span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold {{ $session->status === 'completed' ? 'bg-emerald-100 text-emerald-700' : ($session->status === 'cancelled' ? 'bg-rose-100 text-rose-700' : 'bg-violet-100 text-violet-700') }}">{{ $loop->iteration }}</span><div class="min-w-0 flex-1"><p class="text-sm font-semibold text-[var(--ink)]">{{ \Carbon\Carbon::parse($session->date)->format('M d, Y') }} at {{ $session->formatted_time }}</p><p class="mt-0.5 text-xs capitalize text-[var(--muted)]">{{ str_replace('_', ' ', $session->status) }}</p></div></div>
+                <div class="flex items-center gap-3 rounded-xl border border-[rgba(164,141,120,.26)] bg-white/90 p-3"><span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold {{ $session->status === 'completed' ? 'bg-emerald-100 text-emerald-700' : ($session->status === 'cancelled' ? 'bg-rose-100 text-rose-700' : 'bg-violet-100 text-violet-700') }}">{{ $loop->iteration }}</span><div class="min-w-0 flex-1"><p class="text-sm font-semibold text-[var(--ink)]">{{ $session->friendly_date }} at {{ $session->formatted_time }}</p><p class="mt-0.5 text-xs text-[var(--muted)]">{{ $session->friendly_status }}</p></div></div>
                 @endforeach
                 @for($position = $packageAppointments->count() + 1; $position <= $package->total_sessions; $position++)
                 <div class="flex items-center gap-3 rounded-xl border border-dashed border-[rgba(164,141,120,.24)] p-3 text-[var(--muted)]"><span class="flex h-7 w-7 items-center justify-center rounded-full bg-stone-100 text-[10px] font-bold">{{ $position }}</span><span class="text-xs">Not scheduled yet</span></div>
@@ -53,7 +53,7 @@
             <div class="flex items-start justify-between gap-4">
                 <div>
                     <h4 class="text-lg font-semibold text-[var(--ink)]">{{ $appointment->service_names }}</h4>
-                    <p class="mt-1 text-sm text-[var(--muted)]">{{ \Carbon\Carbon::parse($appointment->date)->format('M d, Y') }} at {{ $appointment->formatted_time }}</p>
+                    <p class="mt-1 text-sm text-[var(--muted)]">{{ $appointment->friendly_date }} at {{ $appointment->formatted_time }}</p>
                     <p class="mt-1 text-xs font-semibold text-[var(--desert-rock)]">{{ $appointment->party_size }} client{{ $appointment->party_size === 1 ? '' : 's' }}</p>
                     <div class="mt-3 space-y-2">
                         @foreach($appointment->participants as $participant)
@@ -97,7 +97,7 @@
             </div>
             <div class="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-[rgba(230,218,200,.28)] p-4 text-sm">
                 <div><span class="block text-xs text-[var(--muted)]">Booking</span><span class="font-semibold capitalize">{{ $appointment->booking_type }}</span></div>
-                <div><span class="block text-xs text-[var(--muted)]">Payment</span><span class="font-semibold capitalize">{{ str_replace('_', ' ', $appointment->payment_status) }}</span></div>
+                <div><span class="block text-xs text-[var(--muted)]">Payment</span><span class="font-semibold">{{ $appointment->friendly_payment_status }}</span></div>
                 @if($appointment->servicePackage)
                     <div class="col-span-2"><span class="block text-xs text-[var(--muted)]">Package</span><span class="font-semibold text-violet-700">{{ $appointment->servicePackage->remaining_sessions }} of {{ $appointment->servicePackage->total_sessions }} sessions remaining</span></div>
                 @endif
@@ -118,7 +118,7 @@
             <div class="flex flex-col gap-2 border-b border-[rgba(164,141,120,.16)] px-5 py-4 last:border-0 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <p class="font-semibold text-[var(--ink)]">{{ $appointment->service_names }}</p>
-                    <p class="mt-1 text-xs text-[var(--muted)]">{{ \Carbon\Carbon::parse($appointment->date)->format('M d, Y') }} at {{ $appointment->formatted_time }}</p>
+                    <p class="mt-1 text-xs text-[var(--muted)]">{{ $appointment->friendly_date }} at {{ $appointment->formatted_time }}</p>
                     <p class="mt-1 text-xs font-semibold text-[var(--desert-rock)]">{{ $appointment->party_size }} client{{ $appointment->party_size === 1 ? '' : 's' }}</p>
                     <div class="mt-3 space-y-2">
                         @foreach($appointment->participants as $participant)
@@ -160,7 +160,7 @@
                 </div>
                 <div class="flex items-center gap-2 text-xs">
                     <span class="rounded-full bg-[var(--creamed-oat)] px-3 py-1 font-semibold capitalize">{{ $appointment->status }}</span>
-                    <span class="rounded-full bg-[var(--porcelain-mist)] px-3 py-1 font-semibold capitalize">{{ str_replace('_', ' ', $appointment->payment_status) }}</span>
+                    <span class="rounded-full bg-[var(--porcelain-mist)] px-3 py-1 font-semibold">{{ $appointment->friendly_payment_status }}</span>
                 </div>
             </div>
         @empty

@@ -143,7 +143,7 @@
                 <tbody class="divide-y divide-[var(--soft-sandstone)]/30">
                     @forelse($salesRows as $appointment)
                     <tr>
-                        <td class="px-5 py-3.5 text-[var(--muted)]">{{ $appointment->date }} {{ $appointment->formatted_time }}</td>
+                        <td class="px-5 py-3.5 text-[var(--muted)]">{{ $appointment->friendly_date }} at {{ $appointment->formatted_time }}</td>
                         <td class="px-5 py-3.5 text-[var(--ink)]">{{ $appointment->full_name }}</td>
                         <td class="px-5 py-3.5 text-[var(--muted)]">
                             <span class="block">{{ $appointment->contact_number }}</span>
@@ -165,7 +165,7 @@
         </div>
         <div class="divide-y divide-[rgba(121,94,73,.18)] md:hidden">
             @forelse($salesRows as $appointment)
-            <article class="p-4"><div class="flex items-start justify-between gap-3"><div class="min-w-0"><p class="font-semibold text-[var(--ink)]">{{ $appointment->full_name }}</p><p class="mt-1 text-xs text-[var(--muted)]">{{ $appointment->date }} at {{ $appointment->formatted_time }}</p></div><strong class="shrink-0 text-sm text-[var(--desert-rock)]">&#8369;{{ number_format($appointment->invoice?->amount_paid ?? 0, 2) }}</strong></div><p class="mt-3 text-sm text-[var(--ink)]">{{ $appointment->service_names }}</p><div class="mt-2 flex flex-wrap gap-2 text-xs text-[var(--muted)]"><span>{{ $appointment->contact_number }}</span><span class="rounded-full bg-[var(--creamed-oat)] px-2 py-0.5">{{ ucfirst($appointment->invoice->payment_method ?? 'unpaid') }}</span></div></article>
+            <article class="p-4"><div class="flex items-start justify-between gap-3"><div class="min-w-0"><p class="font-semibold text-[var(--ink)]">{{ $appointment->full_name }}</p><p class="mt-1 text-xs text-[var(--muted)]">{{ $appointment->friendly_date }} at {{ $appointment->formatted_time }}</p></div><strong class="shrink-0 text-sm text-[var(--desert-rock)]">&#8369;{{ number_format($appointment->invoice?->amount_paid ?? 0, 2) }}</strong></div><p class="mt-3 text-sm text-[var(--ink)]">{{ $appointment->service_names }}</p><div class="mt-2 flex flex-wrap gap-2 text-xs text-[var(--muted)]"><span>{{ $appointment->contact_number }}</span><span class="rounded-full bg-[var(--creamed-oat)] px-2 py-0.5">{{ ucfirst($appointment->invoice->payment_method ?? 'unpaid') }}</span></div></article>
             @empty
             <p class="p-8 text-center text-sm text-[var(--muted)]">No sales data for this period.</p>
             @endforelse

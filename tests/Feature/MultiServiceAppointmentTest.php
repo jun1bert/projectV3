@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Appointment;
+use App\Models\AppointmentServiceAssignment;
 use App\Models\ConsentTemplate;
 use App\Models\Service;
 use App\Models\User;
@@ -136,6 +137,9 @@ it('defers required consent until the client arrives at the store', function () 
     expect($appointment->consentForm)->toBeNull();
 
     $reception = User::factory()->create(['role' => 'reception']);
+    $staff = User::factory()->create(['role' => 'staff']);
+    $participant = $appointment->participants()->firstOrFail();
+    AppointmentServiceAssignment::create(['appointment_participant_id' => $participant->id, 'service_id' => $service->id, 'user_id' => $staff->id]);
     $this->actingAs($reception)->postJson(route('appointments.consent.store', $appointment), [
         'consent_accepted' => true,
         'consent_signature' => 'data:image/png;base64,'.base64_encode('signature'),
@@ -159,6 +163,10 @@ it('stores separate consent records for each service even when they share the sa
 
     $appointment = Appointment::with('participants')->firstOrFail();
     $reception = User::factory()->create(['role' => 'reception']);
+    $staff = User::factory()->create(['role' => 'staff']);
+    foreach ([$serviceOne, $serviceTwo] as $service) {
+        AppointmentServiceAssignment::create(['appointment_participant_id' => $appointment->participants[0]->id, 'service_id' => $service->id, 'user_id' => $staff->id]);
+    }
     $signature = 'data:image/png;base64,'.base64_encode('signature');
 
     $this->actingAs($reception)->postJson(route('appointments.consent.store', $appointment), [
@@ -192,6 +200,14 @@ it('stores separate immutable consent templates for every group participant', fu
 
     $appointment = Appointment::with('participants')->firstOrFail();
     $reception = User::factory()->create(['role' => 'reception']);
+    $staff = User::factory()->create(['role' => 'staff']);
+    foreach ([
+        [$appointment->participants[0], $facialService],
+        [$appointment->participants[0], $waxingService],
+        [$appointment->participants[1], $facialService],
+    ] as [$participant, $service]) {
+        AppointmentServiceAssignment::create(['appointment_participant_id' => $participant->id, 'service_id' => $service->id, 'user_id' => $staff->id]);
+    }
     $signature = 'data:image/png;base64,'.base64_encode('signature');
     foreach ([
         [$appointment->participants[0], $facial],
