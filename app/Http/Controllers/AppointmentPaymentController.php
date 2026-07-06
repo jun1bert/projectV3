@@ -14,7 +14,7 @@ class AppointmentPaymentController extends Controller
     public function store(Request $request, $id)
     {
         $request->validate([
-            'method' => 'required|in:cash,gcash',
+            'method' => 'required|in:cash,gcash,card',
             'payment_type' => 'nullable|in:full,partial,per_client',
             'amount' => 'required_if:payment_type,partial|nullable|numeric|min:0.01',
             'client_count' => 'required_if:payment_type,per_client|nullable|integer|min:1',
@@ -25,6 +25,12 @@ class AppointmentPaymentController extends Controller
             'add_ons.*.quantity' => 'required|integer|min:1|max:100',
             'add_ons.*.unit_price' => 'required|numeric|min:0.01|max:999999.99',
             'notes' => 'nullable|string|max:1000',
+            'service_quantities' => 'nullable|array',
+            'service_quantities.*' => 'integer|min:1|max:1000',
+            'manual_prices' => 'nullable|array',
+            'manual_prices.*' => 'numeric|min:0|max:999999.99',
+            'discount_type' => 'nullable|in:none,percent,fixed',
+            'discount_value' => 'nullable|numeric|min:0|max:999999.99',
         ]);
 
         return DB::transaction(function () use ($request, $id) {
@@ -48,17 +54,60 @@ class AppointmentPaymentController extends Controller
             $servicePrice = $appointment->servicePackage?->total_price
                 ?? $appointment->services_total;
 
+            if (! $appointment->servicePackage) {
+                foreach ($appointment->participants as $participant) {
+                    foreach ($participant->services as $service) {
+                        $bookedPrice = (float) $service->pivot->price_at_booking;
+                        if (in_array($service->name, ['Botox', 'Sclerotherapy - Per mL', 'Stretchmarks Reduction Treatment - Per 2.5 mL'], true)) {
+                            $servicePrice += $bookedPrice * ((int) $request->input("service_quantities.{$service->id}", 1) - 1);
+                        } elseif (in_array($service->name, ['Nail Art and Charms', 'BIAB Overlay', 'Hard Gel Overlay', 'Soft Gel Extensions', 'Removal Charges', 'Lash Refill', 'Warts Removal'], true)) {
+                            $servicePrice += (float) $request->input("manual_prices.{$service->id}", $bookedPrice) - $bookedPrice;
+                        }
+                    }
+                }
+            }
+
+            $discountType = $request->input('discount_type', 'none');
+            $discountValue = (float) $request->input('discount_value', 0);
+            $discountAmount = $discountType === 'percent'
+                ? $servicePrice * min(100, $discountValue) / 100
+                : ($discountType === 'fixed' ? min($servicePrice, $discountValue) : 0);
+            $pricingDetails = $appointment->participants->flatMap(fn ($participant) => $participant->services)
+                ->filter(fn ($service) => in_array($service->name, ['Botox', 'Sclerotherapy - Per mL', 'Stretchmarks Reduction Treatment - Per 2.5 mL', 'Nail Art and Charms', 'BIAB Overlay', 'Hard Gel Overlay', 'Soft Gel Extensions', 'Removal Charges', 'Lash Refill', 'Warts Removal'], true))
+                ->groupBy('id')->map(function ($lines) use ($request) {
+                    $service = $lines->first();
+                    $count = $lines->count();
+                    $unitPrice = (float) $service->pivot->price_at_booking;
+                    $quantity = in_array($service->name, ['Botox', 'Sclerotherapy - Per mL', 'Stretchmarks Reduction Treatment - Per 2.5 mL'], true)
+                        ? (int) $request->input("service_quantities.{$service->id}", 1)
+                        : 1;
+                    $linePrice = ! in_array($service->name, ['Botox', 'Sclerotherapy - Per mL', 'Stretchmarks Reduction Treatment - Per 2.5 mL'], true)
+                        ? (float) $request->input("manual_prices.{$service->id}", $unitPrice)
+                        : $unitPrice * $quantity;
+
+                    return ['name' => $service->name, 'quantity' => $quantity, 'unit_price' => $unitPrice, 'client_count' => $count, 'total' => $linePrice * $count];
+                })->values()->all();
+
             if (! $invoice) {
                 $invoice = Invoice::create([
                     'appointment_id' => $appointment->id,
                     'service_total' => $servicePrice,
-                    'grand_total' => $servicePrice,
+                    'discount_amount' => $discountAmount,
+                    'pricing_details' => $pricingDetails,
+                    'grand_total' => $servicePrice - $discountAmount,
                     'amount_paid' => 0,
                     'status' => 'unpaid',
                 ]);
             }
 
             $invoice = Invoice::whereKey($invoice->id)->lockForUpdate()->firstOrFail();
+            if ((float) $invoice->amount_paid <= 0) {
+                $invoice->service_total = $servicePrice;
+                $invoice->discount_amount = $discountAmount;
+                $invoice->pricing_details = $pricingDetails;
+                $invoice->grand_total = $servicePrice - $discountAmount + (float) $invoice->addOns()->selectRaw('COALESCE(SUM(quantity * unit_price), 0) as aggregate')->value('aggregate');
+                $invoice->save();
+            }
             $newAddOnTotal = 0;
             foreach ($request->input('add_ons', []) as $addOn) {
                 $item = $invoice->addOns()->create([
@@ -71,7 +120,7 @@ class AppointmentPaymentController extends Controller
             if ($newAddOnTotal > 0) {
                 $addOnTotal = (float) $invoice->addOns()
                     ->selectRaw('COALESCE(SUM(quantity * unit_price), 0) as aggregate')->value('aggregate');
-                $invoice->grand_total = (float) $invoice->service_total + $addOnTotal;
+                $invoice->grand_total = (float) $invoice->service_total - (float) $invoice->discount_amount + $addOnTotal;
                 $invoice->save();
             }
             $balance = $invoice->balance;

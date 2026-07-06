@@ -18,7 +18,7 @@ class AdminUserSeeder extends Seeder
 
         $password = Hash::make($defaultPassword ?: 'password123');
 
-        $adminIdentity = ['email' => env('SEED_ADMIN_EMAIL', 'admin@spa.com')];
+        $adminIdentity = ['email' => env('SEED_ADMIN_EMAIL', 'admin@martinis.com')];
         $adminData = [
             'name' => env('SEED_ADMIN_NAME', 'System Admin'),
             'password' => $password,
@@ -36,9 +36,9 @@ class AdminUserSeeder extends Seeder
         }
 
         User::updateOrCreate(
-            ['email' => 'manager@spa.com'],
+            ['email' => 'manager@martinis.com'],
             [
-                'name' => 'Spa Manager',
+                'name' => 'Manager',
                 'phone' => '09170000001',
                 'password' => $password,
                 'role' => 'management',
@@ -46,9 +46,9 @@ class AdminUserSeeder extends Seeder
         );
 
         User::updateOrCreate(
-            ['email' => 'staff1@spa.com'],
+            ['email' => 'staff1@martinis.com'],
             [
-                'name' => 'Alyssa Cruz',
+                'name' => 'Marian',
                 'phone' => '09170000002',
                 'password' => $password,
                 'role' => 'staff',
@@ -56,9 +56,9 @@ class AdminUserSeeder extends Seeder
         );
 
         User::updateOrCreate(
-            ['email' => 'staff2@spa.com'],
+            ['email' => 'staff2@martinis.com'],
             [
-                'name' => 'Mika Santos',
+                'name' => 'Tine',
                 'phone' => '09170000003',
                 'password' => $password,
                 'role' => 'staff',
@@ -66,10 +66,80 @@ class AdminUserSeeder extends Seeder
         );
 
         User::updateOrCreate(
-            ['email' => 'reception@spa.com'],
+            ['email' => 'staff3@martinis.com'],
+            [
+                'name' => 'Kristine',
+                'phone' => '09170000004',
+                'password' => $password,
+                'role' => 'staff',
+            ]
+        );
+
+        User::updateOrCreate(
+            ['email' => 'staff4@martinis.com'],
+            [
+                'name' => 'Joy',
+                'phone' => '09170000006',
+                'password' => $password,
+                'role' => 'staff',
+            ]
+        );
+
+        User::updateOrCreate(
+            ['email' => 'staff5@martinis.com'],
+            [
+                'name' => 'Japhine',
+                'phone' => '09170000007',
+                'password' => $password,
+                'role' => 'staff',
+            ]
+        );
+
+        User::updateOrCreate(
+            ['email' => 'staff6@martinis.com'],
+            [
+                'name' => 'Karla',
+                'phone' => '09170000008',
+                'password' => $password,
+                'role' => 'staff',
+            ]
+        );
+
+        User::updateOrCreate(
+            ['email' => 'staff7@martinis.com'],
+            [
+                'name' => 'Joanna',
+                'phone' => '09170000009',
+                'password' => $password,
+                'role' => 'staff',
+            ]
+        );
+
+        User::updateOrCreate(
+            ['email' => 'staff8@martinis.com'],
+            [
+                'name' => 'Donna',
+                'phone' => '09170000010',
+                'password' => $password,
+                'role' => 'staff',
+            ]
+        );
+
+        User::updateOrCreate(
+            ['email' => 'staff9@martinis.com'],
+            [
+                'name' => 'Apple',
+                'phone' => '09170000011',
+                'password' => $password,
+                'role' => 'staff',
+            ]
+        );
+
+        User::updateOrCreate(
+            ['email' => 'reception@martinis.com'],
             [
                 'name' => 'Reception Desk',
-                'phone' => '09170000004',
+                'phone' => '09170000005',
                 'password' => $password,
                 'role' => 'reception',
             ]

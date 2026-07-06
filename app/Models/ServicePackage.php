@@ -24,7 +24,7 @@ class ServicePackage extends Model
     {
         $reserved = $this->appointments()
             ->where('package_session_consumed', false)
-            ->whereNotIn('status', ['cancelled', 'completed'])
+            ->whereNotIn('status', ['cancelled', 'completed', 'rescheduled'])
             ->count();
 
         return max(0, $this->remaining_sessions - $reserved);

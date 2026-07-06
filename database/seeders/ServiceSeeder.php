@@ -23,6 +23,66 @@ class ServiceSeeder extends Seeder
             ['category' => 'Nail Services', 'name' => 'Removal Charges', 'price' => 150],
             ['category' => 'Nail Services', 'name' => 'Nail Art and Charms', 'price' => 0],
 
+            ['category' => 'Aesthetic Services', 'name' => 'Botox', 'price' => 180],
+            ['category' => 'Aesthetic Services', 'name' => 'Sclerotherapy - Per mL', 'price' => 2000],
+            ['category' => 'Aesthetic Services', 'name' => 'Stretchmarks Reduction Treatment - Per 2.5 mL', 'price' => 4000],
+
+            ['category' => 'Pico Diode Laser Hair Removal', 'name' => 'Pico Diode Laser - Upper Lip - Single Session', 'price' => 600],
+            ['category' => 'Pico Diode Laser Hair Removal', 'name' => 'Pico Diode Laser - Beard - Single Session', 'price' => 800],
+            ['category' => 'Pico Diode Laser Hair Removal', 'name' => 'Pico Diode Laser - Underarm - Single Session', 'price' => 950],
+            ['category' => 'Pico Diode Laser Hair Removal', 'name' => 'Pico Diode Laser - Half Arms - Single Session', 'price' => 800],
+            ['category' => 'Pico Diode Laser Hair Removal', 'name' => 'Pico Diode Laser - Full Arms - Single Session', 'price' => 1400],
+            ['category' => 'Pico Diode Laser Hair Removal', 'name' => 'Pico Diode Laser - Full Legs - Single Session', 'price' => 2400],
+            ['category' => 'Pico Diode Laser Hair Removal', 'name' => 'Pico Diode Laser - Half Legs - Single Session', 'price' => 1200],
+            ['category' => 'Pico Diode Laser Hair Removal', 'name' => 'Pico Diode Laser - Brazilian - Single Session', 'price' => 1500],
+            ['category' => 'Pico Diode Laser Hair Removal', 'name' => 'Pico Diode Laser - Upper Lip - 5 Sessions', 'price' => 3500],
+            ['category' => 'Pico Diode Laser Hair Removal', 'name' => 'Pico Diode Laser - Beard - 5 Sessions', 'price' => 3800],
+            ['category' => 'Pico Diode Laser Hair Removal', 'name' => 'Pico Diode Laser - Underarm - 5 Sessions', 'price' => 4500],
+            ['category' => 'Pico Diode Laser Hair Removal', 'name' => 'Pico Diode Laser - Half Arms - 5 Sessions', 'price' => 5500],
+            ['category' => 'Pico Diode Laser Hair Removal', 'name' => 'Pico Diode Laser - Full Arms - 5 Sessions', 'price' => 6000],
+            ['category' => 'Pico Diode Laser Hair Removal', 'name' => 'Pico Diode Laser - Full Legs - 5 Sessions', 'price' => 9000],
+            ['category' => 'Pico Diode Laser Hair Removal', 'name' => 'Pico Diode Laser - Half Legs - 5 Sessions', 'price' => 4500],
+            ['category' => 'Pico Diode Laser Hair Removal', 'name' => 'Pico Diode Laser - Brazilian - 5 Sessions', 'price' => 7000],
+            ['category' => 'Pico Diode Laser Hair Removal', 'name' => 'Pico Diode Laser - Upper Lip - 10 Sessions', 'price' => 4000],
+            ['category' => 'Pico Diode Laser Hair Removal', 'name' => 'Pico Diode Laser - Beard - 10 Sessions', 'price' => 7000],
+            ['category' => 'Pico Diode Laser Hair Removal', 'name' => 'Pico Diode Laser - Underarm - 10 Sessions', 'price' => 8000],
+            ['category' => 'Pico Diode Laser Hair Removal', 'name' => 'Pico Diode Laser - Half Arms - 10 Sessions', 'price' => 6000],
+            ['category' => 'Pico Diode Laser Hair Removal', 'name' => 'Pico Diode Laser - Full Arms - 10 Sessions', 'price' => 12000],
+            ['category' => 'Pico Diode Laser Hair Removal', 'name' => 'Pico Diode Laser - Full Legs - 10 Sessions', 'price' => 18000],
+            ['category' => 'Pico Diode Laser Hair Removal', 'name' => 'Pico Diode Laser - Half Legs - 10 Sessions', 'price' => 9000],
+            ['category' => 'Pico Diode Laser Hair Removal', 'name' => 'Pico Diode Laser - Brazilian - 10 Sessions', 'price' => 13500],
+
+            ['category' => 'Hyperpigmentation and Whitening', 'name' => 'Hyperpigmentation and Whitening - Face - Single Session', 'price' => 1500],
+            ['category' => 'Hyperpigmentation and Whitening', 'name' => 'Hyperpigmentation and Whitening - Face - 5 Sessions', 'price' => 7000],
+            ['category' => 'Hyperpigmentation and Whitening', 'name' => 'Hyperpigmentation and Whitening - Face - 10 Sessions', 'price' => 13500],
+            ['category' => 'Hyperpigmentation and Whitening', 'name' => 'Hyperpigmentation and Whitening - Under Arm - Single Session', 'price' => 1000],
+            ['category' => 'Hyperpigmentation and Whitening', 'name' => 'Hyperpigmentation and Whitening - Under Arm - 5 Sessions', 'price' => 4500],
+            ['category' => 'Hyperpigmentation and Whitening', 'name' => 'Hyperpigmentation and Whitening - Under Arm - 10 Sessions', 'price' => 8500],
+            ['category' => 'Hyperpigmentation and Whitening', 'name' => 'Hyperpigmentation and Whitening - Elbows - Single Session', 'price' => 1200],
+            ['category' => 'Hyperpigmentation and Whitening', 'name' => 'Hyperpigmentation and Whitening - Elbows - 5 Sessions', 'price' => 5500],
+            ['category' => 'Hyperpigmentation and Whitening', 'name' => 'Hyperpigmentation and Whitening - Elbows - 10 Sessions', 'price' => 10000],
+            ['category' => 'Hyperpigmentation and Whitening', 'name' => 'Hyperpigmentation and Whitening - Knees - Single Session', 'price' => 1200],
+            ['category' => 'Hyperpigmentation and Whitening', 'name' => 'Hyperpigmentation and Whitening - Knees - 5 Sessions', 'price' => 5500],
+            ['category' => 'Hyperpigmentation and Whitening', 'name' => 'Hyperpigmentation and Whitening - Knees - 10 Sessions', 'price' => 10000],
+            ['category' => 'Hyperpigmentation and Whitening', 'name' => 'Hyperpigmentation and Whitening - Bikini Line - Single Session', 'price' => 1800],
+            ['category' => 'Hyperpigmentation and Whitening', 'name' => 'Hyperpigmentation and Whitening - Bikini Line - 5 Sessions', 'price' => 8500],
+            ['category' => 'Hyperpigmentation and Whitening', 'name' => 'Hyperpigmentation and Whitening - Bikini Line - 10 Sessions', 'price' => 16000],
+            ['category' => 'Hyperpigmentation and Whitening', 'name' => 'Hyperpigmentation and Whitening - Neck - Single Session', 'price' => 1500],
+            ['category' => 'Hyperpigmentation and Whitening', 'name' => 'Hyperpigmentation and Whitening - Neck - 5 Sessions', 'price' => 7000],
+            ['category' => 'Hyperpigmentation and Whitening', 'name' => 'Hyperpigmentation and Whitening - Neck - 10 Sessions', 'price' => 13500],
+            ['category' => 'Hyperpigmentation and Whitening', 'name' => 'Hyperpigmentation and Whitening - Buttocks - Single Session', 'price' => 2200],
+            ['category' => 'Hyperpigmentation and Whitening', 'name' => 'Hyperpigmentation and Whitening - Buttocks - 5 Sessions', 'price' => 10500],
+            ['category' => 'Hyperpigmentation and Whitening', 'name' => 'Hyperpigmentation and Whitening - Buttocks - 10 Sessions', 'price' => 20000],
+            ['category' => 'Skin Rejuvenation and Tightening', 'name' => 'Skin Rejuvenation and Tightening - Face', 'price' => 1500],
+            ['category' => 'TCA Chemical Peel', 'name' => 'TCA Chemical Peel - Face', 'price' => 850],
+            ['category' => 'TCA Chemical Peel', 'name' => 'TCA Chemical Peel - Underarms (UA)', 'price' => 500],
+            ['category' => 'TCA Chemical Peel', 'name' => 'TCA Chemical Peel - Groin Area', 'price' => 1000],
+            ['category' => 'TCA Chemical Peel', 'name' => 'TCA Chemical Peel - Buttocks', 'price' => 1500],
+            ['category' => 'TCA Chemical Peel', 'name' => 'TCA Chemical Peel - Neck & Nape', 'price' => 1500],
+            ['category' => 'TCA Chemical Peel', 'name' => 'TCA Chemical Peel - Arms', 'price' => 2000],
+            ['category' => 'TCA Chemical Peel', 'name' => 'TCA Chemical Peel - Legs', 'price' => 3000],
+            ['category' => 'TCA Chemical Peel', 'name' => 'TCA Chemical Peel - Full Body', 'price' => 6500],
+
             ['category' => 'Lashes Services', 'name' => 'Lash Lift', 'price' => 350],
             ['category' => 'Lashes Services', 'name' => 'Lash Tint', 'price' => 400],
             ['category' => 'Lashes Services', 'name' => 'Upper Lash and Lower Lash Perm', 'price' => 600],
@@ -125,6 +185,18 @@ class ServiceSeeder extends Seeder
             ['category' => 'Massage Services', 'name' => 'Thai Stretch Massage - 1.5 Hours', 'price' => 900],
             ['category' => 'Massage Services', 'name' => 'Thai Stretch Massage - 2 Hours', 'price' => 1100],
             ['category' => 'Massage Services', 'name' => 'Kids Massage - 1 Hour', 'price' => 350],
+            ['category' => 'Massage Services', 'name' => 'Shiatsu Pressure Therapy - 1 Hour', 'price' => 800],
+            ['category' => 'Massage Services', 'name' => 'Shiatsu Pressure Therapy - 1.5 Hours', 'price' => 900],
+            ['category' => 'Massage Services', 'name' => 'Shiatsu Pressure Therapy - 2 Hours', 'price' => 1200],
+            ['category' => 'Massage Services', 'name' => 'Deep Tissue Release - 1 Hour', 'price' => 800],
+            ['category' => 'Massage Services', 'name' => 'Deep Tissue Release - 1.5 Hours', 'price' => 1000],
+            ['category' => 'Massage Services', 'name' => 'Deep Tissue Release - 2 Hours', 'price' => 1200],
+            ['category' => 'Massage Services', 'name' => 'Lymphatic Drainage Massage - 1 Hour', 'price' => 800],
+            ['category' => 'Massage Services', 'name' => 'Lymphatic Drainage Massage - 1.5 Hours', 'price' => 1000],
+            ['category' => 'Massage Services', 'name' => 'Lymphatic Drainage Massage - 2 Hours', 'price' => 1200],
+            ['category' => 'Massage Services', 'name' => 'Hawaiian Healing Massage - 1 Hour', 'price' => 800],
+            ['category' => 'Massage Services', 'name' => 'Hawaiian Healing Massage - 1.5 Hours', 'price' => 1000],
+            ['category' => 'Massage Services', 'name' => 'Hawaiian Healing Massage - 2 Hours', 'price' => 1200],
             ['category' => 'Massage Services', 'name' => 'Martinis Signature Massage - 1 Hour', 'price' => 1000],
             ['category' => 'Massage Services', 'name' => 'Martinis Signature Massage - 1.5 Hours', 'price' => 1300],
             ['category' => 'Massage Services', 'name' => 'Martinis Signature Massage - 2 Hours', 'price' => 1500],
@@ -135,7 +207,7 @@ class ServiceSeeder extends Seeder
             ['category' => 'Express Relief', 'name' => 'Feet & Legs', 'price' => 350],
             ['category' => 'Express Relief', 'name' => 'Head Massage', 'price' => 300],
             ['category' => 'Express Relief', 'name' => 'Foot Massage', 'price' => 300],
-            ['category' => 'Express Relief', 'name' => 'Foot Reflex Dagdagay', 'price' => 450],
+            ['category' => 'Express Relief', 'name' => 'Foot Reflex (Dagdagay)', 'price' => 450],
 
             ['category' => 'Beauty Drip', 'name' => 'Relumins IV Push - Single Session', 'price' => 1500],
             ['category' => 'Beauty Drip', 'name' => 'Relumins IV Push - 5 Sessions', 'price' => 6900],
@@ -150,29 +222,53 @@ class ServiceSeeder extends Seeder
         ];
 
         foreach ($services as $service) {
-            $seededService = Service::withTrashed()->updateOrCreate(
+            Service::withTrashed()->firstOrCreate(
                 ['name' => $service['name']],
                 [
                     'category' => $service['category'],
                     'price' => $service['price'],
                     'duration' => $this->durationFromName($service['name']),
                     'session_count' => $this->sessionsFromName($service['name']),
-                    'description' => $service['price'] == 0
-                        ? 'Final price depends on the selected design or add-ons.'
-                        : null,
+                    'description' => $this->descriptionFor($service['name'], $service['price']),
                     'requires_consent' => $this->requiresConsent($service['category'], $service['name']),
                     'is_active' => true,
                 ]
             );
 
-            if ($seededService->trashed()) {
-                $seededService->restore();
-            }
         }
+    }
+
+    private function descriptionFor(string $name, float|int $price): ?string
+    {
+        if ($name === 'Botox') {
+            return 'Starts at PHP 180 per unit. Treatment areas include forehead lines, frown lines, crow\'s feet, Jawtox, Sweatox (underarms), bunny lines, Tinkerbell nose lift, gummy smile, lip lift, chin dimpling, platysmal bands, and Traptox. Units are customized based on individual needs and the treatment area. Final recommendations and pricing are provided during consultation.';
+        }
+
+        if ($name === 'Sclerotherapy - Per mL') {
+            return 'Vein refinement treatment. PHP 2,000 per mL. Final assessment, dosage, and treatment plan are provided during consultation.';
+        }
+
+        if ($name === 'Stretchmarks Reduction Treatment - Per 2.5 mL') {
+            return 'PHP 4,000 per 2.5 mL. Treatment areas include the abdomen, underarms, thighs, arms, tiger lines, inner thighs, and breast area. The amount used varies per client; final assessment and treatment plan are provided during consultation.';
+        }
+
+        if (in_array($name, ['BIAB Overlay', 'Hard Gel Overlay', 'Soft Gel Extensions', 'Lash Refill', 'Warts Removal'], true)) {
+            return 'Starting price. Final price may vary and will be confirmed at payment.';
+        }
+
+        if ($name === 'Removal Charges') {
+            return 'Starts at PHP 150. Applicable to Gel Polish, Soft Gel Extensions, Hard Gel Extensions, BIAB Overlay, and Hard Gel Overlay. Removal of previous Martinis & Manicures work receives 50% off the removal fee.';
+        }
+
+        return $price == 0 ? 'Final price depends on the selected design or add-ons.' : null;
     }
 
     private function durationFromName(string $name): ?int
     {
+        if (in_array($name, ['Back Massage', 'Hands & Arm Relief', 'Arms & Hand', 'Feet & Legs', 'Head Massage', 'Foot Massage', 'Foot Reflex (Dagdagay)'], true)) {
+            return 30;
+        }
+
         if (preg_match('/(\d+)[- ]Min(?:ute)?/i', $name, $matches)) {
             return (int) $matches[1];
         }
@@ -186,11 +282,11 @@ class ServiceSeeder extends Seeder
 
     private function requiresConsent(string $category, string $name): bool
     {
-        if (in_array($category, ['Beauty Drip', 'Body Contouring', 'Body Bleaching'], true)) {
+        if (in_array($category, ['Beauty Drip', 'Body Contouring', 'Body Bleaching', 'Pico Diode Laser Hair Removal', 'Hyperpigmentation and Whitening', 'Skin Rejuvenation and Tightening', 'TCA Chemical Peel'], true)) {
             return true;
         }
 
-        return in_array($name, ['Microneedling Face', 'Warts Removal'], true);
+        return in_array($name, ['Microneedling Face', 'Warts Removal', 'Botox', 'Sclerotherapy - Per mL', 'Stretchmarks Reduction Treatment - Per 2.5 mL'], true);
     }
 
     private function sessionsFromName(string $name): int

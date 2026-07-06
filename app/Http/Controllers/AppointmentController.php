@@ -299,6 +299,17 @@ class AppointmentController extends Controller
                     ?? $appointment->servicePackage?->total_price
                     ?? $appointment->price_at_booking
                     ?? 0),
+                'pricing_services' => $appointment->participants->flatMap(fn ($participant) => $participant->services)
+                    ->filter(fn ($service) => in_array($service->name, ['Botox', 'Sclerotherapy - Per mL', 'Stretchmarks Reduction Treatment - Per 2.5 mL', 'Nail Art and Charms', 'BIAB Overlay', 'Hard Gel Overlay', 'Soft Gel Extensions', 'Removal Charges', 'Lash Refill', 'Warts Removal'], true))
+                    ->groupBy('id')->map(function ($lines) {
+                        $service = $lines->first();
+                        return [
+                            'id' => $service->id,
+                            'name' => $service->name,
+                            'unit_price' => (float) $service->pivot->price_at_booking,
+                            'count' => $lines->count(),
+                        ];
+                    })->values(),
                 'package' => $appointment->servicePackage ? [
                     'id' => $appointment->servicePackage->id,
                     'total_sessions' => $appointment->servicePackage->total_sessions,
@@ -308,7 +319,7 @@ class AppointmentController extends Controller
                     'status' => $appointment->servicePackage->status,
                     'can_schedule_next' => $appointment->servicePackage->status === 'active'
                         && $appointment->servicePackage->available_sessions > 0
-                        && ! $appointment->servicePackage->appointments->contains(fn ($session) => ! in_array($session->status, ['completed', 'cancelled'], true)),
+                        && ! $appointment->servicePackage->appointments->contains(fn ($session) => ! in_array($session->status, ['completed', 'cancelled', 'rescheduled'], true)),
                     'sessions' => $appointment->servicePackage->appointments->sortBy(fn ($session) => $session->date.' '.$session->time)->map(fn ($session) => [
                         'id' => $session->id,
                         'date' => $session->date,
@@ -351,7 +362,7 @@ class AppointmentController extends Controller
                 }
 
                 if ($package->appointments()
-                    ->whereNotIn('status', ['completed', 'cancelled'])
+                    ->whereNotIn('status', ['completed', 'cancelled', 'rescheduled'])
                     ->exists()) {
                     throw new \RuntimeException('PACKAGE_SESSION_STILL_ACTIVE');
                 }

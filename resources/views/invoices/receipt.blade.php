@@ -242,17 +242,26 @@ thead td {
     @elseif($invoice->appointment->participants->isNotEmpty())
         @foreach($invoice->appointment->participants as $participant)
             @foreach($participant->services as $service)
+            @php($pricingDetail = collect($invoice->pricing_details ?? [])->firstWhere('name', $service->name))
+            @php($displayPrice = $pricingDetail ? ((float) $pricingDetail['total'] / max(1, (int) ($pricingDetail['client_count'] ?? 1))) : (float) $service->pivot->price_at_booking)
+            @if($pricingDetail && $service->name === 'Botox')
+            <div class="row muted">
+                <span>Botox units used</span>
+                <span>{{ $pricingDetail['quantity'] }} &times; PHP {{ number_format($pricingDetail['unit_price'], 2) }}</span>
+            </div>
+            @endif
             <div class="row">
                 <span>{{ $service->name }}@if($invoice->appointment->party_size > 1) <span class="muted">— {{ $participant->display_name }}</span>@endif</span>
-                <span>PHP {{ number_format((float) $service->pivot->price_at_booking, 2) }}</span>
+                <span>PHP {{ number_format($displayPrice, 2) }}</span>
             </div>
             @endforeach
         @endforeach
     @else
         @foreach($invoice->appointment->services as $service)
+        @php($pricingDetail = collect($invoice->pricing_details ?? [])->firstWhere('name', $service->name))
         <div class="row">
-            <span>{{ $service->name }}</span>
-            <span>PHP {{ number_format((float) $service->pivot->price_at_booking * max(1, (int) $invoice->appointment->party_size), 2) }}</span>
+            <span>{{ $service->name }}@if($pricingDetail && $service->name === 'Botox') &times; {{ $pricingDetail['quantity'] }} unit{{ $pricingDetail['quantity'] === 1 ? '' : 's' }} <span class="muted">@ PHP {{ number_format($pricingDetail['unit_price'], 2) }}</span>@endif</span>
+            <span>PHP {{ number_format($pricingDetail['total'] ?? ((float) $service->pivot->price_at_booking * max(1, (int) $invoice->appointment->party_size)), 2) }}</span>
         </div>
         @endforeach
     @endif
@@ -282,6 +291,12 @@ thead td {
             <span>Service subtotal</span>
             <span>PHP {{ number_format($invoice->service_total, 2) }}</span>
         </div>
+        @if((float) $invoice->discount_amount > 0)
+        <div class="row">
+            <span>Discount</span>
+            <span>- PHP {{ number_format($invoice->discount_amount, 2) }}</span>
+        </div>
+        @endif
 
         <div class="row total-row">
             <span>Grand Total</span>

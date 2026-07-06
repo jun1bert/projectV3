@@ -712,6 +712,39 @@ it('links package appointments and consumes sessions only when completed', funct
         ->and($package->remaining_sessions)->toBe(3);
 });
 
+it('does not count a rescheduled package appointment as a consumed or reserved session', function () {
+    $service = systemService(['name' => 'Rescheduled Package', 'price' => 3000, 'session_count' => 3]);
+    $client = \App\Models\Client::create([
+        'full_name' => 'Rescheduled Package Client',
+        'contact_number' => '09176661111',
+    ]);
+    $package = \App\Models\ServicePackage::create([
+        'client_id' => $client->id,
+        'service_id' => $service->id,
+        'total_sessions' => 3,
+        'used_sessions' => 0,
+        'total_price' => 3000,
+        'status' => 'active',
+    ]);
+
+    Appointment::create([
+        'full_name' => $client->full_name,
+        'contact_number' => $client->contact_number,
+        'client_id' => $client->id,
+        'service_id' => $service->id,
+        'service_package_id' => $package->id,
+        'price_at_booking' => 0,
+        'date' => now()->addDay()->toDateString(),
+        'time' => '09:00',
+        'status' => 'rescheduled',
+        'booking_type' => 'rescheduled',
+    ]);
+
+    expect($package->fresh()->used_sessions)->toBe(0)
+        ->and($package->remaining_sessions)->toBe(3)
+        ->and($package->available_sessions)->toBe(3);
+});
+
 it('lets reception schedule the next package session without duplicate dates or extra charges', function () {
     $service = systemService(['name' => 'Three Session Plan', 'price' => 3000, 'session_count' => 3]);
     $reception = systemUser('reception');
@@ -791,12 +824,14 @@ it('accepts partial payments and then the full remaining balance', function () {
         ->and($invoice->payments()->count())->toBe(1);
 
     $this->actingAs($reception)->postJson(route('appointments.payment.store', $appointment->id), [
-        'method' => 'gcash',
+        'method' => 'card',
         'payment_type' => 'full',
     ])->assertOk()->assertJson(['status' => 'paid', 'balance' => 0]);
 
     expect((float) $invoice->fresh()->amount_paid)->toBe(1000.0)
-        ->and($invoice->payments()->count())->toBe(2);
+        ->and($invoice->fresh()->payment_method)->toBe('card')
+        ->and($invoice->payments()->count())->toBe(2)
+        ->and($invoice->payments()->latest('id')->first()->payment_method)->toBe('card');
 });
 
 it('allows management to view reports and customer service history', function () {
