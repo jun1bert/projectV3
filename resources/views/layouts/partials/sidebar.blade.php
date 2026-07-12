@@ -28,6 +28,12 @@
             'roles' => ['admin', 'management'],
         ],
         [
+            'label' => 'Memberships',
+            'href' => route('memberships.index'),
+            'active' => request()->routeIs('memberships.*'),
+            'roles' => ['admin', 'management', 'reception'],
+        ],
+        [
             'label' => 'Staff',
             'href' => route('staff.index'),
             'active' => request()->routeIs('staff.*'),

@@ -235,11 +235,20 @@
                     data-status="{{ $appointment->status }}"
                     data-price="{{ $appointment->services_total }}">
                     <td class="px-5 py-4 align-top">
-                        <p class="font-semibold text-[var(--ink)]">{{ $appointment->full_name }}</p>
-                        <p class="mt-1 text-xs text-[var(--muted)]">{{ $appointment->contact_number }}</p>
-                        @if($appointment->email)
-                        <p class="mt-1 text-xs text-[var(--muted)]">{{ $appointment->email }}</p>
-                        @endif
+                        <div class="flex items-start gap-3">
+                            @if($appointment->client?->photo_url)
+                            <img src="{{ $appointment->client->photo_url }}" alt="{{ $appointment->full_name }}" class="h-11 w-11 rounded-full object-cover ring-2 ring-[rgba(164,141,120,.2)]">
+                            @else
+                            <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[rgba(164,141,120,.14)] text-sm font-bold text-[var(--desert-rock)]">{{ strtoupper(mb_substr($appointment->full_name, 0, 1)) }}</span>
+                            @endif
+                            <span class="min-w-0">
+                                <p class="font-semibold text-[var(--ink)]">{{ $appointment->full_name }}</p>
+                                <p class="mt-1 text-xs text-[var(--muted)]">{{ $appointment->contact_number }}</p>
+                                @if($appointment->email)
+                                <p class="mt-1 text-xs text-[var(--muted)]">{{ $appointment->email }}</p>
+                                @endif
+                            </span>
+                        </div>
                     </td>
 
                     <td class="px-5 py-4 align-top">
@@ -356,11 +365,20 @@
             <div class="border-b border-[rgba(164,141,120,.14)] bg-[rgba(230,218,200,.2)] p-4">
                 <div class="flex items-start justify-between gap-3">
                     <div class="min-w-0">
-                        <h3 class="truncate text-base font-semibold text-[var(--ink)]">{{ $appointment->full_name }}</h3>
-                        <p class="mt-1 text-xs text-[var(--muted)]">{{ $appointment->contact_number }}</p>
-                        @if($appointment->email)
-                        <p class="mt-1 truncate text-xs text-[var(--muted)]">{{ $appointment->email }}</p>
-                        @endif
+                        <div class="flex items-center gap-3">
+                            @if($appointment->client?->photo_url)
+                            <img src="{{ $appointment->client->photo_url }}" alt="{{ $appointment->full_name }}" class="h-11 w-11 rounded-full object-cover ring-2 ring-[rgba(164,141,120,.2)]">
+                            @else
+                            <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[rgba(164,141,120,.14)] text-sm font-bold text-[var(--desert-rock)]">{{ strtoupper(mb_substr($appointment->full_name, 0, 1)) }}</span>
+                            @endif
+                            <span class="min-w-0">
+                                <h3 class="truncate text-base font-semibold text-[var(--ink)]">{{ $appointment->full_name }}</h3>
+                                <p class="mt-1 text-xs text-[var(--muted)]">{{ $appointment->contact_number }}</p>
+                                @if($appointment->email)
+                                <p class="mt-1 truncate text-xs text-[var(--muted)]">{{ $appointment->email }}</p>
+                                @endif
+                            </span>
+                        </div>
                     </div>
 
                     <div class="flex shrink-0 flex-col items-end gap-1">
@@ -943,6 +961,10 @@
                         <span>Existing add-ons</span>
                         <span id="pm_existing_add_ons" class="font-semibold text-[var(--ink)]">PHP 0.00</span>
                     </div>
+                    <div id="pm_membership_row" class="mt-2 hidden justify-between gap-4 rounded-lg bg-emerald-50 px-3 py-2 text-emerald-800">
+                        <span id="pm_membership_name" class="font-semibold">Membership</span>
+                        <span id="pm_membership_discount" class="font-semibold"></span>
+                    </div>
                     <div class="mt-3 flex justify-between gap-4 border-t border-[rgba(164,141,120,.18)] pt-3">
                         <span class="font-semibold text-[var(--ink)]">Total</span>
                         <span id="pm_total" class="font-bold text-[var(--desert-rock)]">PHP 0.00</span>
@@ -1296,8 +1318,13 @@ async function searchPreviousClients(search) {
             button.type = 'button';
             button.className = 'block w-full rounded-lg px-3 py-2.5 text-left transition hover:bg-[rgba(230,218,200,.45)]';
             button.innerHTML = `
-                <span class="block text-sm font-semibold text-[var(--ink)]">${escapeHtml(client.full_name)}</span>
-                <span class="mt-0.5 block text-xs text-[var(--muted)]">${escapeHtml(client.contact_number)}${client.email ? ` · ${escapeHtml(client.email)}` : ''} · ${client.appointments_count} visit${client.appointments_count === 1 ? '' : 's'}</span>`;
+                <span class="flex items-center gap-3">
+                    ${client.photo_url ? `<img src="${escapeHtml(client.photo_url)}" alt="" class="h-10 w-10 rounded-full object-cover">` : `<span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[rgba(164,141,120,.14)] text-xs font-bold text-[var(--desert-rock)]">${escapeHtml(client.full_name.slice(0, 1).toUpperCase())}</span>`}
+                    <span class="min-w-0">
+                        <span class="block text-sm font-semibold text-[var(--ink)]">${escapeHtml(client.full_name)}</span>
+                        <span class="mt-0.5 block text-xs text-[var(--muted)]">${escapeHtml(client.contact_number)}${client.email ? ` · ${escapeHtml(client.email)}` : ''} · ${client.appointments_count} visit${client.appointments_count === 1 ? '' : 's'}</span>
+                    </span>
+                </span>`;
             button.addEventListener('click', () => selectExistingClient(client));
             walkInClientSuggestions.appendChild(button);
         });
@@ -1454,8 +1481,17 @@ document.addEventListener('click', (event) => {
     document.getElementById('paymentVariablePricing').innerHTML = (appointment.pricing_services || []).map(service => ['Botox', 'Sclerotherapy - Per mL', 'Stretchmarks Reduction Treatment - Per 2.5 mL'].includes(service.name)
         ? `<div class="rounded-xl border p-3"><label class="text-xs font-semibold">${escapeHtml(service.name)} quantity (${money(service.unit_price)} each)</label><p class="mt-1 text-[11px] text-[var(--muted)]">${service.name === 'Botox' ? 'Enter the number of units used.' : service.name === 'Sclerotherapy - Per mL' ? 'Enter the number of mL used.' : 'Enter the number of 2.5 mL doses used.'}</p><input type="number" name="service_quantities[${service.id}]" min="1" max="1000" value="1" class="theme-field mt-2 w-full px-3 py-2.5" required></div>`
         : `<div class="rounded-xl border p-3"><label class="text-xs font-semibold">${escapeHtml(service.name)} final price</label><p class="mt-1 text-[11px] text-[var(--muted)]">Starting price: ${money(service.unit_price)}. Enter the confirmed price${service.name === 'Removal Charges' ? '; use PHP 75 for the 50% previous-work removal rate' : ''}.</p><input type="number" name="manual_prices[${service.id}]" min="0" step="0.01" value="${Number(service.unit_price).toFixed(2)}" class="theme-field mt-2 w-full px-3 py-2.5" required></div>`).join('');
-    document.getElementById('payment_discount_type').value = 'none';
-    document.getElementById('payment_discount_value').value = '0';
+    const membership = appointment.membership || null;
+    document.getElementById('payment_discount_type').value = membership?.discount_type || 'none';
+    document.getElementById('payment_discount_value').value = membership ? Number(membership.discount_value || 0).toFixed(2) : '0';
+    document.getElementById('pm_membership_row').classList.toggle('hidden', !membership);
+    document.getElementById('pm_membership_row').classList.toggle('flex', Boolean(membership));
+    if (membership) {
+        document.getElementById('pm_membership_name').textContent = `${membership.name} (${membership.starts_at} to ${membership.expires_at})`;
+        document.getElementById('pm_membership_discount').textContent = membership.discount_type === 'percent'
+            ? `${Number(membership.discount_value).toFixed(2)}% off`
+            : `${money(Number(membership.discount_value))} off`;
+    }
     currentServicePrice = Number(appointment.billing_service_total || appointment.billing_total || 0);
     document.getElementById('payment_appointment_id').value = appointment.id;
     calculatePaymentTotal(appointment.billing_total, appointment.billing_paid, appointment.billing_balance);

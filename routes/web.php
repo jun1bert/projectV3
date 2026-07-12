@@ -5,6 +5,7 @@ use App\Http\Controllers\AppointmentPaymentController;
 use App\Http\Controllers\CustomerBookingController;
 use App\Http\Controllers\GalleryController;
 use App\Http\Controllers\InvoiceController;
+use App\Http\Controllers\MembershipController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ServiceController;
@@ -119,6 +120,39 @@ Route::middleware(['auth', 'role:admin,management'])->group(function () {
 
     Route::delete('/staff/{id}', [StaffController::class, 'destroy'])
         ->name('staff.destroy');
+});
+
+/*
+|--------------------------------------------------------------------------
+| MEMBERSHIPS
+|--------------------------------------------------------------------------
+*/
+Route::middleware(['auth', 'role:admin,management,reception'])->group(function () {
+    Route::get('/memberships', [MembershipController::class, 'index'])
+        ->name('memberships.index');
+
+    Route::post('/memberships/enroll', [MembershipController::class, 'enroll'])
+        ->name('memberships.enroll');
+
+    Route::put('/memberships/{membership}', [MembershipController::class, 'updateMembership'])
+        ->name('memberships.update');
+
+    Route::patch('/memberships/{membership}/cancel', [MembershipController::class, 'cancel'])
+        ->name('memberships.cancel');
+
+    Route::post('/clients/{client}/photo', [MembershipController::class, 'updateClientPhoto'])
+        ->name('clients.photo.update');
+
+    Route::delete('/clients/{client}/photo', [MembershipController::class, 'removeClientPhoto'])
+        ->name('clients.photo.destroy');
+});
+
+Route::middleware(['auth', 'role:admin,management'])->group(function () {
+    Route::post('/memberships/plans', [MembershipController::class, 'storePlan'])
+        ->name('memberships.plans.store');
+
+    Route::put('/memberships/plans/{plan}', [MembershipController::class, 'updatePlan'])
+        ->name('memberships.plans.update');
 });
 
 /*

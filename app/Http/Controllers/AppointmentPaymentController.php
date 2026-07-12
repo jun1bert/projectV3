@@ -34,7 +34,7 @@ class AppointmentPaymentController extends Controller
         ]);
 
         return DB::transaction(function () use ($request, $id) {
-            $appointment = Appointment::with(['service', 'services', 'participants.services', 'participants.payments', 'servicePackage', 'assignedStaffMembers'])
+            $appointment = Appointment::with(['client.activeMembership.plan', 'service', 'services', 'participants.services', 'participants.payments', 'servicePackage', 'assignedStaffMembers'])
                 ->lockForUpdate()
                 ->findOrFail($id);
 
@@ -67,8 +67,13 @@ class AppointmentPaymentController extends Controller
                 }
             }
 
+            $membership = $appointment->client?->activeMembership;
             $discountType = $request->input('discount_type', 'none');
             $discountValue = (float) $request->input('discount_value', 0);
+            if ($membership && $discountType === 'none' && $discountValue <= 0) {
+                $discountType = $membership->plan->discount_type;
+                $discountValue = (float) $membership->plan->discount_value;
+            }
             $discountAmount = $discountType === 'percent'
                 ? $servicePrice * min(100, $discountValue) / 100
                 : ($discountType === 'fixed' ? min($servicePrice, $discountValue) : 0);
@@ -87,6 +92,15 @@ class AppointmentPaymentController extends Controller
 
                     return ['name' => $service->name, 'quantity' => $quantity, 'unit_price' => $unitPrice, 'client_count' => $count, 'total' => $linePrice * $count];
                 })->values()->all();
+            if ($membership && $discountAmount > 0) {
+                $pricingDetails[] = [
+                    'name' => 'Membership discount: '.$membership->plan->name,
+                    'discount_type' => $discountType,
+                    'discount_value' => $discountValue,
+                    'discount_amount' => $discountAmount,
+                    'membership_id' => $membership->id,
+                ];
+            }
 
             if (! $invoice) {
                 $invoice = Invoice::create([

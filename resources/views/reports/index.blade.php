@@ -200,7 +200,16 @@
                 <tbody class="divide-y divide-[var(--soft-sandstone)]/30">
                     @forelse($clientRows as $client)
                     <tr>
-                        <td class="px-5 py-3.5 text-[var(--ink)]">{{ $client['name'] }}</td>
+                        <td class="px-5 py-3.5 text-[var(--ink)]">
+                            <div class="flex items-center gap-3">
+                                @if($client['photo_url'] ?? null)
+                                <img src="{{ $client['photo_url'] }}" alt="{{ $client['name'] }}" class="h-10 w-10 rounded-full object-cover">
+                                @else
+                                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[rgba(164,141,120,.14)] text-xs font-bold text-[var(--desert-rock)]">{{ strtoupper(mb_substr($client['name'], 0, 1)) }}</span>
+                                @endif
+                                <span>{{ $client['name'] }}</span>
+                            </div>
+                        </td>
                         <td class="px-5 py-3.5 text-[var(--muted)]">{{ $client['contact'] }}</td>
                         <td class="px-5 py-3.5 text-[var(--muted)]">{{ $client['email'] ?? 'N/A' }}</td>
                         <td class="px-5 py-3.5 text-right text-[var(--ink)]">{{ $client['visits'] }}</td>
@@ -217,7 +226,7 @@
         </div>
         <div class="divide-y divide-[rgba(121,94,73,.18)] md:hidden">
             @forelse($clientRows as $client)
-            <article class="p-4"><div class="flex items-start justify-between gap-3"><div><p class="font-semibold text-[var(--ink)]">{{ $client['name'] }}</p><p class="mt-1 text-xs text-[var(--muted)]">{{ $client['contact'] }}{{ $client['email'] ? ' · '.$client['email'] : '' }}</p></div><strong class="shrink-0 text-sm text-[var(--desert-rock)]">&#8369;{{ number_format($client['total_spent'], 2) }}</strong></div><div class="mt-3 grid grid-cols-2 gap-2 text-xs"><div class="rounded-lg bg-[var(--creamed-oat)]/55 p-2"><span class="text-[var(--muted)]">Visits</span><strong class="ml-1 text-[var(--ink)]">{{ $client['visits'] }}</strong></div><div class="rounded-lg bg-[var(--creamed-oat)]/55 p-2"><span class="text-[var(--muted)]">Last visit</span><strong class="ml-1 text-[var(--ink)]">{{ $client['last_visit'] ?? 'N/A' }}</strong></div></div></article>
+            <article class="p-4"><div class="flex items-start justify-between gap-3"><div class="flex items-center gap-3">@if($client['photo_url'] ?? null)<img src="{{ $client['photo_url'] }}" alt="{{ $client['name'] }}" class="h-11 w-11 rounded-full object-cover">@else<span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[rgba(164,141,120,.14)] text-sm font-bold text-[var(--desert-rock)]">{{ strtoupper(mb_substr($client['name'], 0, 1)) }}</span>@endif<div><p class="font-semibold text-[var(--ink)]">{{ $client['name'] }}</p><p class="mt-1 text-xs text-[var(--muted)]">{{ $client['contact'] }}{{ $client['email'] ? ' · '.$client['email'] : '' }}</p></div></div><strong class="shrink-0 text-sm text-[var(--desert-rock)]">&#8369;{{ number_format($client['total_spent'], 2) }}</strong></div><div class="mt-3 grid grid-cols-2 gap-2 text-xs"><div class="rounded-lg bg-[var(--creamed-oat)]/55 p-2"><span class="text-[var(--muted)]">Visits</span><strong class="ml-1 text-[var(--ink)]">{{ $client['visits'] }}</strong></div><div class="rounded-lg bg-[var(--creamed-oat)]/55 p-2"><span class="text-[var(--muted)]">Last visit</span><strong class="ml-1 text-[var(--ink)]">{{ $client['last_visit'] ?? 'N/A' }}</strong></div></div></article>
             @empty
             <p class="p-8 text-center text-sm text-[var(--muted)]">No client data for this period.</p>
             @endforelse

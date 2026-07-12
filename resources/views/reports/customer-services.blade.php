@@ -108,20 +108,38 @@
         @forelse($customers as $customer)
         <article class="theme-card overflow-hidden rounded-2xl">
             <div class="flex flex-col gap-3 border-b border-[rgba(164,141,120,.16)] p-5 md:flex-row md:items-center md:justify-between">
-                <div>
-                    <h3 class="text-lg font-semibold text-[var(--ink)]">{{ $customer['name'] }}</h3>
-                    @if($customer['visits'] > 1)
-                    <span class="mt-2 inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">Returning client</span>
+                <div class="flex items-start gap-4">
+                    @if($customer['photo_url'] ?? null)
+                    <img src="{{ $customer['photo_url'] }}" alt="{{ $customer['name'] }}" class="h-16 w-16 rounded-full object-cover ring-2 ring-[rgba(164,141,120,.22)]">
+                    @else
+                    <span class="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[rgba(164,141,120,.16)] text-xl font-bold text-[var(--desert-rock)]">{{ strtoupper(mb_substr($customer['name'], 0, 1)) }}</span>
                     @endif
-                    <p class="mt-1 text-sm text-[var(--muted)]">{{ $customer['contact'] }}</p>
-                    @if($customer['email'])
-                    <p class="mt-1 text-sm text-[var(--muted)]">{{ $customer['email'] }}</p>
-                    @endif
-                    <button type="button"
-                            class="muted-button mt-3 rounded-xl px-3 py-2 text-xs font-semibold transition"
-                            onclick="openTransactionsModal({{ $loop->index }})">
-                        Show Transactions
-                    </button>
+                    <div>
+                        <h3 class="text-lg font-semibold text-[var(--ink)]">{{ $customer['name'] }}</h3>
+                        <div class="mt-2 flex flex-wrap gap-2">
+                            @if($customer['visits'] > 1)
+                            <span class="inline-flex rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">Returning client</span>
+                            @endif
+                            @if($customer['membership'] ?? null)
+                            <span class="inline-flex rounded-full bg-violet-50 px-2.5 py-1 text-xs font-semibold text-violet-700 ring-1 ring-violet-200">
+                                {{ $customer['membership']['name'] }} ·
+                                {{ $customer['membership']['discount_type'] === 'percent' ? rtrim(rtrim(number_format($customer['membership']['discount_value'], 2), '0'), '.').'%' : 'PHP '.number_format($customer['membership']['discount_value'], 2) }} off
+                            </span>
+                            @endif
+                        </div>
+                        <p class="mt-1 text-sm text-[var(--muted)]">{{ $customer['contact'] }}</p>
+                        @if($customer['email'])
+                        <p class="mt-1 text-sm text-[var(--muted)]">{{ $customer['email'] }}</p>
+                        @endif
+                        @if($customer['membership'] ?? null)
+                        <p class="mt-1 text-xs text-[var(--muted)]">Membership valid {{ $customer['membership']['starts_at'] }} to {{ $customer['membership']['expires_at'] }}</p>
+                        @endif
+                        <button type="button"
+                                class="muted-button mt-3 rounded-xl px-3 py-2 text-xs font-semibold transition"
+                                onclick="openTransactionsModal({{ $loop->index }})">
+                            Show Transactions
+                        </button>
+                    </div>
                 </div>
 
                 <div class="grid grid-cols-3 gap-2 text-center text-xs sm:min-w-[360px]">
@@ -279,7 +297,10 @@ function openTransactionsModal(index) {
 
     document.getElementById('transactionsCustomerName').textContent = customer.name;
     const customerEmail = customer.email ? ` - ${customer.email}` : '';
-    document.getElementById('transactionsCustomerMeta').textContent = `${customer.contact}${customerEmail} - ${customer.transactions.length} transaction${customer.transactions.length === 1 ? '' : 's'}`;
+    const membershipMeta = customer.membership
+        ? ` - ${customer.membership.name} membership (${customer.membership.starts_at} to ${customer.membership.expires_at})`
+        : '';
+    document.getElementById('transactionsCustomerMeta').textContent = `${customer.contact}${customerEmail}${membershipMeta} - ${customer.transactions.length} transaction${customer.transactions.length === 1 ? '' : 's'}`;
     document.getElementById('transactionsTotalCount').textContent = customer.transactions.length;
     document.getElementById('transactionsTotalSpent').textContent = formatMoney(customer.total_spent);
     document.getElementById('transactionsLastVisit').textContent = customer.last_visit || 'N/A';

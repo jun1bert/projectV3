@@ -292,8 +292,9 @@ thead td {
             <span>PHP {{ number_format($invoice->service_total, 2) }}</span>
         </div>
         @if((float) $invoice->discount_amount > 0)
+        @php($membershipDiscount = collect($invoice->pricing_details ?? [])->first(fn ($detail) => isset($detail['membership_id'])))
         <div class="row">
-            <span>Discount</span>
+            <span>{{ $membershipDiscount['name'] ?? 'Discount' }}</span>
             <span>- PHP {{ number_format($invoice->discount_amount, 2) }}</span>
         </div>
         @endif

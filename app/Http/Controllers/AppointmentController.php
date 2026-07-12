@@ -179,7 +179,7 @@ class AppointmentController extends Controller
         ];
 
         $appointments = $baseQuery
-            ->with(['service', 'services.consentTemplate', 'participants.services.consentTemplate', 'participants.serviceAssignments.staff', 'participants.payments', 'serviceAssignments.staff', 'servicePackage.appointments', 'assignedStaffMembers', 'invoice.payments', 'consentForm', 'consentForms.participant', 'consentForms.template'])
+            ->with(['client.activeMembership.plan', 'service', 'services.consentTemplate', 'participants.services.consentTemplate', 'participants.serviceAssignments.staff', 'participants.payments', 'serviceAssignments.staff', 'servicePackage.appointments', 'assignedStaffMembers', 'invoice.payments', 'consentForm', 'consentForms.participant', 'consentForms.template'])
             ->when($workflow === 'today', fn ($query) => $query->whereDate('date', today())->where('status', '!=', 'cancelled'))
             ->when($workflow === 'pending', fn ($query) => $query->where('status', 'pending'))
             ->when($workflow === 'confirmed', fn ($query) => $query->whereIn('status', ['confirmed', 'in_progress']))
@@ -239,7 +239,15 @@ class AppointmentController extends Controller
                 'full_name' => $appointment->full_name,
                 'contact_number' => $appointment->contact_number,
                 'email' => $appointment->email,
+                'photo_url' => $appointment->client?->photo_url,
                 'party_size' => $appointment->party_size,
+                'membership' => $appointment->client?->activeMembership ? [
+                    'name' => $appointment->client->activeMembership->plan->name,
+                    'discount_type' => $appointment->client->activeMembership->plan->discount_type,
+                    'discount_value' => (float) $appointment->client->activeMembership->plan->discount_value,
+                    'starts_at' => $appointment->client->activeMembership->starts_at->toDateString(),
+                    'expires_at' => $appointment->client->activeMembership->expires_at->toDateString(),
+                ] : null,
                 'per_client_total' => $appointment->per_client_total,
                 'clients_paid' => (int) ($appointment->billing_invoice?->payments
                     ?->where('payment_scope', 'per_client')->sum('client_count') ?? 0),
@@ -1024,7 +1032,7 @@ class AppointmentController extends Controller
                 ->orderByDesc('appointments_count')
                 ->orderBy('full_name')
                 ->limit(8)
-                ->get(['id', 'full_name', 'contact_number', 'email'])
+                ->get(['id', 'full_name', 'contact_number', 'email', 'photo_path'])
         );
     }
 

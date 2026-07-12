@@ -48,7 +48,7 @@ class ReportController extends Controller
         $status = in_array($request->query('status', 'completed'), ['completed', 'confirmed', 'pending', 'cancelled', 'all'], true)
             ? $request->query('status', 'completed') : 'completed';
 
-        $appointmentsQuery = Appointment::with(['client', 'service', 'services', 'participants.services', 'participants.serviceAssignments.staff', 'serviceAssignments.staff', 'assignedStaffMembers', 'invoice'])
+        $appointmentsQuery = Appointment::with(['client.activeMembership.plan', 'service', 'services', 'participants.services', 'participants.serviceAssignments.staff', 'serviceAssignments.staff', 'assignedStaffMembers', 'invoice'])
             ->whereBetween('date', [$from->toDateString(), $to->toDateString()])
             ->when($status === 'confirmed', fn ($query) => $query->whereIn('status', ['confirmed', 'in_progress']))
             ->when(! in_array($status, ['all', 'confirmed'], true), fn ($query) => $query->where('status', $status))
@@ -88,6 +88,14 @@ class ReportController extends Controller
                     'name' => $name,
                     'contact' => $appointment->contact_number,
                     'email' => $participant->position === 1 ? $appointment->email : null,
+                    'photo_url' => $participant->position === 1 ? $appointment->client?->photo_url : null,
+                    'membership' => $participant->position === 1 && $appointment->client?->activeMembership ? [
+                        'name' => $appointment->client->activeMembership->plan->name,
+                        'discount_type' => $appointment->client->activeMembership->plan->discount_type,
+                        'discount_value' => (float) $appointment->client->activeMembership->plan->discount_value,
+                        'starts_at' => $appointment->client->activeMembership->starts_at->toDateString(),
+                        'expires_at' => $appointment->client->activeMembership->expires_at->toDateString(),
+                    ] : null,
                     'date' => $appointment->date,
                     'time' => $appointment->formatted_time,
                     'service' => $services->pluck('name')->join(', ') ?: 'No active service',
@@ -112,6 +120,8 @@ class ReportController extends Controller
                     'name' => $first['name'],
                     'contact' => $first['contact'],
                     'email' => $visits->pluck('email')->filter()->first(),
+                    'photo_url' => $visits->pluck('photo_url')->filter()->first(),
+                    'membership' => $visits->pluck('membership')->filter()->first(),
                     'visits' => $visits->count(),
                     'total_spent' => $visits->sum('amount_paid'),
                     'last_visit' => $visits->sortByDesc('date')->first()['date'],
@@ -126,6 +136,8 @@ class ReportController extends Controller
                 'name' => $customer['name'],
                 'contact' => $customer['contact'],
                 'email' => $customer['email'],
+                'photo_url' => $customer['photo_url'],
+                'membership' => $customer['membership'],
                 'visits' => $customer['visits'],
                 'total_spent' => $customer['total_spent'],
                 'last_visit' => $customer['last_visit'],
@@ -212,6 +224,7 @@ class ReportController extends Controller
                     'key' => ($participant->position === 1 && $appointment->client_id ? 'client:'.$appointment->client_id : 'guest:'.mb_strtolower(trim($name)).'|'.$appointment->contact_number),
                     'name' => $name, 'contact' => $appointment->contact_number,
                     'email' => $participant->position === 1 ? $appointment->email : null,
+                    'photo_url' => $participant->position === 1 ? $appointment->client?->photo_url : null,
                     'date' => $appointment->date,
                     'spent' => (float) ($appointment->invoice?->amount_paid ?? 0) * ($serviceTotal / $appointmentTotal),
                 ];
@@ -221,6 +234,7 @@ class ReportController extends Controller
             return [
                 'name' => $first['name'], 'contact' => $first['contact'],
                 'email' => $visits->pluck('email')->filter()->first(),
+                'photo_url' => $visits->pluck('photo_url')->filter()->first(),
                 'visits' => $visits->count(), 'last_visit' => $visits->max('date'),
                 'total_spent' => $visits->sum('spent'),
             ];
