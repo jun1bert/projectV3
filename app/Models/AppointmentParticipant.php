@@ -6,9 +6,10 @@ use Illuminate\Database\Eloquent\Model;
 
 class AppointmentParticipant extends Model
 {
-    protected $fillable = ['appointment_id', 'name', 'position'];
+    protected $fillable = ['appointment_id', 'client_id', 'name', 'position'];
 
     public function appointment() { return $this->belongsTo(Appointment::class); }
+    public function client() { return $this->belongsTo(Client::class); }
 
     public function services()
     {

@@ -28,9 +28,8 @@ class InvoiceController extends Controller
         }
 
         $membershipCharges = collect();
-        if ($invoice->appointment?->client_id) {
-            $membershipCharges = ClientMembership::with('plan')
-                ->where('client_id', $invoice->appointment->client_id)
+        if ($invoice->appointment) {
+            $membershipCharges = ClientMembership::with(['client', 'plan'])
                 ->where('notes', 'like', '%appointment #'.$invoice->appointment->id.' payment%')
                 ->latest('paid_at')
                 ->get();

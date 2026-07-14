@@ -180,7 +180,7 @@ class AppointmentController extends Controller
         ];
 
         $appointments = $baseQuery
-            ->with(['client.activeMembership.plan', 'service', 'services.consentTemplate', 'participants.services.consentTemplate', 'participants.serviceAssignments.staff', 'participants.payments', 'serviceAssignments.staff', 'servicePackage.appointments', 'assignedStaffMembers', 'invoice.payments', 'consentForm', 'consentForms.participant', 'consentForms.template'])
+            ->with(['client.activeMembership.plan', 'service', 'services.consentTemplate', 'participants.client.activeMembership.plan', 'participants.services.consentTemplate', 'participants.serviceAssignments.staff', 'participants.payments', 'serviceAssignments.staff', 'servicePackage.appointments', 'assignedStaffMembers', 'invoice.payments', 'consentForm', 'consentForms.participant', 'consentForms.template'])
             ->when($workflow === 'today', fn ($query) => $query->whereDate('date', today())->where('status', '!=', 'cancelled'))
             ->when($workflow === 'pending', fn ($query) => $query->where('status', 'pending'))
             ->when($workflow === 'confirmed', fn ($query) => $query->whereIn('status', ['confirmed', 'in_progress']))
@@ -254,6 +254,7 @@ class AppointmentController extends Controller
                     ?->where('payment_scope', 'per_client')->sum('client_count') ?? 0),
                 'participants' => $appointment->participants->map(fn ($participant) => [
                     'id' => $participant->id,
+                    'client_id' => $participant->client_id,
                     'position' => $participant->position,
                     'name' => $participant->display_name,
                     'services' => $participant->services->pluck('name')->join(', '),
@@ -275,6 +276,12 @@ class AppointmentController extends Controller
                     })->values(),
                     'total' => $participant->total,
                     'paid' => (float) $participant->payments->sum(fn ($payment) => (float) $payment->pivot->amount),
+                    'membership' => $participant->client?->activeMembership ? [
+                        'id' => $participant->client->activeMembership->id,
+                        'name' => $participant->client->activeMembership->plan->name,
+                        'discount_type' => $participant->client->activeMembership->plan->discount_type,
+                        'discount_value' => (float) $participant->client->activeMembership->plan->discount_value,
+                    ] : null,
                 ])->values(),
                 'service_id' => $appointment->service_id,
                 'service_ids' => $appointment->services->pluck('id')->values(),
@@ -345,9 +352,16 @@ class AppointmentController extends Controller
         });
 
         $membershipPlans = MembershipPlan::where('is_active', true)->orderBy('name')->get();
+        $membershipPlanRecords = $membershipPlans->map(fn ($plan) => [
+            'id' => $plan->id,
+            'name' => $plan->name,
+            'price' => (float) $plan->price,
+            'discount_type' => $plan->discount_type,
+            'discount_value' => (float) $plan->discount_value,
+        ])->values();
 
         return response()
-            ->view('appointments.index', compact('appointments', 'staff', 'services', 'consentRecords', 'appointmentRecords', 'workflow', 'workflowCounts', 'membershipPlans'))
+            ->view('appointments.index', compact('appointments', 'staff', 'services', 'consentRecords', 'appointmentRecords', 'workflow', 'workflowCounts', 'membershipPlans', 'membershipPlanRecords'))
             ->header('Cache-Control', 'no-store, no-cache, must-revalidate');
     }
 
@@ -1394,14 +1408,17 @@ class AppointmentController extends Controller
         foreach ($participants as $index => $data) {
             $participantName = filled($data['name'] ?? null) ? $data['name'] : ($index === 0 ? $validated['full_name'] : null);
             if (filled($participantName)) {
-                $this->resolveClient([
+                $client = $this->resolveClient([
                     'full_name' => $participantName,
                     'contact_number' => $validated['contact_number'],
                     'email' => $index === 0 ? ($validated['email'] ?? null) : null,
                 ]);
+            } else {
+                $client = null;
             }
 
             $participant = $appointment->participants()->create([
+                'client_id' => $client?->id,
                 'name' => $participantName,
                 'position' => $index + 1,
             ]);

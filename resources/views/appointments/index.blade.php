@@ -1102,6 +1102,7 @@ const consentRecords = @json($consentRecords);
 const appointmentRecords = @json($appointmentRecords);
 const staffRecords = @json(($staff ?? collect())->map(fn ($member) => ['id' => $member->id, 'name' => $member->name])->values());
 const canEditAssignments = @json($canEdit);
+const membershipPlanRecords = @json($membershipPlanRecords);
 let currentServicePrice = 0;
 let currentInvoiceTotal = 0;
 let currentInvoicePaid = 0;
@@ -1452,9 +1453,46 @@ function newPaymentAddOnTotal() {
 }
 
 function currentMembershipPaymentAmount() {
+    if (document.getElementById('payment_type')?.value === 'per_client') {
+        return selectedParticipantMembershipTotal();
+    }
+
     return document.getElementById('payment_avail_membership')?.checked
         ? Math.max(0, Number(document.getElementById('payment_membership_price_paid')?.value) || 0)
         : 0;
+}
+
+function participantMembershipDiscount(input) {
+    const total = Number(input.dataset.total || input.dataset.balance || 0);
+    const activeType = input.dataset.membershipDiscountType || '';
+    const activeValue = Number(input.dataset.membershipDiscountValue || 0);
+    const row = input.closest('[data-payment-participant-row]');
+    const planSelect = row?.querySelector('[data-participant-membership-plan]');
+    const avail = row?.querySelector('[data-participant-membership-avail]')?.checked;
+    const plan = avail && planSelect?.value
+        ? membershipPlanRecords.find(item => String(item.id) === String(planSelect.value))
+        : null;
+    const type = plan?.discount_type || activeType;
+    const value = Number(plan?.discount_value ?? activeValue);
+
+    if (type === 'percent') return total * Math.min(100, value) / 100;
+    if (type === 'fixed') return Math.min(total, value);
+    return 0;
+}
+
+function selectedParticipantMembershipTotal() {
+    return Array.from(document.querySelectorAll('.payment-participant:checked')).reduce((sum, input) => {
+        const row = input.closest('[data-payment-participant-row]');
+        const enabled = row?.querySelector('[data-participant-membership-avail]')?.checked;
+        const price = Number(row?.querySelector('[data-participant-membership-price]')?.value || 0);
+        return sum + (enabled ? Math.max(0, price) : 0);
+    }, 0);
+}
+
+function selectedParticipantNetTotal() {
+    return Array.from(document.querySelectorAll('.payment-participant:checked')).reduce((sum, input) => {
+        return sum + Math.max(0, Number(input.dataset.balance || 0) - participantMembershipDiscount(input));
+    }, 0);
 }
 
 function updatePaymentAddOnTotals() {
@@ -1476,7 +1514,7 @@ function updatePaymentAddOnTotals() {
     const paymentType = document.getElementById('payment_type').value;
     if (paymentType === 'full') document.getElementById('payment_amount').value = balance.toFixed(2);
     if (paymentType === 'per_client') {
-        const participantTotal = Array.from(document.querySelectorAll('.payment-participant:checked')).reduce((sum, input) => sum + Number(input.dataset.balance || 0), 0);
+        const participantTotal = selectedParticipantNetTotal();
         document.getElementById('payment_amount').value = (participantTotal + addOnTotal + membershipTotal).toFixed(2);
     }
 }
@@ -1588,6 +1626,7 @@ document.addEventListener('click', (event) => {
             : `${money(Number(membership.discount_value))} off`;
     }
     document.getElementById('payment_avail_membership').checked = false;
+    document.getElementById('paymentMembershipAvailBox')?.classList.remove('hidden');
     document.getElementById('payment_membership_plan_id').value = '';
     document.getElementById('payment_membership_price_paid').value = '';
     document.getElementById('payment_membership_expires_at').value = '';
@@ -1607,11 +1646,29 @@ document.addEventListener('click', (event) => {
     document.getElementById('pm_clients').textContent = appointment.party_size || 1;
     const unpaidParticipants = (appointment.participants || []).filter(participant => Number(participant.paid) + 0.009 < Number(participant.total));
     document.getElementById('paymentParticipantChoices').innerHTML = unpaidParticipants.map(participant => `
-        <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-[rgba(164,141,120,.2)] bg-white/60 p-3">
-            <input type="checkbox" name="participant_ids[]" value="${participant.id}" data-balance="${Math.max(0, Number(participant.total) - Number(participant.paid))}" class="payment-participant mt-1">
-            <span class="min-w-0 flex-1"><strong class="block text-sm text-[var(--ink)]">${escapeHtml(participant.name)}</strong><span class="block truncate text-xs text-[var(--muted)]">${escapeHtml(participant.services)}</span></span>
-            <strong class="text-sm text-[var(--desert-rock)]">${money(Math.max(0, Number(participant.total) - Number(participant.paid)))}</strong>
-        </label>`).join('');
+        <div data-payment-participant-row class="rounded-xl border border-[rgba(164,141,120,.2)] bg-white/60 p-3">
+            <label class="flex cursor-pointer items-start gap-3">
+                <input type="checkbox" name="participant_ids[]" value="${participant.id}" data-total="${Number(participant.total || 0)}" data-balance="${Math.max(0, Number(participant.total) - Number(participant.paid))}" data-membership-discount-type="${participant.membership?.discount_type || ''}" data-membership-discount-value="${participant.membership?.discount_value || 0}" class="payment-participant mt-1">
+                <span class="min-w-0 flex-1"><strong class="block text-sm text-[var(--ink)]">${escapeHtml(participant.name)}</strong><span class="block truncate text-xs text-[var(--muted)]">${escapeHtml(participant.services)}</span>${participant.membership ? `<span class="mt-1 block text-xs font-semibold text-emerald-700">${escapeHtml(participant.membership.name)} discount applies</span>` : ''}</span>
+                <strong class="text-sm text-[var(--desert-rock)]">${money(Math.max(0, Number(participant.total) - Number(participant.paid)))}</strong>
+            </label>
+            <div class="mt-3 hidden rounded-lg bg-emerald-50 p-3" data-participant-membership-fields>
+                <label class="flex items-start gap-2 text-xs font-semibold text-emerald-900">
+                    <input type="checkbox" name="participant_memberships[${participant.id}][avail]" value="1" data-participant-membership-avail class="mt-0.5 accent-emerald-700">
+                    <span>${escapeHtml(participant.name)} avails membership now</span>
+                </label>
+                <div class="mt-3 hidden grid gap-2" data-participant-membership-inputs>
+                    <select name="participant_memberships[${participant.id}][membership_plan_id]" data-participant-membership-plan class="theme-field px-3 py-2 text-xs">
+                        <option value="">Select membership</option>
+                        ${membershipPlanRecords.map(plan => `<option value="${plan.id}" data-price="${plan.price}">${escapeHtml(plan.name)} - ${money(plan.price)}</option>`).join('')}
+                    </select>
+                    <div class="grid gap-2 sm:grid-cols-2">
+                        <input name="participant_memberships[${participant.id}][membership_price_paid]" data-participant-membership-price type="number" min="0" step="0.01" class="theme-field px-3 py-2 text-xs" placeholder="Membership paid">
+                        <input name="participant_memberships[${participant.id}][membership_expires_at]" data-participant-membership-expires type="date" class="theme-field px-3 py-2 text-xs">
+                    </div>
+                </div>
+            </div>
+        </div>`).join('');
     document.getElementById('payment_client_count').value = 1;
     document.getElementById('paymentClientHint').textContent = `${unpaidParticipants.length} client(s) with a remaining balance`;
     document.getElementById('paymentClientCountField').classList.add('hidden');
@@ -1626,6 +1683,7 @@ document.getElementById('payment_type')?.addEventListener('change', (event) => {
     const partial = event.target.value === 'partial';
     const perClient = event.target.value === 'per_client';
     document.getElementById('paymentClientCountField').classList.toggle('hidden', !perClient);
+    document.getElementById('paymentMembershipAvailBox')?.classList.toggle('hidden', perClient);
     amount.readOnly = !partial;
     amount.value = partial ? '' : (perClient ? '0.00' : balance.toFixed(2));
     if (partial) amount.focus();
@@ -1634,8 +1692,37 @@ document.getElementById('payment_type')?.addEventListener('change', (event) => {
 
 document.getElementById('paymentParticipantChoices')?.addEventListener('change', () => {
     const selected = Array.from(document.querySelectorAll('.payment-participant:checked'));
+    document.querySelectorAll('[data-payment-participant-row]').forEach(row => {
+        const checked = row.querySelector('.payment-participant')?.checked;
+        row.querySelector('[data-participant-membership-fields]')?.classList.toggle('hidden', !checked);
+        if (!checked) {
+            const avail = row.querySelector('[data-participant-membership-avail]');
+            if (avail) avail.checked = false;
+            row.querySelector('[data-participant-membership-inputs]')?.classList.add('hidden');
+        }
+    });
     document.getElementById('payment_client_count').value = Math.max(1, selected.length);
-    document.getElementById('payment_amount').value = (selected.reduce((sum, input) => sum + Number(input.dataset.balance || 0), 0) + newPaymentAddOnTotal() + currentMembershipPaymentAmount()).toFixed(2);
+    document.getElementById('payment_amount').value = (selectedParticipantNetTotal() + newPaymentAddOnTotal() + currentMembershipPaymentAmount()).toFixed(2);
+    updatePaymentAddOnTotals();
+});
+
+document.getElementById('paymentParticipantChoices')?.addEventListener('input', event => {
+    if (!event.target.matches('[data-participant-membership-price]')) return;
+    updatePaymentAddOnTotals();
+});
+
+document.getElementById('paymentParticipantChoices')?.addEventListener('change', event => {
+    const row = event.target.closest('[data-payment-participant-row]');
+    if (!row) return;
+    if (event.target.matches('[data-participant-membership-avail]')) {
+        row.querySelector('[data-participant-membership-inputs]')?.classList.toggle('hidden', !event.target.checked);
+    }
+    if (event.target.matches('[data-participant-membership-plan]')) {
+        const option = event.target.selectedOptions[0];
+        const price = row.querySelector('[data-participant-membership-price]');
+        if (price) price.value = option?.dataset.price || '';
+    }
+    updatePaymentAddOnTotals();
 });
 
 document.addEventListener('click', (event) => {

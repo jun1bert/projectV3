@@ -181,6 +181,7 @@ thead td {
     @php($membershipTotal = (float) $membershipCharges->sum(fn ($membership) => (float) $membership->price_paid))
     @php($receiptTotal = (float) $invoice->grand_total + $membershipTotal)
     @php($receiptPaid = (float) $invoice->amount_paid + $membershipTotal)
+    @php($perClientPayments = $invoice->payments->where('payment_scope', 'per_client'))
 
     <div class="center">
         <img src="{{ asset('images/martinis-logo.png') }}" class="logo" alt="Martinis and Manicures Logo">
@@ -206,6 +207,13 @@ thead td {
         <span>Payment</span>
         <span>{{ ucfirst($invoice->payment_method) }}</span>
     </div>
+
+    @if($perClientPayments->isNotEmpty())
+    <div class="row">
+        <span>Payment scope</span>
+        <span>Paid per client</span>
+    </div>
+    @endif
 
     <div class="row">
         <span>Booking size</span>
@@ -294,7 +302,7 @@ thead td {
     <div class="section-title">Membership</div>
     @foreach($membershipCharges as $membership)
     <div class="row">
-        <span>{{ $membership->plan?->name ?? 'Membership' }} <span class="muted">valid until {{ optional($membership->expires_at)->format('M d, Y') }}</span></span>
+        <span>{{ $membership->client?->full_name ? $membership->client->full_name.' - ' : '' }}{{ $membership->plan?->name ?? 'Membership' }} <span class="muted">valid until {{ optional($membership->expires_at)->format('M d, Y') }}</span></span>
         <span>PHP {{ number_format($membership->price_paid, 2) }}</span>
     </div>
     @endforeach
@@ -340,7 +348,7 @@ thead td {
     <div class="section-title">Payment History</div>
     @foreach($invoice->payments as $payment)
         <div class="row">
-            <span>{{ $payment->created_at->format('M d, Y g:i A') }} &middot; {{ ucfirst($payment->payment_method) }}@if($payment->payment_scope === 'per_client') &middot; {{ $payment->participants->pluck('display_name')->join(', ') ?: $payment->client_count.' client(s)' }}@endif</span>
+            <span>{{ $payment->created_at->format('M d, Y g:i A') }} &middot; {{ ucfirst($payment->payment_method) }}@if($payment->payment_scope === 'per_client') &middot; Paid per client: {{ $payment->participants->pluck('display_name')->join(', ') ?: $payment->client_count.' client(s)' }}@endif</span>
             <span>PHP {{ number_format($payment->amount, 2) }}</span>
         </div>
     @endforeach

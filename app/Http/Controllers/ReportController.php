@@ -49,7 +49,7 @@ class ReportController extends Controller
         $status = in_array($request->query('status', 'completed'), ['completed', 'confirmed', 'pending', 'cancelled', 'all'], true)
             ? $request->query('status', 'completed') : 'completed';
 
-        $appointmentsQuery = Appointment::with(['client.activeMembership.plan', 'service', 'services', 'participants.services', 'participants.serviceAssignments.staff', 'serviceAssignments.staff', 'assignedStaffMembers', 'invoice'])
+        $appointmentsQuery = Appointment::with(['client.activeMembership.plan', 'service', 'services', 'participants.services', 'participants.serviceAssignments.staff', 'serviceAssignments.staff', 'assignedStaffMembers', 'invoice.payments.participants'])
             ->whereBetween('date', [$from->toDateString(), $to->toDateString()])
             ->when($status === 'confirmed', fn ($query) => $query->whereIn('status', ['confirmed', 'in_progress']))
             ->when(! in_array($status, ['all', 'confirmed'], true), fn ($query) => $query->where('status', $status))
@@ -77,8 +77,7 @@ class ReportController extends Controller
                 $name = $participant->display_name ?? ($participant->name ?: $appointment->full_name);
                 $services = $participant->services->reject(fn ($service) => ($service->pivot->status ?? 'scheduled') === 'rescheduled');
                 $serviceTotal = (float) $services->sum(fn ($service) => (float) ($service->pivot->price_at_booking ?? $service->price));
-                $appointmentTotal = max(0.01, (float) $appointment->services_total);
-                $paidShare = (float) ($appointment->invoice?->amount_paid ?? 0) * ($serviceTotal / $appointmentTotal);
+                $paidShare = $this->participantPaidShare($appointment, $participant, $serviceTotal);
                 $assignments = $participant->serviceAssignments ?? collect();
                 $staff = $assignments->pluck('staff')->filter()->unique('id')->pluck('name')->join(', ');
 
@@ -164,14 +163,48 @@ class ReportController extends Controller
             'customerTransactions' => $customerTransactions,
             'totalCustomers' => $customers->count(),
             'totalServices' => $customerVisits->sum('service_count'),
-            'totalRevenue' => $appointments->pluck('invoice')->filter()->unique('id')
-                ->sum(fn ($invoice) => (float) $invoice->amount_paid),
+            'totalRevenue' => $customerVisits->sum('amount_paid'),
             'range' => $range,
             'from' => $from,
             'to' => $to,
             'search' => $search,
             'status' => $status,
         ]);
+    }
+
+    private function participantPaidShare(Appointment $appointment, object $participant, float $serviceTotal): float
+    {
+        $invoice = $appointment->invoice;
+        if (! $invoice || $serviceTotal <= 0) {
+            return 0.0;
+        }
+
+        $payments = $invoice->relationLoaded('payments') ? $invoice->payments : $invoice->payments()->with('participants')->get();
+        $participantId = (int) ($participant->id ?? 0);
+
+        $exactParticipantPayments = $participantId > 0
+            ? $payments->sum(function ($payment) use ($participantId) {
+                return (float) $payment->participants
+                    ->where('id', $participantId)
+                    ->sum(fn ($paidParticipant) => (float) $paidParticipant->pivot->amount);
+            })
+            : 0.0;
+
+        $wholeOrCustomPayments = (float) $payments
+            ->filter(fn ($payment) => $payment->participants->isEmpty())
+            ->sum(fn ($payment) => (float) $payment->amount);
+
+        if ($wholeOrCustomPayments <= 0) {
+            return $exactParticipantPayments;
+        }
+
+        $invoiceServiceTotal = max(0.01, (float) $invoice->service_total);
+        $discountShare = (float) $invoice->discount_amount * ($serviceTotal / $invoiceServiceTotal);
+        $netServiceTotal = max(0, $serviceTotal - $discountShare);
+        $netInvoiceServiceTotal = max(0.01, (float) $invoice->service_total - (float) $invoice->discount_amount);
+        $servicePaymentPool = min($wholeOrCustomPayments, $netInvoiceServiceTotal);
+
+        return $exactParticipantPayments + ($servicePaymentPool * ($netServiceTotal / $netInvoiceServiceTotal));
     }
 
     private function reportData(Request $request): array

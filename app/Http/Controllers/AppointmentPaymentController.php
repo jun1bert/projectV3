@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Appointment;
+use App\Models\Client;
 use App\Models\ClientMembership;
 use App\Models\Invoice;
 use App\Models\InvoicePayment;
@@ -37,10 +38,15 @@ class AppointmentPaymentController extends Controller
             'membership_plan_id' => 'required_if:avail_membership,1|nullable|exists:membership_plans,id',
             'membership_price_paid' => 'required_if:avail_membership,1|nullable|numeric|min:0|max:999999.99',
             'membership_expires_at' => 'required_if:avail_membership,1|nullable|date|after_or_equal:today',
+            'participant_memberships' => 'nullable|array',
+            'participant_memberships.*.avail' => 'nullable|boolean',
+            'participant_memberships.*.membership_plan_id' => 'required_if:participant_memberships.*.avail,1|nullable|exists:membership_plans,id',
+            'participant_memberships.*.membership_price_paid' => 'required_if:participant_memberships.*.avail,1|nullable|numeric|min:0|max:999999.99',
+            'participant_memberships.*.membership_expires_at' => 'required_if:participant_memberships.*.avail,1|nullable|date|after_or_equal:today',
         ]);
 
         return DB::transaction(function () use ($request, $id) {
-            $appointment = Appointment::with(['client.activeMembership.plan', 'service', 'services', 'participants.services', 'participants.payments', 'servicePackage', 'assignedStaffMembers'])
+            $appointment = Appointment::with(['client.activeMembership.plan', 'service', 'services', 'participants.client.activeMembership.plan', 'participants.services', 'participants.payments', 'servicePackage', 'assignedStaffMembers'])
                 ->lockForUpdate()
                 ->findOrFail($id);
 
@@ -73,8 +79,9 @@ class AppointmentPaymentController extends Controller
                 }
             }
 
+            $paymentType = $request->input('payment_type', 'full');
             $membership = $appointment->client?->activeMembership;
-            if ($request->boolean('avail_membership')) {
+            if ($paymentType !== 'per_client' && $request->boolean('avail_membership')) {
                 $plan = MembershipPlan::whereKey($request->input('membership_plan_id'))
                     ->where('is_active', true)
                     ->firstOrFail();
@@ -103,6 +110,14 @@ class AppointmentPaymentController extends Controller
             $discountAmount = $discountType === 'percent'
                 ? $servicePrice * min(100, $discountValue) / 100
                 : ($discountType === 'fixed' ? min($servicePrice, $discountValue) : 0);
+            $participantMemberships = collect();
+            $participantDiscounts = collect();
+            if ($paymentType === 'per_client') {
+                $selectedIds = collect($request->input('participant_ids', []))->map(fn ($id) => (int) $id);
+                $participantMemberships = $this->createParticipantMemberships($request, $appointment, $selectedIds);
+                $participantDiscounts = $this->participantMembershipDiscounts($appointment, $participantMemberships);
+                $discountAmount = (float) $participantDiscounts->sum('amount');
+            }
             $pricingDetails = $appointment->participants->flatMap(fn ($participant) => $participant->services)
                 ->filter(fn ($service) => in_array($service->name, ['Botox', 'Sclerotherapy - Per mL', 'Stretchmarks Reduction Treatment - Per 2.5 mL', 'Nail Art and Charms', 'BIAB Overlay', 'Hard Gel Overlay', 'Soft Gel Extensions', 'Removal Charges', 'Lash Refill', 'Warts Removal'], true))
                 ->groupBy('id')->map(function ($lines) use ($request) {
@@ -125,6 +140,19 @@ class AppointmentPaymentController extends Controller
                     'discount_value' => $discountValue,
                     'discount_amount' => $discountAmount,
                     'membership_id' => $membership->id,
+                ];
+            }
+            foreach ($participantDiscounts as $discount) {
+                if ($discount['amount'] <= 0) {
+                    continue;
+                }
+                $pricingDetails[] = [
+                    'name' => 'Membership discount: '.$discount['membership']->plan->name.' - '.$discount['participant']->display_name,
+                    'discount_type' => $discount['membership']->plan->discount_type,
+                    'discount_value' => (float) $discount['membership']->plan->discount_value,
+                    'discount_amount' => (float) $discount['amount'],
+                    'membership_id' => $discount['membership']->id,
+                    'participant_id' => $discount['participant']->id,
                 ];
             }
 
@@ -168,10 +196,12 @@ class AppointmentPaymentController extends Controller
                 return response()->json(['success' => false, 'message' => 'This invoice is already fully paid.'], 422);
             }
 
-            $paymentType = $request->input('payment_type', 'full');
             $membershipPaymentAmount = $request->boolean('avail_membership')
                 ? (float) $request->input('membership_price_paid', 0)
                 : 0.0;
+            if ($paymentType === 'per_client') {
+                $membershipPaymentAmount = (float) $participantMemberships->sum(fn ($membership) => (float) $membership->price_paid);
+            }
             $clientCount = null;
             $participantAmounts = collect();
             if ($paymentType === 'per_client') {
@@ -188,9 +218,10 @@ class AppointmentPaymentController extends Controller
                         'message' => 'One or more selected clients are invalid or already fully paid.',
                     ], 422);
                 }
-                $participantAmounts = $selected->mapWithKeys(function ($participant) {
+                $participantAmounts = $selected->mapWithKeys(function ($participant) use ($participantDiscounts) {
                     $paid = (float) $participant->payments->sum(fn ($payment) => (float) $payment->pivot->amount);
-                    return [$participant->id => max(0, $participant->total - $paid)];
+                    $discount = (float) ($participantDiscounts->firstWhere('participant.id', $participant->id)['amount'] ?? 0);
+                    return [$participant->id => max(0, $participant->total - $discount - $paid)];
                 });
                 $clientCount = $selected->count();
                 $amount = (float) $participantAmounts->sum() + $newAddOnTotal;
@@ -229,5 +260,94 @@ class AppointmentPaymentController extends Controller
                 'balance' => $invoice->balance,
             ]);
         });
+    }
+
+    private function createParticipantMemberships(Request $request, Appointment $appointment, $selectedIds)
+    {
+        $membershipInputs = collect($request->input('participant_memberships', []));
+        if ($membershipInputs->isEmpty()) {
+            return collect();
+        }
+
+        $user = Auth::user();
+
+        return $appointment->participants
+            ->whereIn('id', $selectedIds)
+            ->mapWithKeys(function ($participant) use ($membershipInputs, $appointment, $request, $user) {
+                $input = $membershipInputs->get((string) $participant->id) ?? $membershipInputs->get($participant->id);
+                if (empty($input['avail'])) {
+                    return [];
+                }
+
+                $client = $participant->client ?: $this->resolveParticipantClient($participant, $appointment);
+                $plan = MembershipPlan::whereKey($input['membership_plan_id'] ?? null)
+                    ->where('is_active', true)
+                    ->firstOrFail();
+
+                $membership = ClientMembership::create([
+                    'client_id' => $client->id,
+                    'membership_plan_id' => $plan->id,
+                    'starts_at' => today(),
+                    'expires_at' => $input['membership_expires_at'],
+                    'status' => 'active',
+                    'price_paid' => (float) $input['membership_price_paid'],
+                    'payment_method' => $request->method,
+                    'paid_at' => now(),
+                    'received_by' => $user->id,
+                    'notes' => 'Availed by '.$participant->display_name.' during appointment #'.$appointment->id.' payment.',
+                ]);
+                $membership->setRelation('plan', $plan);
+                $participant->setRelation('client', $client->setRelation('activeMembership', $membership));
+
+                return [$participant->id => $membership];
+            });
+    }
+
+    private function participantMembershipDiscounts(Appointment $appointment, $createdMemberships)
+    {
+        return $appointment->participants
+            ->map(function ($participant) use ($createdMemberships) {
+                $membership = $createdMemberships->get($participant->id)
+                    ?? $participant->client?->activeMembership;
+
+                if (! $membership?->plan) {
+                    return null;
+                }
+
+                $serviceTotal = (float) $participant->total;
+                $amount = $membership->plan->discount_type === 'percent'
+                    ? $serviceTotal * min(100, (float) $membership->plan->discount_value) / 100
+                    : min($serviceTotal, (float) $membership->plan->discount_value);
+
+                return [
+                    'participant' => $participant,
+                    'membership' => $membership,
+                    'amount' => max(0, $amount),
+                ];
+            })
+            ->filter()
+            ->values();
+    }
+
+    private function resolveParticipantClient($participant, Appointment $appointment): Client
+    {
+        $contact = $this->normalizeContactNumber($appointment->contact_number);
+        $name = $participant->display_name ?: $appointment->full_name;
+
+        $client = Client::firstOrCreate(
+            ['contact_number' => $contact, 'full_name' => $name],
+            ['email' => (int) $participant->position === 1 ? $appointment->email : null]
+        );
+
+        $participant->forceFill(['client_id' => $client->id])->save();
+
+        return $client;
+    }
+
+    private function normalizeContactNumber(string $contact): string
+    {
+        $contact = preg_replace('/\s+/', '', $contact);
+
+        return str_starts_with($contact, '+63') ? '0'.substr($contact, 3) : $contact;
     }
 }

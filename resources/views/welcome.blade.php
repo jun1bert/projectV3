@@ -1129,6 +1129,10 @@ document.querySelectorAll('[data-book-service]').forEach((link) => {
         if (!categoryField || !serviceField) return;
 
         categoryField.value = link.dataset.bookCategory;
+        openServiceCatalog();
+        const matchingFilter = Array.from(document.querySelectorAll('.service-filter'))
+            .find(button => button.dataset.serviceFilter === link.dataset.bookCategory);
+        if (matchingFilter) setActiveServiceFilter(matchingFilter);
         filterClientServices(categoryField.value);
         const option = Array.from(serviceField.options).find(item => item.value === link.dataset.bookService);
         if (option) option.selected = true;
@@ -1146,18 +1150,51 @@ document.querySelectorAll('[data-book-service]').forEach((link) => {
 function filterClientServices(category, preserveSelection = false) {
     const serviceField = document.getElementById('field_service');
     if (!serviceField) return;
-    const query = (document.getElementById('serviceSearch')?.value || '').trim().toLocaleLowerCase();
+    const query = normalizeServiceSearch(document.getElementById('serviceSearch')?.value || '');
+    const activeCategory = query ? 'all' : category;
     let visibleCount = 0;
     Array.from(serviceField.options).forEach(option => option.disabled = false);
     document.querySelectorAll('[data-service-category]').forEach(card => {
         const selected = card.querySelector('.service-choice-input')?.checked;
-        const categoryMismatch = category && category !== 'all' && card.dataset.serviceCategory !== category;
-        const searchMismatch = query && !card.dataset.serviceName.includes(query);
+        const categoryMismatch = activeCategory && activeCategory !== 'all' && card.dataset.serviceCategory !== activeCategory;
+        const searchableText = normalizeServiceSearch(`${card.dataset.serviceName || ''} ${card.textContent || ''}`);
+        const searchTerms = query.split(' ').filter(Boolean);
+        const searchMismatch = searchTerms.length && !searchTerms.every(term => searchableText.includes(term));
         const hidden = selected || categoryMismatch || searchMismatch;
         card.classList.toggle('hidden', hidden);
         if (!hidden) visibleCount++;
     });
     document.getElementById('serviceCatalogEmpty')?.classList.toggle('hidden', visibleCount > 0);
+}
+
+function normalizeServiceSearch(value) {
+    return String(value || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^\w\s]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+function openServiceCatalog() {
+    document.getElementById('serviceCatalogContent')?.classList.remove('hidden');
+    document.getElementById('serviceCatalogPrompt')?.classList.add('hidden');
+}
+
+function setActiveServiceFilter(activeButton) {
+    document.querySelectorAll('.service-filter').forEach(item => {
+        const active = item === activeButton;
+        item.classList.toggle('bg-[var(--desert-rock)]', active);
+        item.classList.toggle('text-white', active);
+        item.classList.toggle('bg-white/70', !active);
+        item.classList.toggle('text-[var(--ink)]', !active);
+    });
+}
+
+function toggleServiceCategoryFiltersForSearch() {
+    const searching = Boolean(normalizeServiceSearch(document.getElementById('serviceSearch')?.value || ''));
+    document.getElementById('serviceCategoryFilters')?.classList.toggle('hidden', searching);
 }
 
 function renderCurrentClientCart() {
@@ -1407,8 +1444,15 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     const categoryField = document.getElementById('field_service_category');
     filterClientServices('all', true);
+    toggleServiceCategoryFiltersForSearch();
     document.getElementById('serviceSearch')?.addEventListener('input', () => {
-        filterClientServices(categoryField?.value || 'all');
+        openServiceCatalog();
+        toggleServiceCategoryFiltersForSearch();
+        const searching = Boolean(normalizeServiceSearch(document.getElementById('serviceSearch')?.value || ''));
+        if (searching && categoryField) categoryField.value = '';
+        const allButton = document.querySelector('.service-filter[data-service-filter="all"]');
+        if (allButton) setActiveServiceFilter(allButton);
+        filterClientServices('all');
         resetServiceListScroll();
     });
     categoryField?.addEventListener('change', () => {
@@ -1435,13 +1479,7 @@ document.addEventListener('DOMContentLoaded', function () {
         categoryField.value = category === 'all' ? '' : category;
         filterClientServices(category);
         resetServiceListScroll();
-        document.querySelectorAll('.service-filter').forEach(item => {
-            const active = item === button;
-            item.classList.toggle('bg-[var(--desert-rock)]', active);
-            item.classList.toggle('text-white', active);
-            item.classList.toggle('bg-white/70', !active);
-            item.classList.toggle('text-[var(--ink)]', !active);
-        });
+        setActiveServiceFilter(button);
     }));
 
     document.getElementById('bookingForm')?.addEventListener('change', event => {
