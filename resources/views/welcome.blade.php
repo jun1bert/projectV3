@@ -319,7 +319,7 @@
                 <span class="hero-cursive-tail mt-1 block">Not a Routine</span>
             </h1>
             <p class="mt-6 max-w-xl text-sm leading-7 text-[var(--porcelain-mist)] sm:text-base">
-                A refined escape for beauty and sel-care, From flawless nails to rejuvenating treatments, we pamper you from head to toe.
+                A refined escape for beauty and self-care, From flawless nails to rejuvenating treatments, we pamper you from head to toe.
             </p>
 
             {{-- DOT Accreditation Badge --}}
