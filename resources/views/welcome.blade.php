@@ -1281,7 +1281,7 @@ function refreshBookingModeControls() {
     if (sizeDisplay) sizeDisplay.textContent = participantState.length;
     const nextButton = document.getElementById('saveAndAddParticipant');
     if (nextButton) {
-        nextButton.textContent = currentParticipantIndex < participantState.length - 1 ? 'Save & next client' : 'Add another client';
+        nextButton.textContent = currentParticipantIndex < participantState.length - 1 ? 'Save & next client' : 'Save & choose date/time';
     }
     renderCurrentClientCart();
 }
@@ -1510,19 +1510,15 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!commitCurrentParticipant()) return;
         if (currentParticipantIndex < participantState.length - 1) {
             renderParticipantEditor(currentParticipantIndex + 1);
+            document.getElementById('serviceChoiceGrid').scrollIntoView({ behavior: 'smooth', block: 'start' });
         } else {
-            if (participantState.length >= 10) {
-                setHint('hint_participant', 'A group booking can include up to 10 clients.', 'error');
+            if (isGroupBooking && participantState.length < 2) {
+                setHint('hint_participant', 'Add at least one more client for a group booking.', 'error');
                 return;
             }
-            participantState.push({ name: '', service_ids: [] });
-            isGroupBooking = true;
-            refreshBookingModeControls();
-            syncParticipantServices();
-            updateBookingEstimate();
-            renderParticipantEditor(participantState.length - 1);
+            showBookingStep(2);
+            document.getElementById('book')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
-        document.getElementById('serviceChoiceGrid').scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
 
     document.getElementById('finishParticipants')?.addEventListener('click', () => {
