@@ -223,9 +223,11 @@ class ServiceSeeder extends Seeder
 
         foreach ($services as $service) {
             Service::withTrashed()->firstOrCreate(
-                ['name' => $service['name']],
                 [
                     'category' => $service['category'],
+                    'name' => $service['name'],
+                ],
+                [
                     'price' => $service['price'],
                     'duration' => $this->durationFromName($service['name']),
                     'session_count' => $this->sessionsFromName($service['name']),
