@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ClientMembership;
 use App\Models\Invoice;
 use Illuminate\Support\Facades\Auth;
 
@@ -26,6 +27,15 @@ class InvoiceController extends Controller
             abort(403);
         }
 
-        return view('invoices.receipt', compact('invoice'));
+        $membershipCharges = collect();
+        if ($invoice->appointment?->client_id) {
+            $membershipCharges = ClientMembership::with('plan')
+                ->where('client_id', $invoice->appointment->client_id)
+                ->where('notes', 'like', '%appointment #'.$invoice->appointment->id.' payment%')
+                ->latest('paid_at')
+                ->get();
+        }
+
+        return view('invoices.receipt', compact('invoice', 'membershipCharges'));
     }
 }

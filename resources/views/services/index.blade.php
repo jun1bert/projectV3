@@ -113,7 +113,7 @@
 @endphp
 
 @forelse($servicesByCategory as $category => $categoryServices)
-    <details class="theme-card mb-5 overflow-hidden rounded-2xl" {{ $loop->first ? 'open' : '' }}>
+    <details class="theme-card mb-5 overflow-hidden rounded-2xl">
         <summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 marker:hidden">
             <div>
                 <h3 class="text-lg font-semibold text-[var(--ink)]">{{ $category }}</h3>

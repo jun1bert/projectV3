@@ -7,6 +7,8 @@
 
     <title>{{ config('app.name', 'Martinis & Manicures') }}</title>
 
+    @include('layouts.partials.favicon')
+
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
     <style>

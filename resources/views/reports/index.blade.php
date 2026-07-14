@@ -34,7 +34,7 @@
         </div>
     </form>
 
-    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <button type="button" data-report-target="summaryPanel" class="report-tile is-active theme-card rounded-2xl p-4 text-left transition hover:-translate-y-0.5 hover:shadow-md">
             <p class="text-xs font-bold uppercase tracking-wide text-[var(--muted)]">Total Appointments</p>
             <p class="mt-2 text-2xl font-bold text-[var(--ink)]">{{ $totalAppointments }}</p>
@@ -53,6 +53,11 @@
             <p class="text-xs font-bold uppercase tracking-wide text-[var(--muted)]">Revenue</p>
             <p class="mt-2 text-2xl font-bold text-[var(--ink)]">&#8369;{{ number_format($totalRevenue, 2) }}</p>
             <p class="mt-1 text-xs font-semibold text-[var(--desert-rock)]">View sales</p>
+        </button>
+        <button type="button" data-report-target="membershipsPanel" class="report-tile theme-card rounded-2xl p-4 text-left transition hover:-translate-y-0.5 hover:shadow-md">
+            <p class="text-xs font-bold uppercase tracking-wide text-[var(--muted)]">Memberships</p>
+            <p class="mt-2 text-2xl font-bold text-[var(--ink)]">&#8369;{{ number_format($membershipRevenue, 2) }}</p>
+            <p class="mt-1 text-xs font-semibold text-[var(--desert-rock)]">{{ $membershipCount }} availed</p>
         </button>
     </div>
 
@@ -168,6 +173,58 @@
             <article class="p-4"><div class="flex items-start justify-between gap-3"><div class="min-w-0"><p class="font-semibold text-[var(--ink)]">{{ $appointment->full_name }}</p><p class="mt-1 text-xs text-[var(--muted)]">{{ $appointment->friendly_date }} at {{ $appointment->formatted_time }}</p></div><strong class="shrink-0 text-sm text-[var(--desert-rock)]">&#8369;{{ number_format($appointment->invoice?->amount_paid ?? 0, 2) }}</strong></div><p class="mt-3 text-sm text-[var(--ink)]">{{ $appointment->service_names }}</p><div class="mt-2 flex flex-wrap gap-2 text-xs text-[var(--muted)]"><span>{{ $appointment->contact_number }}</span><span class="rounded-full bg-[var(--creamed-oat)] px-2 py-0.5">{{ ucfirst($appointment->invoice->payment_method ?? 'unpaid') }}</span></div></article>
             @empty
             <p class="p-8 text-center text-sm text-[var(--muted)]">No sales data for this period.</p>
+            @endforelse
+        </div>
+    </section>
+
+    <section id="membershipsPanel" class="report-panel theme-card hidden overflow-hidden rounded-2xl">
+        <div class="flex flex-col gap-3 border-b border-[var(--soft-sandstone)]/35 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+                <h3 class="text-sm font-bold text-[var(--ink)]">Membership Reports</h3>
+                <p class="mt-1 text-xs text-[var(--muted)]">Memberships availed or renewed within the selected range.</p>
+            </div>
+            <a href="{{ route('reports.download', request()->query() + ['type' => 'memberships']) }}"
+               data-private-download
+               class="rounded-xl bg-[var(--desert-rock)] px-4 py-2.5 text-center text-xs font-bold text-[var(--feather-white)] hover:bg-[#8f7663]">
+                Download Membership PDF
+            </a>
+        </div>
+
+        <div class="hidden overflow-x-auto md:block">
+            <table class="theme-table min-w-[720px]">
+                <thead>
+                    <tr>
+                        <th>Date Paid</th>
+                        <th>Client</th>
+                        <th>Plan</th>
+                        <th>Status</th>
+                        <th>Received By</th>
+                        <th style="text-align: center">Amount</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-[var(--soft-sandstone)]/30">
+                    @forelse($membershipRows as $membership)
+                    <tr>
+                        <td class="px-5 py-3.5 text-[var(--muted)]">{{ optional($membership->paid_at)->format('M d, Y h:i A') ?? 'N/A' }}</td>
+                        <td class="px-5 py-3.5 text-[var(--ink)]">{{ $membership->client->full_name }}</td>
+                        <td class="px-5 py-3.5 text-[var(--muted)]">{{ $membership->plan->name }}</td>
+                        <td class="px-5 py-3.5 text-[var(--muted)]">{{ ucfirst($membership->status) }}</td>
+                        <td class="px-5 py-3.5 text-[var(--muted)]">{{ $membership->receiver?->name ?? 'N/A' }}</td>
+                        <td class="px-5 py-3.5 font-bold text-[var(--desert-rock)]" style="text-align: center">&#8369;{{ number_format($membership->price_paid, 2) }}</td>
+                    </tr>
+                    @empty
+                    <tr>
+                        <td colspan="6" class="px-5 py-12 text-center text-sm text-[var(--muted)]">No membership data for this period.</td>
+                    </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+        <div class="divide-y divide-[rgba(121,94,73,.18)] md:hidden">
+            @forelse($membershipRows as $membership)
+            <article class="p-4"><div class="flex items-start justify-between gap-3"><div class="min-w-0"><p class="font-semibold text-[var(--ink)]">{{ $membership->client->full_name }}</p><p class="mt-1 text-xs text-[var(--muted)]">{{ $membership->plan->name }} · {{ optional($membership->paid_at)->format('M d, Y') ?? 'N/A' }}</p></div><strong class="shrink-0 text-sm text-[var(--desert-rock)]">&#8369;{{ number_format($membership->price_paid, 2) }}</strong></div><p class="mt-2 text-xs capitalize text-[var(--muted)]">{{ $membership->status }} · {{ $membership->receiver?->name ?? 'N/A' }}</p></article>
+            @empty
+            <p class="p-8 text-center text-sm text-[var(--muted)]">No membership data for this period.</p>
             @endforelse
         </div>
     </section>

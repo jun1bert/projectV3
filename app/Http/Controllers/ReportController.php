@@ -3,11 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\Appointment;
+use App\Models\ClientMembership;
 use App\Models\Invoice;
-use App\Models\Service;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class ReportController extends Controller
@@ -30,7 +31,7 @@ class ReportController extends Controller
 
     public function downloadReport(Request $request)
     {
-        $type = in_array($request->query('type'), ['summary', 'sales', 'clients'], true)
+        $type = in_array($request->query('type'), ['summary', 'sales', 'clients', 'memberships'], true)
             ? $request->query('type')
             : 'summary';
 
@@ -192,19 +193,35 @@ class ReportController extends Controller
             ->whereHas('appointment', fn ($query) => $query->whereBetween('date', [$dateFrom, $dateTo]))
             ->sum('amount_paid');
 
-        $topServices = Service::withCount(['bookedAppointments as total' => fn ($query) =>
-                $query->whereBetween('date', [$dateFrom, $dateTo])
-            ])
-            ->orderByDesc('total')
-            ->limit(10)
-            ->get()
-            ->map(fn ($service) => (object) ['service' => $service, 'total' => $service->total]);
+        $membershipRows = ClientMembership::with(['client', 'plan', 'receiver'])
+            ->whereBetween('paid_at', [$from, $to])
+            ->latest('paid_at')
+            ->get();
+        $membershipRevenue = (float) $membershipRows->sum(fn ($membership) => (float) $membership->price_paid);
+        $membershipCount = $membershipRows->count();
 
         $appointments = Appointment::with(['client', 'service', 'services', 'participants.services', 'participants.serviceAssignments.staff', 'serviceAssignments.staff', 'assignedStaffMembers', 'invoice'])
             ->whereBetween('date', [$dateFrom, $dateTo])
             ->orderBy('date')
             ->orderBy('time')
             ->get();
+
+        $topServices = DB::table('appointment_participant_service')
+            ->join('appointment_participants', 'appointment_participants.id', '=', 'appointment_participant_service.appointment_participant_id')
+            ->join('appointments', 'appointments.id', '=', 'appointment_participants.appointment_id')
+            ->join('services', 'services.id', '=', 'appointment_participant_service.service_id')
+            ->whereBetween('appointments.date', [$dateFrom, $dateTo])
+            ->where('appointments.status', '!=', 'cancelled')
+            ->where('appointment_participant_service.status', '!=', 'rescheduled')
+            ->select('services.id', 'services.name', DB::raw('COUNT(*) as total'))
+            ->groupBy('services.id', 'services.name')
+            ->orderByDesc('total')
+            ->limit(10)
+            ->get()
+            ->map(fn ($row) => (object) [
+                'service' => (object) ['id' => $row->id, 'name' => $row->name],
+                'total' => (int) $row->total,
+            ]);
 
         $salesRows = $appointments
             ->where('status', 'completed')
@@ -252,6 +269,9 @@ class ReportController extends Controller
             'pending',
             'confirmed',
             'totalRevenue',
+            'membershipRows',
+            'membershipRevenue',
+            'membershipCount',
             'topServices',
             'appointments',
             'salesRows',

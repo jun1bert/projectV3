@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <title>Business Report</title>
+    @include('layouts.partials.favicon')
     <style>
         body {
             font-family: DejaVu Sans, sans-serif;
@@ -143,6 +144,36 @@
                     </tr>
                 @empty
                     <tr><td colspan="6">No sales data for this period.</td></tr>
+                @endforelse
+            </tbody>
+        </table>
+    </div>
+    @elseif($reportType === 'memberships')
+    <div class="section">
+        <h2>Memberships</h2>
+        <table class="grid">
+            <thead>
+                <tr>
+                    <th>Date Paid</th>
+                    <th>Client</th>
+                    <th>Plan</th>
+                    <th>Status</th>
+                    <th>Received By</th>
+                    <th class="right">Amount</th>
+                </tr>
+            </thead>
+            <tbody>
+                @forelse($membershipRows as $membership)
+                    <tr>
+                        <td>{{ optional($membership->paid_at)->format('M d, Y h:i A') ?? 'N/A' }}</td>
+                        <td>{{ $membership->client->full_name }}</td>
+                        <td>{{ $membership->plan->name }}</td>
+                        <td>{{ ucfirst($membership->status) }}</td>
+                        <td>{{ $membership->receiver?->name ?? 'N/A' }}</td>
+                        <td class="right">&#8369;{{ number_format($membership->price_paid, 2) }}</td>
+                    </tr>
+                @empty
+                    <tr><td colspan="6">No membership data for this period.</td></tr>
                 @endforelse
             </tbody>
         </table>

@@ -7,7 +7,6 @@
 @php
     $canManage = in_array(auth()->user()->role, ['admin', 'management'], true);
     $roles = [
-        'admin' => 'Admin',
         'management' => 'Management',
         'reception' => 'Reception',
         'staff' => 'Staff',
@@ -84,7 +83,7 @@
                     <th>Role</th>
                     <th>Created</th>
                     @if($canManage)
-                        <th class="text-center">Actions</th>
+                        <th class="staff-actions-column">Actions</th>
                     @endif
                 </tr>
             </thead>
@@ -110,14 +109,14 @@
                         </td>
                         <td class="px-5 py-4 text-xs text-[var(--muted)]">{{ $u->created_at->format('M d, Y') }}</td>
                         @if($canManage)
-                            <td class="px-5 py-4 text-center">
-                                <div class="flex justify-center gap-2">
+                            <td class="staff-actions-column">
+                                <div class="mx-auto flex w-fit items-center justify-center gap-2">
                                     <button onclick="openEditModal({{ $u->id }}, @js($u->name), @js($u->email), @js($u->role))"
-                                            class="rounded-lg bg-[var(--creamed-oat)] px-3 py-2 text-xs font-bold text-[var(--ink)] transition hover:bg-[var(--soft-sandstone)]/70">
+                                            class="inline-flex min-w-16 items-center justify-center rounded-lg bg-[var(--creamed-oat)] px-3 py-2 text-xs font-bold text-[var(--ink)] transition hover:bg-[var(--soft-sandstone)]/70">
                                         Edit
                                     </button>
                                     <button onclick="openDeleteModal({{ $u->id }}, @js($u->name))"
-                                            class="rounded-lg bg-red-50 px-3 py-2 text-xs font-bold text-red-700 transition hover:bg-red-100">
+                                            class="inline-flex min-w-16 items-center justify-center rounded-lg bg-red-50 px-3 py-2 text-xs font-bold text-red-700 transition hover:bg-red-100">
                                         Delete
                                     </button>
                                 </div>
@@ -159,13 +158,13 @@
                 <p class="mt-3 text-xs text-[var(--muted)]">Joined {{ $u->created_at->format('M d, Y') }}</p>
 
                 @if($canManage)
-                    <div class="mt-4 flex flex-wrap gap-2 border-t border-[var(--soft-sandstone)]/35 pt-4">
+                    <div class="mt-4 grid grid-cols-2 gap-2 border-t border-[var(--soft-sandstone)]/35 pt-4">
                         <button onclick="openEditModal({{ $u->id }}, @js($u->name), @js($u->email), @js($u->role))"
-                                class="flex-1 rounded-xl bg-[var(--creamed-oat)] px-4 py-2.5 text-xs font-bold text-[var(--ink)] transition hover:bg-[var(--soft-sandstone)]/70">
+                                class="inline-flex items-center justify-center rounded-xl bg-[var(--creamed-oat)] px-4 py-2.5 text-xs font-bold text-[var(--ink)] transition hover:bg-[var(--soft-sandstone)]/70">
                             Edit
                         </button>
                         <button onclick="openDeleteModal({{ $u->id }}, @js($u->name))"
-                                class="flex-1 rounded-xl bg-red-50 px-4 py-2.5 text-xs font-bold text-red-700 transition hover:bg-red-100">
+                                class="inline-flex items-center justify-center rounded-xl bg-red-50 px-4 py-2.5 text-xs font-bold text-red-700 transition hover:bg-red-100">
                             Delete
                         </button>
                     </div>
@@ -274,6 +273,18 @@
     .theme-field:focus {
         border-color: var(--desert-rock);
         box-shadow: 0 0 0 3px rgba(164, 141, 120, .18);
+    }
+
+    .theme-table th.staff-actions-column,
+    .theme-table td.staff-actions-column {
+        width: 10rem;
+        text-align: center;
+        vertical-align: middle;
+    }
+
+    .theme-table td.staff-actions-column {
+        padding-left: 0.75rem;
+        padding-right: 0.75rem;
     }
 </style>
 

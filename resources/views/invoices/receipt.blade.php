@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Receipt #{{ $invoice->id }}</title>
+@include('layouts.partials.favicon')
 
 <style>
 @page {
@@ -177,6 +178,10 @@ thead td {
 
 <body>
 <div class="receipt">
+    @php($membershipTotal = (float) $membershipCharges->sum(fn ($membership) => (float) $membership->price_paid))
+    @php($receiptTotal = (float) $invoice->grand_total + $membershipTotal)
+    @php($receiptPaid = (float) $invoice->amount_paid + $membershipTotal)
+
     <div class="center">
         <img src="{{ asset('images/martinis-logo.png') }}" class="logo" alt="Martinis and Manicures Logo">
         <div class="receipt-title">Service Invoice</div>
@@ -284,6 +289,17 @@ thead td {
     @endforeach
     @endif
 
+    @if($membershipCharges->isNotEmpty())
+    <hr class="divider">
+    <div class="section-title">Membership</div>
+    @foreach($membershipCharges as $membership)
+    <div class="row">
+        <span>{{ $membership->plan?->name ?? 'Membership' }} <span class="muted">valid until {{ optional($membership->expires_at)->format('M d, Y') }}</span></span>
+        <span>PHP {{ number_format($membership->price_paid, 2) }}</span>
+    </div>
+    @endforeach
+    @endif
+
     <hr class="divider">
 
     <div class="total-box">
@@ -298,28 +314,40 @@ thead td {
             <span>- PHP {{ number_format($invoice->discount_amount, 2) }}</span>
         </div>
         @endif
+        @if($membershipTotal > 0)
+        <div class="row">
+            <span>Membership subtotal</span>
+            <span>PHP {{ number_format($membershipTotal, 2) }}</span>
+        </div>
+        @endif
 
         <div class="row total-row">
             <span>Grand Total</span>
-            <span>PHP {{ number_format($invoice->grand_total, 2) }}</span>
+            <span>PHP {{ number_format($receiptTotal, 2) }}</span>
         </div>
         <div class="row">
             <span>Amount Paid</span>
-            <span>PHP {{ number_format($invoice->amount_paid, 2) }}</span>
+            <span>PHP {{ number_format($receiptPaid, 2) }}</span>
         </div>
         <div class="row total-row">
-            <span>Balance</span>
+            <span>Service Balance</span>
             <span>PHP {{ number_format($invoice->balance, 2) }}</span>
         </div>
     </div>
 
-    @if($invoice->payments->isNotEmpty())
+    @if($invoice->payments->isNotEmpty() || $membershipCharges->isNotEmpty())
     <hr class="divider">
     <div class="section-title">Payment History</div>
     @foreach($invoice->payments as $payment)
         <div class="row">
             <span>{{ $payment->created_at->format('M d, Y g:i A') }} &middot; {{ ucfirst($payment->payment_method) }}@if($payment->payment_scope === 'per_client') &middot; {{ $payment->participants->pluck('display_name')->join(', ') ?: $payment->client_count.' client(s)' }}@endif</span>
             <span>PHP {{ number_format($payment->amount, 2) }}</span>
+        </div>
+    @endforeach
+    @foreach($membershipCharges as $membership)
+        <div class="row">
+            <span>{{ optional($membership->paid_at)->format('M d, Y g:i A') }} &middot; Membership &middot; {{ ucfirst($membership->payment_method) }}</span>
+            <span>PHP {{ number_format($membership->price_paid, 2) }}</span>
         </div>
     @endforeach
     @endif

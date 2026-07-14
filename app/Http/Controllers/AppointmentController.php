@@ -9,6 +9,7 @@ use App\Models\Client;
 use App\Models\ConsentForm;
 use App\Models\ConsentTemplate;
 use App\Models\AppointmentParticipant;
+use App\Models\MembershipPlan;
 use App\Models\Service;
 use App\Models\ServicePackage;
 use App\Models\User;
@@ -50,7 +51,7 @@ class AppointmentController extends Controller
             'service_ids' => 'required|array|min:1',
             'service_ids.*' => ['integer', 'distinct', Rule::exists('services', 'id')->where('is_active', true)],
             'participants' => 'nullable|array|min:1|max:10',
-            'participants.*.name' => 'nullable|string|max:255',
+            'participants.*.name' => 'required_with:participants|string|min:2|max:255',
             'participants.*.service_ids' => 'required_with:participants|array|min:1',
             'participants.*.service_ids.*' => ['integer', Rule::exists('services', 'id')->where('is_active', true)],
             'date' => 'required|date|after_or_equal:today',
@@ -343,8 +344,10 @@ class AppointmentController extends Controller
         ];
         });
 
+        $membershipPlans = MembershipPlan::where('is_active', true)->orderBy('name')->get();
+
         return response()
-            ->view('appointments.index', compact('appointments', 'staff', 'services', 'consentRecords', 'appointmentRecords', 'workflow', 'workflowCounts'))
+            ->view('appointments.index', compact('appointments', 'staff', 'services', 'consentRecords', 'appointmentRecords', 'workflow', 'workflowCounts', 'membershipPlans'))
             ->header('Cache-Control', 'no-store, no-cache, must-revalidate');
     }
 
@@ -454,7 +457,7 @@ class AppointmentController extends Controller
             'service_ids' => 'required|array|min:1',
             'service_ids.*' => 'integer|distinct|exists:services,id',
             'participants' => 'nullable|array|min:1|max:10',
-            'participants.*.name' => 'nullable|string|max:255',
+            'participants.*.name' => 'required_with:participants|string|min:2|max:255',
             'participants.*.service_ids' => 'required_with:participants|array|min:1',
             'participants.*.service_ids.*' => 'integer|exists:services,id',
             'date' => 'required|date',
@@ -654,6 +657,8 @@ class AppointmentController extends Controller
                         $this->syncAppointmentServices($appointment, $services);
                         $this->syncAppointmentParticipants($appointment, [
                             'full_name' => $appointment->full_name,
+                            'contact_number' => $appointment->contact_number,
+                            'email' => $appointment->email,
                             'party_size' => max(1, (int) $appointment->party_size),
                         ], $services);
                     }
@@ -1387,8 +1392,17 @@ class AppointmentController extends Controller
 
         $appointment->participants()->delete();
         foreach ($participants as $index => $data) {
+            $participantName = filled($data['name'] ?? null) ? $data['name'] : ($index === 0 ? $validated['full_name'] : null);
+            if (filled($participantName)) {
+                $this->resolveClient([
+                    'full_name' => $participantName,
+                    'contact_number' => $validated['contact_number'],
+                    'email' => $index === 0 ? ($validated['email'] ?? null) : null,
+                ]);
+            }
+
             $participant = $appointment->participants()->create([
-                'name' => filled($data['name'] ?? null) ? $data['name'] : ($index === 0 ? $validated['full_name'] : null),
+                'name' => $participantName,
                 'position' => $index + 1,
             ]);
             $participant->services()->sync(collect($data['service_ids'])->unique()->mapWithKeys(fn ($id) => [

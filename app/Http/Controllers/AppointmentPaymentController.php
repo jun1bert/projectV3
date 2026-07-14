@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Appointment;
+use App\Models\ClientMembership;
 use App\Models\Invoice;
 use App\Models\InvoicePayment;
+use App\Models\MembershipPlan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -31,6 +33,10 @@ class AppointmentPaymentController extends Controller
             'manual_prices.*' => 'numeric|min:0|max:999999.99',
             'discount_type' => 'nullable|in:none,percent,fixed',
             'discount_value' => 'nullable|numeric|min:0|max:999999.99',
+            'avail_membership' => 'nullable|boolean',
+            'membership_plan_id' => 'required_if:avail_membership,1|nullable|exists:membership_plans,id',
+            'membership_price_paid' => 'required_if:avail_membership,1|nullable|numeric|min:0|max:999999.99',
+            'membership_expires_at' => 'required_if:avail_membership,1|nullable|date|after_or_equal:today',
         ]);
 
         return DB::transaction(function () use ($request, $id) {
@@ -68,6 +74,26 @@ class AppointmentPaymentController extends Controller
             }
 
             $membership = $appointment->client?->activeMembership;
+            if ($request->boolean('avail_membership')) {
+                $plan = MembershipPlan::whereKey($request->input('membership_plan_id'))
+                    ->where('is_active', true)
+                    ->firstOrFail();
+
+                $membership = ClientMembership::create([
+                    'client_id' => $appointment->client_id,
+                    'membership_plan_id' => $plan->id,
+                    'starts_at' => today(),
+                    'expires_at' => $request->input('membership_expires_at'),
+                    'status' => 'active',
+                    'price_paid' => (float) $request->input('membership_price_paid'),
+                    'payment_method' => $request->method,
+                    'paid_at' => now(),
+                    'received_by' => $user->id,
+                    'notes' => 'Availed during appointment #'.$appointment->id.' payment.',
+                ]);
+                $membership->setRelation('plan', $plan);
+            }
+
             $discountType = $request->input('discount_type', 'none');
             $discountValue = (float) $request->input('discount_value', 0);
             if ($membership && $discountType === 'none' && $discountValue <= 0) {
@@ -143,6 +169,9 @@ class AppointmentPaymentController extends Controller
             }
 
             $paymentType = $request->input('payment_type', 'full');
+            $membershipPaymentAmount = $request->boolean('avail_membership')
+                ? (float) $request->input('membership_price_paid', 0)
+                : 0.0;
             $clientCount = null;
             $participantAmounts = collect();
             if ($paymentType === 'per_client') {
@@ -166,7 +195,9 @@ class AppointmentPaymentController extends Controller
                 $clientCount = $selected->count();
                 $amount = (float) $participantAmounts->sum() + $newAddOnTotal;
             } else {
-                $amount = $paymentType === 'partial' ? (float) $request->amount : $balance;
+                $amount = $paymentType === 'partial'
+                    ? max(0, (float) $request->amount - $membershipPaymentAmount)
+                    : $balance;
             }
 
             if ($amount > $balance) {

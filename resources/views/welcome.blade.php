@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Martinis & Manicures</title>
 
+    @include('layouts.partials.favicon')
+
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -710,16 +712,6 @@
             <div data-booking-step="3" class="hidden space-y-5">
 
             <div class="grid gap-4 sm:grid-cols-2">
-                {{-- Full name --}}
-                <div>
-                    <input type="text" id="field_name" name="full_name"
-                           placeholder="Full Name"
-                           value="{{ old('full_name') }}"
-                           class="form-field w-full p-4 rounded-xl"
-                           autocomplete="name">
-                    <p id="hint_name" class="field-hint hidden"></p>
-                </div>
-
                 {{-- Contact --}}
                 <div>
                     <input type="text" id="field_contact" name="contact_number"
@@ -759,23 +751,35 @@
                 ])->values();
             @endphp
             <div data-booking-step="1" class="flex flex-col gap-5">
-            <div class="order-2 min-w-0">
+            <div class="order-2 rounded-2xl border border-[var(--soft-sandstone)]/45 bg-white/45 p-4">
+                <label for="field_name" class="mb-2 block text-sm font-semibold text-[var(--ink)]">Main client name</label>
+                <input type="text" id="field_name" name="full_name"
+                       placeholder="Full Name"
+                       value="{{ old('full_name') }}"
+                       class="form-field w-full p-4 rounded-xl"
+                       autocomplete="name">
+                <p id="hint_name" class="field-hint hidden"></p>
+                <p class="mt-2 text-xs text-[var(--muted)]">For group bookings, this is Client 1 and the main contact person.</p>
+            </div>
+            <div class="order-3 min-w-0">
                 <select id="field_service_category" class="hidden" aria-hidden="true">
                     <option value="">Select Service Category</option>
                     @foreach($services->pluck('category')->unique() as $category)
                         <option value="{{ $category }}" {{ $oldService?->category === $category ? 'selected' : '' }}>{{ $category }}</option>
                     @endforeach
                 </select>
-                <label for="serviceSearch" class="mb-2 block text-sm font-semibold text-[var(--ink)]">2. Find a service</label>
+                <div id="serviceFilterBar" class="sticky top-20 z-20 mb-4 rounded-2xl border border-[var(--soft-sandstone)]/45 bg-[rgba(246,241,232,.96)] p-3 shadow-lg shadow-[#4d4037]/10 backdrop-blur">
+                <label for="serviceSearch" class="mb-2 block text-sm font-semibold text-[var(--ink)]">3. Find a service</label>
                 <div class="relative mb-3">
                     <input id="serviceSearch" type="search" class="form-field w-full rounded-xl py-3 pl-4 pr-10" placeholder="Search by service or category" autocomplete="off">
                     <span class="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-[var(--muted)]" aria-hidden="true">⌕</span>
                 </div>
-                <div id="serviceCategoryFilters" class="mb-4 flex max-w-full flex-wrap gap-2">
+                <div id="serviceCategoryFilters" class="flex max-h-24 max-w-full gap-2 overflow-y-auto pb-1 sm:max-h-none sm:flex-wrap sm:overflow-visible">
                     <button type="button" data-service-filter="all" class="service-filter shrink-0 rounded-full border border-[var(--soft-sandstone)] bg-white/70 px-4 py-2 text-xs font-semibold text-[var(--ink)]">All</button>
                     @foreach($services->pluck('category')->unique() as $category)
                         <button type="button" data-service-filter="{{ $category }}" class="service-filter shrink-0 rounded-full border border-[var(--soft-sandstone)] bg-white/70 px-4 py-2 text-xs font-semibold text-[var(--ink)]">{{ $category }}</button>
                     @endforeach
+                </div>
                 </div>
                 <select id="field_service" name="service_ids[]" multiple class="hidden" aria-hidden="true">
                     @foreach($services as $service)
@@ -793,10 +797,21 @@
                 <div id="serviceCatalogContent" class="hidden">
                 <p class="mb-2 text-sm font-semibold text-[var(--ink)]">Tap a service to add it</p>
                 <div class="rounded-2xl border border-[var(--soft-sandstone)]/45 bg-white/35 p-3 sm:p-4">
-                    <div class="mb-3 flex items-center justify-between gap-3"><strong id="currentParticipantTitle" class="text-sm text-[var(--ink)]">Client 1</strong><span id="currentParticipantBadge" class="text-xs text-[var(--muted)]">Primary client</span></div>
+                    <div class="mb-3 rounded-xl border border-[var(--soft-sandstone)]/45 bg-white/65 p-3">
+                        <div class="flex items-center justify-between gap-3">
+                            <div>
+                                <strong id="currentParticipantTitle" class="text-sm text-[var(--ink)]">Client 1 of 1</strong>
+                                <p id="currentParticipantBadge" class="mt-1 text-xs text-[var(--muted)]">Primary client</p>
+                            </div>
+                            <div id="clientStepControls" class="hidden shrink-0 items-center gap-2">
+                                <button type="button" id="previousClientButton" class="rounded-lg border border-[var(--soft-sandstone)] bg-white px-3 py-2 text-xs font-semibold text-[var(--ink)]">Prev</button>
+                                <button type="button" id="nextClientButton" class="rounded-lg border border-[var(--soft-sandstone)] bg-white px-3 py-2 text-xs font-semibold text-[var(--ink)]">Next</button>
+                            </div>
+                        </div>
+                    </div>
                     <div id="currentParticipantNameField" class="mb-3 hidden">
                         <label for="currentParticipantName" class="mb-1 block text-xs font-semibold text-[var(--muted)]">Client name</label>
-                        <input id="currentParticipantName" class="form-field w-full rounded-xl p-3" placeholder="Enter client name">
+                        <input id="currentParticipantName" class="form-field w-full rounded-xl p-3" placeholder="Enter this client's name">
                     </div>
                 <div id="currentClientCart" class="mb-4 rounded-xl border border-[var(--desert-rock)]/25 bg-[var(--creamed-oat)]/55 p-3">
                     <div class="flex items-center justify-between gap-3">
@@ -805,6 +820,9 @@
                     </div>
                     <p id="currentClientCartEmpty" class="mt-2 text-xs text-[var(--muted)]">Your cart is empty. Tap a service below to add it.</p>
                     <div id="currentClientCartItems" class="mt-2 space-y-2"></div>
+                    <button id="applyServicesToAll" type="button" class="mt-3 hidden w-full rounded-xl border border-[var(--desert-rock)]/35 bg-white/80 px-3 py-2 text-xs font-semibold text-[var(--ink)]">
+                        Apply these services to all clients
+                    </button>
                 </div>
                 <div id="serviceChoiceGrid" class="grid max-h-80 gap-3 overflow-y-auto pr-1 sm:grid-cols-2">
                     @foreach($services as $service)
@@ -822,10 +840,16 @@
                 </div>
                 <p id="hint_participant" class="field-hint hidden"></p>
                 <div class="mt-3 grid gap-2 sm:grid-cols-2">
-                    <button id="saveAndAddParticipant" type="button" class="hidden rounded-xl border border-[var(--desert-rock)]/35 bg-white px-4 py-3 text-sm font-semibold text-[var(--ink)]">Done &amp; add another client</button>
-                    <button id="finishParticipants" type="button" class="hidden btn-gold rounded-xl px-4 py-3 text-sm font-semibold">Done with group</button>
+                    <button id="saveAndAddParticipant" type="button" class="hidden rounded-xl border border-[var(--desert-rock)]/35 bg-white px-4 py-3 text-sm font-semibold text-[var(--ink)]">Save &amp; next client</button>
+                    <button id="finishParticipants" type="button" class="hidden btn-gold rounded-xl px-4 py-3 text-sm font-semibold">Choose date &amp; time</button>
                 </div>
-                <div id="participantSummary" class="mt-4 space-y-2"></div>
+                <div id="participantSummaryWrap" class="mt-4 hidden rounded-2xl border border-[var(--soft-sandstone)]/45 bg-white/35 p-3">
+                    <button id="participantSummaryToggle" type="button" class="flex w-full items-center justify-between gap-3 text-left text-sm font-semibold text-[var(--ink)]">
+                        <span>Group summary</span>
+                        <span id="participantSummaryToggleText" class="text-xs text-[var(--muted)]">Show</span>
+                    </button>
+                    <div id="participantSummary" class="mt-3 hidden space-y-2"></div>
+                </div>
                 <div id="participantInputs"></div>
                 <p id="packageBookingNotice" class="mt-3 hidden rounded-xl bg-violet-50 p-3 text-xs font-semibold text-violet-700">Multi-session packages are reserved for one client and cannot be combined with other services.</p>
                 <p id="hint_service" class="field-hint hidden"></p>
@@ -833,7 +857,30 @@
 
             {{-- Date & Time --}}
             <div class="order-1 rounded-2xl border border-[var(--soft-sandstone)]/45 bg-white/45 p-4">
-                <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><p class="text-sm font-semibold text-[var(--ink)]">Booking for one client</p><p class="mt-1 text-xs text-[var(--muted)]">Solo booking is selected by default.</p></div><button type="button" data-booking-type="group" aria-pressed="{{ old('party_size', 1) > 1 ? 'true' : 'false' }}" class="booking-type-button rounded-xl border border-[var(--soft-sandstone)] px-4 py-3 text-sm font-semibold">Booking for a group?</button></div>
+                <p class="mb-3 text-sm font-semibold text-[var(--ink)]">1. Who is this booking for?</p>
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <button type="button" data-booking-mode="solo" aria-pressed="{{ old('party_size', 1) > 1 ? 'false' : 'true' }}" class="booking-type-button rounded-xl border border-[var(--soft-sandstone)] px-4 py-4 text-left text-sm font-semibold">
+                        <span class="block text-base">Book for myself</span>
+                        <span class="mt-1 block text-xs font-medium opacity-80">One client, one appointment request.</span>
+                    </button>
+                    <button type="button" data-booking-mode="group" aria-pressed="{{ old('party_size', 1) > 1 ? 'true' : 'false' }}" class="booking-type-button rounded-xl border border-[var(--soft-sandstone)] px-4 py-4 text-left text-sm font-semibold">
+                        <span class="block text-base">Book for a group</span>
+                        <span class="mt-1 block text-xs font-medium opacity-80">Add clients and choose services per person.</span>
+                    </button>
+                </div>
+                <div id="groupSizeControls" class="mt-4 hidden rounded-xl border border-[var(--soft-sandstone)]/45 bg-white/55 p-3">
+                    <div class="flex items-center justify-between gap-3">
+                        <div>
+                            <p class="text-sm font-semibold text-[var(--ink)]">How many clients?</p>
+                            <p class="mt-1 text-xs text-[var(--muted)]">You can still customize each person's services.</p>
+                        </div>
+                        <div class="flex shrink-0 items-center gap-2">
+                            <button type="button" id="decreaseGroupSize" class="h-10 w-10 rounded-xl border border-[var(--soft-sandstone)] bg-white text-lg font-bold text-[var(--ink)]">-</button>
+                            <strong id="groupSizeDisplay" class="w-8 text-center text-[var(--ink)]">1</strong>
+                            <button type="button" id="increaseGroupSize" class="h-10 w-10 rounded-xl border border-[var(--soft-sandstone)] bg-white text-lg font-bold text-[var(--ink)]">+</button>
+                        </div>
+                    </div>
+                </div>
                 <input type="hidden" id="field_party_size" name="party_size" value="{{ old('party_size', 1) }}">
                 <p class="mt-3 text-xs text-[var(--muted)]">Group booking lets you choose different services for each client.</p>
             </div>
@@ -1127,6 +1174,7 @@ function renderCurrentClientCart() {
     </div>`).join('');
     const total = selectedServices.reduce((sum, service) => sum + Number(service.price), 0);
     document.getElementById('currentClientCartTotal').textContent = `${selectedServices.length} item${selectedServices.length === 1 ? '' : 's'} · PHP ${total.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    document.getElementById('applyServicesToAll')?.classList.toggle('hidden', !isGroupBooking || selectedServices.length === 0);
     items.querySelectorAll('[data-remove-cart-service]').forEach(button => button.addEventListener('click', () => {
         const input = document.querySelector(`#serviceChoiceGrid .service-choice-input[value="${CSS.escape(button.dataset.removeCartService)}"]`);
         if (input) {
@@ -1196,10 +1244,14 @@ function commitCurrentParticipant(showErrors = true) {
 function renderParticipantEditor(index) {
     currentParticipantIndex = Math.max(0, Math.min(index, participantState.length - 1));
     const participant = participantState[currentParticipantIndex];
-    document.getElementById('currentParticipantTitle').textContent = `Client ${currentParticipantIndex + 1}`;
-    document.getElementById('currentParticipantBadge').textContent = currentParticipantIndex === 0 ? 'Primary client' : 'Group member';
+    document.getElementById('currentParticipantTitle').textContent = `Client ${currentParticipantIndex + 1} of ${participantState.length}`;
+    document.getElementById('currentParticipantBadge').textContent = currentParticipantIndex === 0 ? 'Main client' : (participant.name || 'Name can be added later');
     document.getElementById('currentParticipantNameField').classList.toggle('hidden', currentParticipantIndex === 0);
     document.getElementById('currentParticipantName').value = currentParticipantIndex === 0 ? '' : participant.name;
+    document.getElementById('clientStepControls')?.classList.toggle('hidden', !isGroupBooking);
+    document.getElementById('clientStepControls')?.classList.toggle('flex', isGroupBooking);
+    document.getElementById('previousClientButton')?.toggleAttribute('disabled', currentParticipantIndex === 0);
+    document.getElementById('nextClientButton')?.toggleAttribute('disabled', currentParticipantIndex >= participantState.length - 1);
     const selected = new Set(participant.service_ids.map(String));
     document.querySelectorAll('#serviceChoiceGrid .service-choice-input').forEach(input => input.checked = selected.has(input.value));
     filterClientServices(document.getElementById('field_service_category')?.value || 'all');
@@ -1209,11 +1261,81 @@ function renderParticipantEditor(index) {
 
 function renderParticipantSummary() {
     const container = document.getElementById('participantSummary');
+    document.getElementById('participantSummaryWrap')?.classList.toggle('hidden', !isGroupBooking);
     container.innerHTML = participantState.map((participant, index) => `<div class="flex items-start justify-between gap-3 rounded-xl border ${index === currentParticipantIndex ? 'border-[var(--desert-rock)] bg-[rgba(230,218,200,.3)]' : 'border-[var(--soft-sandstone)]/45 bg-white/55'} p-3">
         <div class="min-w-0"><p class="text-sm font-semibold text-[var(--ink)]">${bookingEscape(participant.name || `Client ${index + 1}`)}</p><p class="mt-1 break-words text-xs text-[var(--muted)]">${bookingEscape(serviceNamesFor(participant.service_ids).join(', ') || 'No service selected')}</p></div>
         <button type="button" data-edit-participant="${index}" class="shrink-0 text-xs font-semibold text-[var(--desert-rock)]">Edit</button>
     </div>`).join('');
     container.querySelectorAll('[data-edit-participant]').forEach(button => button.addEventListener('click', () => renderParticipantEditor(Number(button.dataset.editParticipant))));
+}
+
+function refreshBookingModeControls() {
+    document.querySelectorAll('[data-booking-mode]').forEach(button => {
+        const active = button.dataset.bookingMode === (isGroupBooking ? 'group' : 'solo');
+        button.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+    document.getElementById('groupSizeControls')?.classList.toggle('hidden', !isGroupBooking);
+    document.getElementById('saveAndAddParticipant')?.classList.toggle('hidden', !isGroupBooking);
+    document.getElementById('finishParticipants')?.classList.toggle('hidden', !isGroupBooking);
+    const sizeDisplay = document.getElementById('groupSizeDisplay');
+    if (sizeDisplay) sizeDisplay.textContent = participantState.length;
+    const nextButton = document.getElementById('saveAndAddParticipant');
+    if (nextButton) {
+        nextButton.textContent = currentParticipantIndex < participantState.length - 1 ? 'Save & next client' : 'Add another client';
+    }
+    renderCurrentClientCart();
+}
+
+function resizeParticipantState(size) {
+    const targetSize = Math.max(1, Math.min(10, Number(size) || 1));
+    while (participantState.length < targetSize) {
+        participantState.push({ name: '', service_ids: [] });
+    }
+    if (participantState.length > targetSize) {
+        participantState = participantState.slice(0, targetSize);
+    }
+    currentParticipantIndex = Math.min(currentParticipantIndex, participantState.length - 1);
+    isGroupBooking = participantState.length > 1;
+    refreshBookingModeControls();
+    renderParticipantEditor(currentParticipantIndex);
+    syncParticipantServices();
+    updateBookingEstimate();
+}
+
+function setBookingMode(mode) {
+    const group = mode === 'group';
+    if (group) {
+        const packageIds = new Set(bookingServiceCatalog.filter(service => Number(service.session_count || 1) > 1).map(service => String(service.id)));
+        participantState = participantState.map(participant => ({ ...participant, service_ids: participant.service_ids.filter(id => !packageIds.has(String(id))) }));
+        document.querySelectorAll('#serviceChoiceGrid .service-choice-input').forEach(input => {
+            if (Number(input.dataset.sessionCount || 1) > 1) input.checked = false;
+        });
+        document.getElementById('packageBookingNotice')?.classList.add('hidden');
+        resizeParticipantState(Math.max(2, participantState.length));
+        return;
+    }
+
+    participantState = [participantState[0] || { name: document.getElementById('field_name').value.trim(), service_ids: [] }];
+    currentParticipantIndex = 0;
+    isGroupBooking = false;
+    refreshBookingModeControls();
+    renderParticipantEditor(0);
+    syncParticipantServices();
+    updateBookingEstimate();
+}
+
+function applyCurrentServicesToAllParticipants() {
+    if (!commitCurrentParticipant()) return;
+    const services = [...participantState[currentParticipantIndex].service_ids];
+    participantState = participantState.map((participant, index) => ({
+        ...participant,
+        service_ids: index === currentParticipantIndex ? participant.service_ids : [...services],
+    }));
+    syncParticipantServices();
+    renderParticipantEditor(currentParticipantIndex);
+    renderParticipantSummary();
+    updateBookingEstimate();
+    setHint('hint_participant', 'These services were applied to every client. You can still edit anyone individually.', 'ok');
 }
 
 /* Capacity check */
@@ -1238,6 +1360,11 @@ function updateAvailableTimes() {
         option.disabled = false;
         option.textContent = baseLabel;
     });
+}
+
+function resetServiceListScroll() {
+    const list = document.getElementById('serviceChoiceGrid');
+    if (list) list.scrollTop = 0;
 }
 
 /* Date helpers */
@@ -1280,9 +1407,13 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     const categoryField = document.getElementById('field_service_category');
     filterClientServices('all', true);
-    document.getElementById('serviceSearch')?.addEventListener('input', () => filterClientServices(categoryField?.value || 'all'));
+    document.getElementById('serviceSearch')?.addEventListener('input', () => {
+        filterClientServices(categoryField?.value || 'all');
+        resetServiceListScroll();
+    });
     categoryField?.addEventListener('change', () => {
         filterClientServices(categoryField.value);
+        resetServiceListScroll();
         document.getElementById('field_service')?.dispatchEvent(new Event('change', { bubbles: true }));
     });
 
@@ -1303,6 +1434,7 @@ document.addEventListener('DOMContentLoaded', function () {
         prompt?.classList.add('hidden');
         categoryField.value = category === 'all' ? '' : category;
         filterClientServices(category);
+        resetServiceListScroll();
         document.querySelectorAll('.service-filter').forEach(item => {
             const active = item === button;
             item.classList.toggle('bg-[var(--desert-rock)]', active);
@@ -1320,9 +1452,7 @@ document.addEventListener('DOMContentLoaded', function () {
             participantState = [participantState[0]];
             currentParticipantIndex = 0;
             isGroupBooking = false;
-            document.querySelectorAll('[data-booking-type]').forEach(button => { button.setAttribute('aria-pressed', 'false'); button.textContent = 'Booking for a group?'; });
-            document.getElementById('saveAndAddParticipant').classList.add('hidden');
-            document.getElementById('finishParticipants').classList.add('hidden');
+            refreshBookingModeControls();
             document.getElementById('packageBookingNotice').classList.remove('hidden');
         } else if (changed.checked) {
             document.querySelectorAll('#serviceChoiceGrid .service-choice-input[data-session-count]').forEach(input => {
@@ -1343,39 +1473,55 @@ document.addEventListener('DOMContentLoaded', function () {
         updateBookingEstimate();
     });
 
-    document.querySelectorAll('[data-booking-type]').forEach(button => button.addEventListener('click', () => {
-        const group = !isGroupBooking;
-        if (group) {
-            const packageIds = new Set(bookingServiceCatalog.filter(service => Number(service.session_count || 1) > 1).map(service => String(service.id)));
-            participantState = participantState.map(participant => ({ ...participant, service_ids: participant.service_ids.filter(id => !packageIds.has(String(id))) }));
-            document.querySelectorAll('#serviceChoiceGrid .service-choice-input').forEach(input => {
-                if (Number(input.dataset.sessionCount || 1) > 1) input.checked = false;
-            });
-            document.getElementById('packageBookingNotice').classList.add('hidden');
-        } else {
-            participantState = [participantState[0] || { name: document.getElementById('field_name').value.trim(), service_ids: [] }];
-            currentParticipantIndex = 0;
-        }
-        isGroupBooking = group;
-        document.querySelectorAll('[data-booking-type]').forEach(item => {
-            item.setAttribute('aria-pressed', group ? 'true' : 'false');
-            item.textContent = group ? 'Use solo booking' : 'Booking for a group?';
-        });
-        document.getElementById('saveAndAddParticipant').classList.toggle('hidden', !group);
-        document.getElementById('finishParticipants').classList.toggle('hidden', !group);
-        renderParticipantEditor(currentParticipantIndex);
-        syncParticipantServices();
-        updateBookingEstimate();
+    document.querySelectorAll('[data-booking-mode]').forEach(button => button.addEventListener('click', () => {
+        setBookingMode(button.dataset.bookingMode);
     }));
+
+    document.getElementById('decreaseGroupSize')?.addEventListener('click', () => {
+        resizeParticipantState(participantState.length - 1);
+    });
+
+    document.getElementById('increaseGroupSize')?.addEventListener('click', () => {
+        resizeParticipantState(participantState.length + 1);
+    });
+
+    document.getElementById('applyServicesToAll')?.addEventListener('click', applyCurrentServicesToAllParticipants);
+
+    document.getElementById('previousClientButton')?.addEventListener('click', () => {
+        commitCurrentParticipant(false);
+        renderParticipantEditor(currentParticipantIndex - 1);
+    });
+
+    document.getElementById('nextClientButton')?.addEventListener('click', () => {
+        if (!commitCurrentParticipant()) return;
+        renderParticipantEditor(currentParticipantIndex + 1);
+        document.getElementById('serviceChoiceGrid').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
+    document.getElementById('participantSummaryToggle')?.addEventListener('click', () => {
+        const summary = document.getElementById('participantSummary');
+        const expanded = summary && !summary.classList.contains('hidden');
+        summary?.classList.toggle('hidden', expanded);
+        const label = document.getElementById('participantSummaryToggleText');
+        if (label) label.textContent = expanded ? 'Show' : 'Hide';
+    });
 
     document.getElementById('saveAndAddParticipant')?.addEventListener('click', () => {
         if (!commitCurrentParticipant()) return;
-        if (participantState.length >= 10) {
-            setHint('hint_participant', 'A group booking can include up to 10 clients.', 'error');
-            return;
+        if (currentParticipantIndex < participantState.length - 1) {
+            renderParticipantEditor(currentParticipantIndex + 1);
+        } else {
+            if (participantState.length >= 10) {
+                setHint('hint_participant', 'A group booking can include up to 10 clients.', 'error');
+                return;
+            }
+            participantState.push({ name: '', service_ids: [] });
+            isGroupBooking = true;
+            refreshBookingModeControls();
+            syncParticipantServices();
+            updateBookingEstimate();
+            renderParticipantEditor(participantState.length - 1);
         }
-        participantState.push({ name: '', service_ids: [] });
-        renderParticipantEditor(participantState.length - 1);
         document.getElementById('serviceChoiceGrid').scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
 
@@ -1403,12 +1549,10 @@ document.addEventListener('DOMContentLoaded', function () {
         syncParticipantServices();
         renderParticipantSummary();
     });
-    document.querySelectorAll('[data-booking-type]').forEach(button => {
-        button.setAttribute('aria-pressed', isGroupBooking ? 'true' : 'false');
-        button.textContent = isGroupBooking ? 'Use solo booking' : 'Booking for a group?';
-    });
-    document.getElementById('saveAndAddParticipant').classList.toggle('hidden', !isGroupBooking);
-    document.getElementById('finishParticipants').classList.toggle('hidden', !isGroupBooking);
+    if (isGroupBooking && participantState.length < 2) {
+        resizeParticipantState(2);
+    }
+    refreshBookingModeControls();
     renderParticipantEditor(0);
     syncParticipantServices();
     updateBookingEstimate();

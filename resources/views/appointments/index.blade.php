@@ -961,9 +961,21 @@
                         <span>Existing add-ons</span>
                         <span id="pm_existing_add_ons" class="font-semibold text-[var(--ink)]">PHP 0.00</span>
                     </div>
+                    <div id="pm_new_add_ons_row" class="mt-2 hidden justify-between gap-4 rounded-lg bg-[rgba(230,218,200,.28)] px-3 py-2 text-[var(--ink)]">
+                        <span class="font-semibold">New add-ons</span>
+                        <span id="pm_new_add_ons" class="font-semibold">PHP 0.00</span>
+                    </div>
+                    <div id="pm_membership_fee_row" class="mt-2 hidden justify-between gap-4 rounded-lg bg-emerald-50 px-3 py-2 text-emerald-800">
+                        <span id="pm_membership_fee_label" class="font-semibold">Membership fee</span>
+                        <span id="pm_membership_fee_amount" class="font-semibold">PHP 0.00</span>
+                    </div>
                     <div id="pm_membership_row" class="mt-2 hidden justify-between gap-4 rounded-lg bg-emerald-50 px-3 py-2 text-emerald-800">
                         <span id="pm_membership_name" class="font-semibold">Membership</span>
                         <span id="pm_membership_discount" class="font-semibold"></span>
+                    </div>
+                    <div id="pm_discount_row" class="mt-2 hidden justify-between gap-4 rounded-lg bg-amber-50 px-3 py-2 text-amber-800">
+                        <span id="pm_discount_label" class="font-semibold">Discount</span>
+                        <span id="pm_discount_amount" class="font-semibold">-PHP 0.00</span>
                     </div>
                     <div class="mt-3 flex justify-between gap-4 border-t border-[rgba(164,141,120,.18)] pt-3">
                         <span class="font-semibold text-[var(--ink)]">Total</span>
@@ -997,6 +1009,40 @@
                     <div id="paymentVariablePricing" class="space-y-3"></div>
                 </div>
 
+                <div id="paymentMembershipAvailBox" class="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3">
+                    <label class="flex items-start gap-2 text-sm font-semibold text-emerald-900">
+                        <input id="payment_avail_membership" name="avail_membership" value="1" type="checkbox" class="mt-1 accent-emerald-700">
+                        <span>Client avails membership now</span>
+                    </label>
+                    <div id="paymentMembershipFields" class="mt-3 hidden space-y-3">
+                        <div>
+                            <label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Membership plan</label>
+                            <select id="payment_membership_plan_id" name="membership_plan_id" class="theme-field px-3 py-2.5">
+                                <option value="">Select membership</option>
+                                @foreach($membershipPlans as $plan)
+                                    <option value="{{ $plan->id }}"
+                                            data-price="{{ $plan->price }}"
+                                            data-discount-type="{{ $plan->discount_type }}"
+                                            data-discount-value="{{ $plan->discount_value }}">
+                                        {{ $plan->name }} - PHP {{ number_format($plan->price, 2) }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="grid gap-3 sm:grid-cols-2">
+                            <div>
+                                <label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Membership amount</label>
+                                <input id="payment_membership_price_paid" name="membership_price_paid" type="number" min="0" step="0.01" class="theme-field px-3 py-2.5">
+                            </div>
+                            <div>
+                                <label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Valid until</label>
+                                <input id="payment_membership_expires_at" name="membership_expires_at" type="date" class="theme-field px-3 py-2.5">
+                            </div>
+                        </div>
+                        <p class="text-xs text-emerald-800">The membership discount will apply to this service payment, and the membership fee is added to the amount due.</p>
+                    </div>
+                </div>
+
                 <div class="grid gap-3 sm:grid-cols-2">
                     <div><label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Discount</label><select name="discount_type" id="payment_discount_type" class="theme-field px-3 py-2.5"><option value="none">No discount</option><option value="percent">Percentage (%)</option><option value="fixed">Fixed amount (PHP)</option></select></div>
                     <div><label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Discount value</label><input type="number" name="discount_value" id="payment_discount_value" min="0" step="0.01" value="0" class="theme-field px-3 py-2.5"></div>
@@ -1019,7 +1065,7 @@
                 </div>
 
                 <div>
-                    <label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Amount to pay</label>
+                    <label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Amount to collect</label>
                     <input type="number" name="amount" id="payment_amount" min="0.01" step="0.01" class="theme-field px-3 py-2.5" readonly required>
                 </div>
 
@@ -1405,20 +1451,33 @@ function newPaymentAddOnTotal() {
     }, 0);
 }
 
+function currentMembershipPaymentAmount() {
+    return document.getElementById('payment_avail_membership')?.checked
+        ? Math.max(0, Number(document.getElementById('payment_membership_price_paid')?.value) || 0)
+        : 0;
+}
+
 function updatePaymentAddOnTotals() {
     const addOnTotal = newPaymentAddOnTotal();
-    const total = currentInvoiceTotal + addOnTotal;
-    const balance = currentInvoiceBalance + addOnTotal;
+    const membershipTotal = currentMembershipPaymentAmount();
+    const total = currentInvoiceTotal + addOnTotal + membershipTotal;
+    const balance = currentInvoiceBalance + addOnTotal + membershipTotal;
     document.getElementById('paymentAddOnSummary').classList.toggle('hidden', addOnTotal <= 0);
     document.getElementById('paymentAddOnSummary').classList.toggle('flex', addOnTotal > 0);
     document.getElementById('paymentAddOnTotal').textContent = money(addOnTotal);
+    document.getElementById('pm_new_add_ons_row').classList.toggle('hidden', addOnTotal <= 0);
+    document.getElementById('pm_new_add_ons_row').classList.toggle('flex', addOnTotal > 0);
+    document.getElementById('pm_new_add_ons').textContent = money(addOnTotal);
+    document.getElementById('pm_membership_fee_row').classList.toggle('hidden', membershipTotal <= 0);
+    document.getElementById('pm_membership_fee_row').classList.toggle('flex', membershipTotal > 0);
+    document.getElementById('pm_membership_fee_amount').textContent = money(membershipTotal);
     document.getElementById('pm_total').textContent = money(total);
     document.getElementById('pm_balance').textContent = money(balance);
     const paymentType = document.getElementById('payment_type').value;
     if (paymentType === 'full') document.getElementById('payment_amount').value = balance.toFixed(2);
     if (paymentType === 'per_client') {
         const participantTotal = Array.from(document.querySelectorAll('.payment-participant:checked')).reduce((sum, input) => sum + Number(input.dataset.balance || 0), 0);
-        document.getElementById('payment_amount').value = (participantTotal + addOnTotal).toFixed(2);
+        document.getElementById('payment_amount').value = (participantTotal + addOnTotal + membershipTotal).toFixed(2);
     }
 }
 
@@ -1439,6 +1498,12 @@ function updateVariablePaymentTotal() {
     const discountType = document.getElementById('payment_discount_type').value;
     const discountValue = Math.max(0, Number(document.getElementById('payment_discount_value').value) || 0);
     const discount = discountType === 'percent' ? serviceTotal * Math.min(100, discountValue) / 100 : (discountType === 'fixed' ? Math.min(serviceTotal, discountValue) : 0);
+    document.getElementById('pm_discount_row').classList.toggle('hidden', discount <= 0);
+    document.getElementById('pm_discount_row').classList.toggle('flex', discount > 0);
+    document.getElementById('pm_discount_label').textContent = discountType === 'percent'
+        ? `Discount (${Math.min(100, discountValue).toFixed(2)}%)`
+        : 'Discount';
+    document.getElementById('pm_discount_amount').textContent = `-${money(discount)}`;
     currentServicePrice = serviceTotal;
     currentInvoiceTotal = serviceTotal - discount + Number(currentPaymentAppointment.billing_add_on_total || 0);
     currentInvoiceBalance = Math.max(0, currentInvoiceTotal - Number(currentPaymentAppointment.billing_paid || 0));
@@ -1451,6 +1516,36 @@ function updateVariablePaymentTotal() {
 document.getElementById('paymentVariablePricing')?.addEventListener('input', updateVariablePaymentTotal);
 document.getElementById('payment_discount_type')?.addEventListener('change', updateVariablePaymentTotal);
 document.getElementById('payment_discount_value')?.addEventListener('input', updateVariablePaymentTotal);
+
+function togglePaymentMembershipFields() {
+    const enabled = document.getElementById('payment_avail_membership')?.checked;
+    document.getElementById('paymentMembershipFields')?.classList.toggle('hidden', !enabled);
+    ['payment_membership_plan_id', 'payment_membership_price_paid', 'payment_membership_expires_at'].forEach(id => {
+        const field = document.getElementById(id);
+        if (field) field.required = Boolean(enabled);
+    });
+    if (!enabled && currentPaymentAppointment) {
+        const membership = currentPaymentAppointment.membership || null;
+        document.getElementById('payment_discount_type').value = membership?.discount_type || 'none';
+        document.getElementById('payment_discount_value').value = membership ? Number(membership.discount_value || 0).toFixed(2) : '0';
+        updateVariablePaymentTotal();
+    }
+}
+
+document.getElementById('payment_avail_membership')?.addEventListener('change', togglePaymentMembershipFields);
+document.getElementById('payment_membership_plan_id')?.addEventListener('change', function () {
+    const selected = this.selectedOptions[0];
+    document.getElementById('payment_membership_price_paid').value = selected?.dataset.price || '';
+    document.getElementById('pm_membership_fee_label').textContent = selected?.value
+        ? `Membership fee (${selected.textContent.trim().split(' - PHP ')[0]})`
+        : 'Membership fee';
+    if (selected?.dataset.discountType) {
+        document.getElementById('payment_discount_type').value = selected.dataset.discountType;
+        document.getElementById('payment_discount_value').value = Number(selected.dataset.discountValue || 0).toFixed(2);
+    }
+    updateVariablePaymentTotal();
+});
+document.getElementById('payment_membership_price_paid')?.addEventListener('input', updatePaymentAddOnTotals);
 
 document.getElementById('addPaymentAddOn')?.addEventListener('click', () => {
     const index = paymentAddOnIndex++;
@@ -1492,6 +1587,12 @@ document.addEventListener('click', (event) => {
             ? `${Number(membership.discount_value).toFixed(2)}% off`
             : `${money(Number(membership.discount_value))} off`;
     }
+    document.getElementById('payment_avail_membership').checked = false;
+    document.getElementById('payment_membership_plan_id').value = '';
+    document.getElementById('payment_membership_price_paid').value = '';
+    document.getElementById('payment_membership_expires_at').value = '';
+    document.getElementById('pm_membership_fee_label').textContent = 'Membership fee';
+    togglePaymentMembershipFields();
     currentServicePrice = Number(appointment.billing_service_total || appointment.billing_total || 0);
     document.getElementById('payment_appointment_id').value = appointment.id;
     calculatePaymentTotal(appointment.billing_total, appointment.billing_paid, appointment.billing_balance);
@@ -1521,7 +1622,7 @@ document.addEventListener('click', (event) => {
 document.getElementById('payment_type')?.addEventListener('change', (event) => {
     const amount = document.getElementById('payment_amount');
     const appointment = appointmentRecords[document.getElementById('payment_appointment_id').value];
-    const balance = currentInvoiceBalance + newPaymentAddOnTotal();
+    const balance = currentInvoiceBalance + newPaymentAddOnTotal() + currentMembershipPaymentAmount();
     const partial = event.target.value === 'partial';
     const perClient = event.target.value === 'per_client';
     document.getElementById('paymentClientCountField').classList.toggle('hidden', !perClient);
@@ -1534,7 +1635,7 @@ document.getElementById('payment_type')?.addEventListener('change', (event) => {
 document.getElementById('paymentParticipantChoices')?.addEventListener('change', () => {
     const selected = Array.from(document.querySelectorAll('.payment-participant:checked'));
     document.getElementById('payment_client_count').value = Math.max(1, selected.length);
-    document.getElementById('payment_amount').value = (selected.reduce((sum, input) => sum + Number(input.dataset.balance || 0), 0) + newPaymentAddOnTotal()).toFixed(2);
+    document.getElementById('payment_amount').value = (selected.reduce((sum, input) => sum + Number(input.dataset.balance || 0), 0) + newPaymentAddOnTotal() + currentMembershipPaymentAmount()).toFixed(2);
 });
 
 document.addEventListener('click', (event) => {
