@@ -138,7 +138,14 @@
     .workflow-tab:hover { background: rgba(230,218,200,.35); color: var(--ink); }
     .workflow-tab-active { border-color: var(--desert-rock); background: var(--desert-rock); color: white; }
     .service-workspace { padding-right: .25rem; }
-    .service-client-card { border: 1px solid rgba(164,141,120,.2); background: rgba(250,249,246,.7); }
+    .client-step-nav { border: 1px solid rgba(164,141,120,.2); background: rgba(250,249,246,.88); }
+    .client-step-button { border: 1px solid rgba(164,141,120,.22); background: white; color: var(--muted); }
+    .client-step-button[data-active="true"] { border-color: var(--desert-rock); background: var(--desert-rock); color: white; box-shadow: 0 10px 22px rgba(77,64,55,.16); }
+    .client-step-button[data-complete="true"]:not([data-active="true"]) { border-color: rgba(16,185,129,.35); background: #ecfdf5; color: #047857; }
+    .service-client-card { border: 1px solid rgba(164,141,120,.2); background: rgba(250,249,246,.7); scroll-margin-top: 1rem; }
+    .service-client-card[data-active="true"] { border-color: var(--desert-rock); background: #fff; box-shadow: 0 18px 36px rgba(77,64,55,.16); }
+    .service-client-number { background: rgba(164,141,120,.16); color: var(--desert-rock); }
+    .service-client-card[data-active="true"] .service-client-number { background: var(--desert-rock); color: white; }
     .service-task { border-left: 3px solid rgba(164,141,120,.35); background: white; }
     .service-task[data-state="completed"] { border-left-color: #10b981; }
     .service-task[data-state="not_completed"] { border-left-color: #f59e0b; }
@@ -2264,9 +2271,46 @@ function renderServiceAssignmentEditor(appointment) {
     const container = document.getElementById('editServiceAssignments');
     if (!container) return;
 
-    container.innerHTML = (appointment.participants || []).map(participant => `
-        <section class="service-client-card rounded-xl p-3">
-            <div class="mb-3 flex items-center justify-between gap-3"><div><span class="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">Client ${escapeHtml(participant.position)}</span><strong class="mt-0.5 block text-sm text-[var(--ink)]">${escapeHtml(participant.name)}</strong></div><span class="rounded-full bg-[rgba(230,218,200,.5)] px-2 py-1 text-[10px] font-semibold text-[var(--muted)]">${participant.service_items.length} service${participant.service_items.length === 1 ? '' : 's'}</span></div>
+    const participants = appointment.participants || [];
+    container.innerHTML = `
+        ${participants.length > 1 ? `<div class="client-step-nav sticky top-2 z-20 rounded-xl p-2">
+            <div class="mb-2 flex items-center justify-between gap-3 px-1">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">Group clients</span>
+                <span id="activeClientStepHint" class="text-[11px] font-semibold text-[var(--desert-rock)]"></span>
+            </div>
+            <div class="flex gap-2 overflow-x-auto pb-1">
+                ${participants.map((participant, index) => {
+                    const services = participant.service_items || [];
+                    const completed = services.length > 0 && services.every(service => ['completed', 'rescheduled'].includes(service.status || 'scheduled'));
+                    return `<button type="button" class="client-step-button shrink-0 rounded-lg px-3 py-2 text-left text-xs font-semibold" data-client-step="${participant.position}" data-complete="${completed ? 'true' : 'false'}">
+                        <span class="block text-[10px] uppercase opacity-75">Client ${index + 1}</span>
+                        <span class="block max-w-32 truncate">${escapeHtml(participant.name)}</span>
+                    </button>`;
+                }).join('')}
+            </div>
+        </div>` : ''}
+        ${participants.map((participant, participantIndex) => {
+            const participantServices = participant.service_items || [];
+            const finishedCount = participantServices.filter(service => ['completed', 'rescheduled'].includes(service.status || 'scheduled')).length;
+            const assignedCount = participantServices.filter(service => (service.staff_ids || []).length > 0 || service.status === 'rescheduled').length;
+            return `
+        <section class="service-client-card rounded-xl p-3" data-client-card="${participant.position}">
+            <div class="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div class="flex min-w-0 items-center gap-3">
+                    <span class="service-client-number flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold">${participantIndex + 1}</span>
+                    <div class="min-w-0 flex-1">
+                        <span class="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">Client ${escapeHtml(participant.position)} of ${participants.length}</span>
+                        <label class="mt-1 block">
+                            <span class="sr-only">Client ${escapeHtml(participant.position)} name</span>
+                            <input type="text" class="theme-field participant-name-input px-3 py-2 text-sm font-semibold" data-participant-position="${participant.position}" value="${escapeHtml(participant.name)}" placeholder="Enter client name">
+                        </label>
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <span class="rounded-full bg-[rgba(230,218,200,.5)] px-2.5 py-1 text-[10px] font-semibold text-[var(--muted)]">${assignedCount}/${participantServices.length} assigned</span>
+                    <span class="rounded-full ${finishedCount === participantServices.length && participantServices.length ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'} px-2.5 py-1 text-[10px] font-semibold">${finishedCount}/${participantServices.length} done</span>
+                </div>
+            </div>
             <div class="space-y-2">${(participant.service_items || []).map(service => {
                 const selected = new Set((service.staff_ids || []).map(String));
                 const serviceStatus = service.status || 'scheduled';
@@ -2302,9 +2346,37 @@ function renderServiceAssignmentEditor(appointment) {
                     </div>
                 </div>`;
             }).join('')}</div>
-        </section>
-    `).join('');
+            ${participants.length > 1 ? `<div class="mt-3 flex flex-col gap-2 border-t border-[rgba(164,141,120,.14)] pt-3 sm:flex-row sm:items-center sm:justify-between">
+                <span class="text-xs font-semibold text-[var(--muted)]">Current client: <span data-current-client-name>${escapeHtml(participant.name)}</span></span>
+                <div class="flex gap-2">
+                    ${participantIndex > 0 ? `<button type="button" class="muted-button rounded-lg px-3 py-2 text-xs font-semibold" data-client-jump="${participants[participantIndex - 1].position}">Previous client</button>` : ''}
+                    ${participantIndex < participants.length - 1 ? `<button type="button" class="theme-button rounded-lg px-3 py-2 text-xs font-semibold" data-save-next-client="${participants[participantIndex + 1].position}">Save & next: ${escapeHtml(participants[participantIndex + 1].name)}</button>` : '<span class="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">Last client</span>'}
+                </div>
+            </div>` : ''}
+        </section>`;
+        }).join('')}
+    `;
 
+    container.querySelectorAll('[data-client-step], [data-client-jump]').forEach(button => {
+        button.addEventListener('click', () => focusGroupClient(button.dataset.clientStep || button.dataset.clientJump));
+    });
+    container.querySelectorAll('[data-save-next-client]').forEach(button => {
+        button.addEventListener('click', () => {
+            editSaveNextClientPosition = button.dataset.saveNextClient;
+            document.getElementById('editAppointmentForm')?.requestSubmit();
+        });
+    });
+    container.querySelectorAll('.participant-name-input').forEach(input => {
+        input.addEventListener('input', () => {
+            const position = input.dataset.participantPosition;
+            const name = input.value.trim() || `Client ${position}`;
+            const step = container.querySelector(`[data-client-step="${CSS.escape(String(position))}"] span:last-child`);
+            const current = input.closest('[data-client-card]')?.querySelector('[data-current-client-name]');
+            if (step) step.textContent = name;
+            if (current) current.textContent = name;
+            if (position === '1') document.getElementById('edit_full_name').value = name;
+        });
+    });
     container.querySelectorAll('.service-assignment-select').forEach(select => {
         enhanceStaffPicker(select);
         select.addEventListener('change', () => {
@@ -2339,6 +2411,31 @@ function renderServiceAssignmentEditor(appointment) {
     container.querySelectorAll('.save-service-status').forEach(button => button.addEventListener('click', () => saveServiceStatus(button)));
     updateAssignmentProgress();
     updateGuidedWorkflow(appointment);
+    const firstOpen = participants.find(participant => (participant.service_items || []).some(service => !['completed', 'rescheduled'].includes(service.status || 'scheduled')));
+    focusGroupClient(firstOpen?.position || participants[0]?.position, false);
+}
+
+function focusGroupClient(position, shouldScroll = true) {
+    if (!position) return;
+    const container = document.getElementById('editServiceAssignments');
+    const target = container?.querySelector(`[data-client-card="${CSS.escape(String(position))}"]`);
+    if (!container || !target) return;
+
+    container.querySelectorAll('[data-client-card]').forEach(card => {
+        card.dataset.active = card === target ? 'true' : 'false';
+    });
+    container.querySelectorAll('[data-client-step]').forEach(button => {
+        button.dataset.active = button.dataset.clientStep === String(position) ? 'true' : 'false';
+    });
+
+    const name = target.querySelector('.participant-name-input')?.value.trim() || `Client ${position}`;
+    const hint = document.getElementById('activeClientStepHint');
+    if (hint) hint.textContent = `Now viewing ${name}`;
+
+    if (shouldScroll) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        target.querySelector('.participant-name-input, .staff-picker-trigger, .service-status-select, button')?.focus({ preventScroll: true });
+    }
 }
 
 let completionConfirmAction = null;
@@ -2401,6 +2498,8 @@ document.getElementById('workflowAssignAction')?.addEventListener('click', () =>
         const select = card.querySelector('.service-assignment-select');
         return select && select.selectedOptions.length === 0;
     }) || cards[0];
+    const clientCard = target?.closest('[data-client-card]');
+    if (clientCard) focusGroupClient(clientCard.dataset.clientCard, false);
     target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     target?.querySelector('.staff-picker-trigger')?.focus();
 });
@@ -2503,6 +2602,8 @@ function closeEditAppointmentModal() {
     setBodyLock(false);
 }
 
+let editSaveNextClientPosition = null;
+
 document.getElementById('editAppointmentForm')?.addEventListener('submit', async function (event) {
     event.preventDefault();
 
@@ -2522,7 +2623,8 @@ document.getElementById('editAppointmentForm')?.addEventListener('submit', async
         const participantServiceIds = structureUnchanged && existingParticipant
             ? existingParticipant.service_items.map(service => String(service.id))
             : chosenServiceIds;
-        formData.append(`participants[${index}][name]`, index === 0 ? document.getElementById('edit_full_name').value : (existingParticipant?.name || `Client ${index + 1}`));
+        const typedName = document.querySelector(`.participant-name-input[data-participant-position="${index + 1}"]`)?.value.trim();
+        formData.append(`participants[${index}][name]`, typedName || (index === 0 ? document.getElementById('edit_full_name').value : (existingParticipant?.name || `Client ${index + 1}`)));
         participantServiceIds.forEach(serviceId => formData.append(`participants[${index}][service_ids][]`, serviceId));
     }
 
@@ -2552,9 +2654,25 @@ document.getElementById('editAppointmentForm')?.addEventListener('submit', async
             throw new Error(data.message || 'Failed to update appointment.');
         }
 
+        if (editSaveNextClientPosition) {
+            (record.participants || []).forEach((participant, index) => {
+                const typedName = document.querySelector(`.participant-name-input[data-participant-position="${index + 1}"]`)?.value.trim();
+                if (typedName) participant.name = typedName;
+            });
+            record.full_name = document.getElementById('edit_full_name').value;
+            showToast('Saved. Moving to the next client.', 'success');
+            renderServiceAssignmentEditor(record);
+            focusGroupClient(editSaveNextClientPosition);
+            editSaveNextClientPosition = null;
+            button.disabled = false;
+            button.textContent = 'Save changes';
+            return;
+        }
+
         window.location.reload();
     } catch (error) {
         showToast(error.message || 'Something went wrong while updating the appointment.');
+        editSaveNextClientPosition = null;
         button.disabled = false;
         button.textContent = 'Save changes';
     }
