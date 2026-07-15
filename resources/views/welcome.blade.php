@@ -862,7 +862,7 @@
                     <span class="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-[var(--muted)]" aria-hidden="true">⌕</span>
                 </div>
                 <input id="field_service_category" type="hidden" value="all">
-                <div id="serviceCategoryFilters" class="hidden max-h-56 gap-2 overflow-y-auto pb-1 sm:grid sm:max-h-none sm:grid-cols-2 lg:grid-cols-3">
+                <div id="serviceCategoryFilters" class="hidden max-h-56 gap-2 overflow-y-auto pb-1 lg:grid lg:max-h-none lg:grid-cols-3">
                     <button type="button" data-service-filter="all" aria-pressed="true" class="service-filter service-category-card rounded-xl border border-[var(--desert-rock)] bg-[var(--desert-rock)] px-4 py-3 text-left text-sm font-semibold text-white">
                         <span class="block">All services</span>
                         <span class="mt-1 block text-xs font-medium opacity-80">{{ $services->count() }} options</span>
@@ -874,7 +874,7 @@
                         </button>
                     @endforeach
                 </div>
-                <p id="currentServiceCategoryLabel" class="mt-2 hidden text-xs font-semibold text-[var(--desert-rock)] sm:block">Showing: All services</p>
+                <p id="currentServiceCategoryLabel" class="mt-2 hidden text-xs font-semibold text-[var(--desert-rock)] lg:block">Showing: All services</p>
                 </div>
                 <select id="field_service" name="service_ids[]" multiple class="hidden" aria-hidden="true">
                     @foreach($services as $service)
@@ -1307,6 +1307,10 @@ function toggleServiceCategoryFiltersForSearch() {
     document.getElementById('serviceCategoryFilters')?.classList.toggle('hidden', searching);
 }
 
+function serviceCategoriesAreVisible() {
+    return window.matchMedia('(min-width: 1024px)').matches;
+}
+
 function renderCurrentClientCart() {
     const participant = participantState[currentParticipantIndex] || { service_ids: [] };
     const selectedIds = new Set(participant.service_ids.map(String));
@@ -1601,7 +1605,8 @@ document.addEventListener('DOMContentLoaded', function () {
         isGroupBooking = false;
     }
     const categoryField = document.getElementById('field_service_category');
-    const initialCategory = categoryField?.value || 'all';
+    const initialCategory = serviceCategoriesAreVisible() ? (categoryField?.value || 'all') : 'all';
+    if (categoryField) categoryField.value = initialCategory;
     filterClientServices(initialCategory, true);
     setActiveServiceFilterByCategory(initialCategory);
     toggleServiceCategoryFiltersForSearch();
@@ -1633,6 +1638,13 @@ document.addEventListener('DOMContentLoaded', function () {
         resetServiceListScroll();
         setActiveServiceFilter(button);
     }));
+
+    window.addEventListener('resize', () => {
+        if (serviceCategoriesAreVisible() || !categoryField || categoryField.value === 'all') return;
+        categoryField.value = 'all';
+        filterClientServices('all');
+        setActiveServiceFilterByCategory('all');
+    });
 
     document.getElementById('bookingForm')?.addEventListener('change', event => {
         if (!event.target.classList.contains('service-choice-input')) return;
