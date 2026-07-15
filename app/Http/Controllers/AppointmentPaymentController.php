@@ -8,6 +8,7 @@ use App\Models\ClientMembership;
 use App\Models\Invoice;
 use App\Models\InvoicePayment;
 use App\Models\MembershipPlan;
+use App\Support\ServicePricing;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -29,7 +30,7 @@ class AppointmentPaymentController extends Controller
             'add_ons.*.unit_price' => 'required|numeric|min:0.01|max:999999.99',
             'notes' => 'nullable|string|max:1000',
             'service_quantities' => 'nullable|array',
-            'service_quantities.*' => 'integer|min:1|max:1000',
+            'service_quantities.*' => 'numeric|min:0.01|max:1000',
             'manual_prices' => 'nullable|array',
             'manual_prices.*' => 'numeric|min:0|max:999999.99',
             'discount_type' => 'nullable|in:none,percent,fixed',
@@ -70,9 +71,9 @@ class AppointmentPaymentController extends Controller
                 foreach ($appointment->participants as $participant) {
                     foreach ($participant->services as $service) {
                         $bookedPrice = (float) $service->pivot->price_at_booking;
-                        if (in_array($service->name, ['Botox', 'Sclerotherapy - Per mL', 'Stretchmarks Reduction Treatment - Per 2.5 mL'], true)) {
-                            $servicePrice += $bookedPrice * ((int) $request->input("service_quantities.{$service->id}", 1) - 1);
-                        } elseif (in_array($service->name, ['Nail Art and Charms', 'BIAB Overlay', 'Hard Gel Overlay', 'Soft Gel Extensions', 'Removal Charges', 'Lash Refill', 'Warts Removal'], true)) {
+                        if (ServicePricing::usesQuantity($service->name)) {
+                            $servicePrice += $bookedPrice * ((float) $request->input("service_quantities.{$service->id}", 1) - 1);
+                        } elseif (ServicePricing::usesManualPrice($service->name)) {
                             $servicePrice += (float) $request->input("manual_prices.{$service->id}", $bookedPrice) - $bookedPrice;
                         }
                     }
@@ -119,19 +120,27 @@ class AppointmentPaymentController extends Controller
                 $discountAmount = (float) $participantDiscounts->sum('amount');
             }
             $pricingDetails = $appointment->participants->flatMap(fn ($participant) => $participant->services)
-                ->filter(fn ($service) => in_array($service->name, ['Botox', 'Sclerotherapy - Per mL', 'Stretchmarks Reduction Treatment - Per 2.5 mL', 'Nail Art and Charms', 'BIAB Overlay', 'Hard Gel Overlay', 'Soft Gel Extensions', 'Removal Charges', 'Lash Refill', 'Warts Removal'], true))
+                ->filter(fn ($service) => ServicePricing::isVariable($service->name))
                 ->groupBy('id')->map(function ($lines) use ($request) {
                     $service = $lines->first();
                     $count = $lines->count();
                     $unitPrice = (float) $service->pivot->price_at_booking;
-                    $quantity = in_array($service->name, ['Botox', 'Sclerotherapy - Per mL', 'Stretchmarks Reduction Treatment - Per 2.5 mL'], true)
-                        ? (int) $request->input("service_quantities.{$service->id}", 1)
+                    $usesQuantity = ServicePricing::usesQuantity($service->name);
+                    $quantity = $usesQuantity
+                        ? (float) $request->input("service_quantities.{$service->id}", 1)
                         : 1;
-                    $linePrice = ! in_array($service->name, ['Botox', 'Sclerotherapy - Per mL', 'Stretchmarks Reduction Treatment - Per 2.5 mL'], true)
+                    $linePrice = ! $usesQuantity
                         ? (float) $request->input("manual_prices.{$service->id}", $unitPrice)
                         : $unitPrice * $quantity;
 
-                    return ['name' => $service->name, 'quantity' => $quantity, 'unit_price' => $unitPrice, 'client_count' => $count, 'total' => $linePrice * $count];
+                    return [
+                        'name' => $service->name,
+                        'quantity' => $quantity,
+                        'quantity_unit' => ServicePricing::quantityUnit($service->name),
+                        'unit_price' => $unitPrice,
+                        'client_count' => $count,
+                        'total' => $linePrice * $count,
+                    ];
                 })->values()->all();
             if ($membership && $discountAmount > 0) {
                 $pricingDetails[] = [

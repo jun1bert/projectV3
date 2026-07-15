@@ -12,6 +12,7 @@ use App\Models\AppointmentParticipant;
 use App\Models\MembershipPlan;
 use App\Models\Service;
 use App\Models\ServicePackage;
+use App\Support\ServicePricing;
 use App\Models\User;
 use App\Services\AppointmentCompletionNotifier;
 use Illuminate\Http\Request;
@@ -316,7 +317,7 @@ class AppointmentController extends Controller
                     ?? $appointment->price_at_booking
                     ?? 0),
                 'pricing_services' => $appointment->participants->flatMap(fn ($participant) => $participant->services)
-                    ->filter(fn ($service) => in_array($service->name, ['Botox', 'Sclerotherapy - Per mL', 'Stretchmarks Reduction Treatment - Per 2.5 mL', 'Nail Art and Charms', 'BIAB Overlay', 'Hard Gel Overlay', 'Soft Gel Extensions', 'Removal Charges', 'Lash Refill', 'Warts Removal'], true))
+                    ->filter(fn ($service) => ServicePricing::isVariable($service->name))
                     ->groupBy('id')->map(function ($lines) {
                         $service = $lines->first();
                         return [
@@ -324,6 +325,8 @@ class AppointmentController extends Controller
                             'name' => $service->name,
                             'unit_price' => (float) $service->pivot->price_at_booking,
                             'count' => $lines->count(),
+                            'pricing_mode' => ServicePricing::usesQuantity($service->name) ? 'quantity' : 'manual',
+                            'quantity_unit' => ServicePricing::quantityUnit($service->name),
                         ];
                     })->values(),
                 'package' => $appointment->servicePackage ? [

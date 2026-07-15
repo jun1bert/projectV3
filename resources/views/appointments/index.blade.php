@@ -1532,7 +1532,7 @@ function updateVariablePaymentTotal() {
     (currentPaymentAppointment.pricing_services || []).forEach(service => {
         const count = Math.max(1, Number(service.count) || 1);
         const bookedPrice = Number(service.unit_price) || 0;
-        if (['Botox', 'Sclerotherapy - Per mL', 'Stretchmarks Reduction Treatment - Per 2.5 mL'].includes(service.name)) {
+        if (service.pricing_mode === 'quantity') {
             const units = Math.max(1, Number(document.querySelector(`[name="service_quantities[${service.id}]"]`)?.value) || 1);
             serviceTotal += count * bookedPrice * (units - 1);
         } else {
@@ -1618,8 +1618,8 @@ document.addEventListener('click', (event) => {
     const appointment = appointmentRecords[button.dataset.id];
     if (!appointment) return;
     currentPaymentAppointment = appointment;
-    document.getElementById('paymentVariablePricing').innerHTML = (appointment.pricing_services || []).map(service => ['Botox', 'Sclerotherapy - Per mL', 'Stretchmarks Reduction Treatment - Per 2.5 mL'].includes(service.name)
-        ? `<div class="rounded-xl border p-3"><label class="text-xs font-semibold">${escapeHtml(service.name)} quantity (${money(service.unit_price)} each)</label><p class="mt-1 text-[11px] text-[var(--muted)]">${service.name === 'Botox' ? 'Enter the number of units used.' : service.name === 'Sclerotherapy - Per mL' ? 'Enter the number of mL used.' : 'Enter the number of 2.5 mL doses used.'}</p><input type="number" name="service_quantities[${service.id}]" min="1" max="1000" value="1" class="theme-field mt-2 w-full px-3 py-2.5" required></div>`
+    document.getElementById('paymentVariablePricing').innerHTML = (appointment.pricing_services || []).map(service => service.pricing_mode === 'quantity'
+        ? `<div class="rounded-xl border p-3"><label class="text-xs font-semibold">${escapeHtml(service.name)} quantity (${money(service.unit_price)} each)</label><p class="mt-1 text-[11px] text-[var(--muted)]">Enter how many ${escapeHtml(service.quantity_unit || 'items')} were used.</p><input type="number" name="service_quantities[${service.id}]" min="0.01" max="1000" step="0.01" value="1" class="theme-field mt-2 w-full px-3 py-2.5" required></div>`
         : `<div class="rounded-xl border p-3"><label class="text-xs font-semibold">${escapeHtml(service.name)} final price</label><p class="mt-1 text-[11px] text-[var(--muted)]">Starting price: ${money(service.unit_price)}. Enter the confirmed price${service.name === 'Removal Charges' ? '; use PHP 75 for the 50% previous-work removal rate' : ''}.</p><input type="number" name="manual_prices[${service.id}]" min="0" step="0.01" value="${Number(service.unit_price).toFixed(2)}" class="theme-field mt-2 w-full px-3 py-2.5" required></div>`).join('');
     const membership = appointment.membership || null;
     document.getElementById('payment_discount_type').value = membership?.discount_type || 'none';

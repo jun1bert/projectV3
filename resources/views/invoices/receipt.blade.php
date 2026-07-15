@@ -257,9 +257,9 @@ thead td {
             @foreach($participant->services as $service)
             @php($pricingDetail = collect($invoice->pricing_details ?? [])->firstWhere('name', $service->name))
             @php($displayPrice = $pricingDetail ? ((float) $pricingDetail['total'] / max(1, (int) ($pricingDetail['client_count'] ?? 1))) : (float) $service->pivot->price_at_booking)
-            @if($pricingDetail && $service->name === 'Botox')
+            @if($pricingDetail && isset($pricingDetail['quantity']) && abs((float) $pricingDetail['quantity'] - 1.0) > 0.0001)
             <div class="row muted">
-                <span>Botox units used</span>
+                <span>{{ $service->name }} used</span>
                 <span>{{ $pricingDetail['quantity'] }} &times; PHP {{ number_format($pricingDetail['unit_price'], 2) }}</span>
             </div>
             @endif
@@ -273,7 +273,7 @@ thead td {
         @foreach($invoice->appointment->services as $service)
         @php($pricingDetail = collect($invoice->pricing_details ?? [])->firstWhere('name', $service->name))
         <div class="row">
-            <span>{{ $service->name }}@if($pricingDetail && $service->name === 'Botox') &times; {{ $pricingDetail['quantity'] }} unit{{ $pricingDetail['quantity'] === 1 ? '' : 's' }} <span class="muted">@ PHP {{ number_format($pricingDetail['unit_price'], 2) }}</span>@endif</span>
+            <span>{{ $service->name }}@if($pricingDetail && isset($pricingDetail['quantity']) && abs((float) $pricingDetail['quantity'] - 1.0) > 0.0001) &times; {{ $pricingDetail['quantity'] }} {{ $pricingDetail['quantity_unit'] ?? 'item' }} <span class="muted">@ PHP {{ number_format($pricingDetail['unit_price'], 2) }}</span>@endif</span>
             <span>PHP {{ number_format($pricingDetail['total'] ?? ((float) $service->pivot->price_at_booking * max(1, (int) $invoice->appointment->party_size)), 2) }}</span>
         </div>
         @endforeach

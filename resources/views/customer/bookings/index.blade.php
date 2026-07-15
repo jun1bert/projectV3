@@ -188,11 +188,7 @@
                     <p class="font-semibold text-[var(--ink)]">{{ auth()->user()->name }}</p>
                     <p class="mt-1 text-xs text-[var(--muted)]">{{ $bookingClient?->contact_number ?? auth()->user()->phone }} &middot; {{ $bookingClient?->email ?? auth()->user()->email }}</p>
                 </div>
-
-                <div class="grid gap-4 sm:grid-cols-2">
-                    <div><label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Category</label><select id="customerBookCategory" class="theme-field px-3 py-2.5" required><option value="">Select category</option>@foreach($services->pluck('category')->unique() as $category)<option value="{{ $category }}">{{ $category }}</option>@endforeach</select></div>
-                    <div><label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Client 1 services</label><input type="hidden" name="participants[0][name]" value="{{ auth()->user()->name }}"><select id="customerBookService" data-customer-participant-services name="participants[0][service_ids][]" multiple size="5" class="theme-field px-3 py-2.5" required>@foreach($services as $service)<option value="{{ $service->id }}" data-category="{{ $service->category }}" data-consent="{{ $service->requires_consent ? '1' : '0' }}" data-price="{{ $service->price }}">{{ $service->name }} — PHP {{ number_format($service->price, 2) }}</option>@endforeach</select><p class="mt-1 text-xs text-[var(--muted)]">Select one or more services.</p></div>
-                </div>
+                <div><label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Client 1 services</label><input type="hidden" name="participants[0][name]" value="{{ auth()->user()->name }}"><select id="customerBookService" data-customer-participant-services name="participants[0][service_ids][]" multiple size="5" class="theme-field px-3 py-2.5" required>@foreach($services as $service)<option value="{{ $service->id }}" data-consent="{{ $service->requires_consent ? '1' : '0' }}" data-price="{{ $service->price }}">{{ $service->name }} — PHP {{ number_format($service->price, 2) }}</option>@endforeach</select><p class="mt-1 text-xs text-[var(--muted)]">Select one or more services.</p></div>
                 <div><label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Number of clients</label><input id="customerPartySize" type="number" name="party_size" min="1" max="10" value="{{ old('party_size', 1) }}" class="theme-field px-3 py-2.5" required><p class="mt-1 text-xs text-[var(--muted)]">Each client can choose different services.</p></div>
                 <div id="customerAdditionalParticipants" class="space-y-3"></div>
                 <div class="grid gap-4 sm:grid-cols-2">
@@ -211,7 +207,6 @@
 
 <script>
 const customerBookingModal = document.getElementById('customerBookingModal');
-const customerBookCategory = document.getElementById('customerBookCategory');
 const customerBookService = document.getElementById('customerBookService');
 const customerSignatureCanvas = document.getElementById('customerSignatureCanvas');
 const customerSignatureInput = document.getElementById('customerConsentSignature');
@@ -243,9 +238,6 @@ function startCustomerSignature(event) { event.preventDefault(); customerSigning
 function drawCustomerSignature(event) { if (!customerSigning) return; event.preventDefault(); const point = customerSignaturePoint(event); customerSignatureContext.lineTo(point.x, point.y); customerSignatureContext.stroke(); customerSignatureInput.value = customerSignatureCanvas.toDataURL('image/png'); }
 function stopCustomerSignature() { customerSigning = false; }
 
-customerBookCategory?.addEventListener('change', () => {
-    Array.from(customerBookService.options).forEach(option => { const visible = !customerBookCategory.value || option.dataset.category === customerBookCategory.value || option.selected; option.hidden = !visible; option.disabled = false; });
-});
 document.getElementById('customerPartySize')?.addEventListener('input', renderCustomerParticipants);
 document.getElementById('customerAdditionalParticipants')?.addEventListener('change', () => { const required = customerBookingRequiresConsent(); document.getElementById('customerConsentSection')?.classList.toggle('hidden', !required); if (!required) clearCustomerSignature(); else resizeCustomerSignature(); });
 customerBookService?.addEventListener('change', () => { const required = customerBookingRequiresConsent(); document.getElementById('customerConsentSection')?.classList.toggle('hidden', !required); if (!required) clearCustomerSignature(); else resizeCustomerSignature(); });
