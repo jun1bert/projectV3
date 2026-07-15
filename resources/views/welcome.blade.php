@@ -861,12 +861,7 @@
                     <input id="serviceSearch" type="search" class="form-field w-full rounded-xl py-3 pl-4 pr-10" placeholder="Search by service or category" autocomplete="off">
                     <span class="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-[var(--muted)]" aria-hidden="true">⌕</span>
                 </div>
-                <select id="field_service_category" class="form-field mb-3 w-full rounded-xl p-3 text-sm sm:hidden">
-                    <option value="all">All services</option>
-                    @foreach($services->pluck('category')->unique() as $category)
-                        <option value="{{ $category }}" {{ $oldService?->category === $category ? 'selected' : '' }}>{{ $category }}</option>
-                    @endforeach
-                </select>
+                <input id="field_service_category" type="hidden" value="all">
                 <div id="serviceCategoryFilters" class="hidden max-h-56 gap-2 overflow-y-auto pb-1 sm:grid sm:max-h-none sm:grid-cols-2 lg:grid-cols-3">
                     <button type="button" data-service-filter="all" aria-pressed="true" class="service-filter service-category-card rounded-xl border border-[var(--desert-rock)] bg-[var(--desert-rock)] px-4 py-3 text-left text-sm font-semibold text-white">
                         <span class="block">All services</span>
@@ -879,7 +874,7 @@
                         </button>
                     @endforeach
                 </div>
-                <p id="currentServiceCategoryLabel" class="mt-2 text-xs font-semibold text-[var(--desert-rock)]">Showing: All services</p>
+                <p id="currentServiceCategoryLabel" class="mt-2 hidden text-xs font-semibold text-[var(--desert-rock)] sm:block">Showing: All services</p>
                 </div>
                 <select id="field_service" name="service_ids[]" multiple class="hidden" aria-hidden="true">
                     @foreach($services as $service)
