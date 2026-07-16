@@ -299,12 +299,27 @@
         }
 
         @media (max-width: 639px) {
+            #book {
+                padding-top: 2.5rem;
+                padding-bottom: 2.5rem;
+            }
+
+            #bookingLayout,
+            .booking-form-panel,
+            #bookingForm,
+            [data-booking-step="1"] {
+                align-items: stretch;
+                min-height: 0;
+            }
+
             #serviceFilterBar {
                 top: .5rem;
             }
 
             #serviceChoiceGrid {
                 max-height: 46vh;
+                overscroll-behavior: contain;
+                -webkit-overflow-scrolling: touch;
             }
 
             .current-client-panel {
@@ -1339,6 +1354,13 @@ function serviceNamesFor(ids) {
     return bookingServiceCatalog.filter(service => selected.has(String(service.id))).map(service => service.name);
 }
 
+function setPackageBookingNotice(message = '') {
+    const notice = document.getElementById('packageBookingNotice');
+    if (!notice) return;
+    notice.textContent = message || 'Multi-session packages are reserved for one client and cannot be combined with other services.';
+    notice.classList.toggle('hidden', !message);
+}
+
 function commitCurrentParticipant(showErrors = true) {
     const name = currentParticipantIndex === 0 ? document.getElementById('field_name').value.trim() : document.getElementById('currentParticipantName').value.trim();
     const serviceIds = Array.from(document.querySelectorAll('#serviceChoiceGrid .service-choice-input:checked')).map(input => input.value);
@@ -1453,11 +1475,12 @@ function setBookingMode(mode) {
     const group = mode === 'group';
     if (group) {
         const packageIds = new Set(bookingServiceCatalog.filter(service => Number(service.session_count || 1) > 1).map(service => String(service.id)));
+        const hadPackage = participantState.some(participant => participant.service_ids.some(id => packageIds.has(String(id))));
         participantState = participantState.map(participant => ({ ...participant, service_ids: participant.service_ids.filter(id => !packageIds.has(String(id))) }));
         document.querySelectorAll('#serviceChoiceGrid .service-choice-input').forEach(input => {
             if (Number(input.dataset.sessionCount || 1) > 1) input.checked = false;
         });
-        document.getElementById('packageBookingNotice')?.classList.add('hidden');
+        setPackageBookingNotice(hadPackage ? 'That service can only be booked for one client. It was removed so you can continue with a group booking.' : '');
         resizeParticipantState(Math.max(2, participantState.length));
         return;
     }
@@ -1470,6 +1493,7 @@ function setBookingMode(mode) {
     syncParticipantServices();
     updateBookingEstimate();
     updateMobileClientAction();
+    setPackageBookingNotice('');
 }
 
 function applyCurrentServicesToAllParticipants() {
@@ -1566,19 +1590,29 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!event.target.classList.contains('service-choice-input')) return;
         const changed = event.target;
         if (changed.checked && Number(changed.dataset.sessionCount || 1) > 1) {
+            if (isGroupBooking) {
+                changed.checked = false;
+                setPackageBookingNotice('This service is only available for a solo booking. Please choose "Just me" to book it.');
+                setHint('hint_participant', 'This service cannot be added to a group booking.', 'error');
+                filterClientServices('all');
+                renderCurrentClientCart();
+                updateBookingEstimate();
+                return;
+            }
             document.querySelectorAll('#serviceChoiceGrid .service-choice-input').forEach(input => { if (input !== changed) input.checked = false; });
             participantState = [participantState[0]];
             currentParticipantIndex = 0;
             isGroupBooking = false;
             refreshBookingModeControls();
-            document.getElementById('packageBookingNotice').classList.remove('hidden');
+            setPackageBookingNotice('Multi-session packages are reserved for one client and cannot be combined with other services.');
         } else if (changed.checked) {
             document.querySelectorAll('#serviceChoiceGrid .service-choice-input[data-session-count]').forEach(input => {
                 if (Number(input.dataset.sessionCount || 1) > 1) input.checked = false;
             });
-            document.getElementById('packageBookingNotice').classList.add('hidden');
+            setHint('hint_participant', '', '');
+            setPackageBookingNotice('');
         } else if (!document.querySelector('#serviceChoiceGrid .service-choice-input[data-session-count]:checked')) {
-            document.getElementById('packageBookingNotice').classList.add('hidden');
+            setPackageBookingNotice('');
         }
         participantState[currentParticipantIndex] = {
             name: currentParticipantIndex === 0 ? document.getElementById('field_name').value.trim() : document.getElementById('currentParticipantName').value.trim(),

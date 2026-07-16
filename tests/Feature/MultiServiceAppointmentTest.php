@@ -93,6 +93,53 @@ it('books a group and accepts payment for selected clients', function () {
         ->and($appointment->billing_invoice->payments->first()->client_count)->toBe(2);
 });
 
+it('allows a multi-session package for one client only', function () {
+    $service = Service::create([
+        'name' => 'Five Session Package',
+        'category' => 'Spa',
+        'price' => 5000,
+        'session_count' => 5,
+        'is_active' => true,
+    ]);
+
+    $this->post(route('appointments.store'), [
+        'full_name' => 'Package Client',
+        'contact_number' => '09171234570',
+        'service_ids' => [$service->id],
+        'party_size' => 1,
+        'date' => now()->addDay()->toDateString(),
+        'time' => '13:00',
+    ])->assertRedirect('/?booking=success#book');
+
+    $appointment = Appointment::with('participants.services')->firstOrFail();
+    expect($appointment->party_size)->toBe(1)
+        ->and($appointment->participants)->toHaveCount(1)
+        ->and($appointment->participants[0]->services)->toHaveCount(1);
+});
+
+it('rejects a multi-session package in a group booking', function () {
+    $service = Service::create([
+        'name' => 'Group Blocked Package',
+        'category' => 'Spa',
+        'price' => 5000,
+        'session_count' => 5,
+        'is_active' => true,
+    ]);
+
+    $this->from('/#book')->post(route('appointments.store'), [
+        'full_name' => 'Blocked Package Client',
+        'contact_number' => '09171234571',
+        'participants' => [
+            ['name' => 'Blocked Package Client', 'service_ids' => [$service->id]],
+            ['name' => 'Guest Client', 'service_ids' => [$service->id]],
+        ],
+        'date' => now()->addDay()->toDateString(),
+        'time' => '13:30',
+    ])->assertSessionHasErrors('service_ids');
+
+    expect(Appointment::where('full_name', 'Blocked Package Client')->exists())->toBeFalse();
+});
+
 it('assigns different services to each client and charges the selected client total', function () {
     $serviceOne = Service::create(['name' => 'Manicure', 'category' => 'Nails', 'price' => 400, 'is_active' => true]);
     $serviceTwo = Service::create(['name' => 'Pedicure', 'category' => 'Nails', 'price' => 600, 'is_active' => true]);
