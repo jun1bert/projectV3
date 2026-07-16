@@ -2319,7 +2319,9 @@ function renderServiceAssignmentEditor(appointment) {
                 const terminalService = ['completed', 'rescheduled'].includes(serviceStatus);
                 const consentRequirement = (appointment.consent_requirements || []).find(requirement => String(requirement.participant_id) === String(participant.id) && String(requirement.service_id) === String(service.id));
                 const consentReady = !consentRequirement || consentRequirement.signed;
+                const hasAssignedStaff = (service.staff_ids || []).length > 0;
                 const canUpdateDelivery = ['confirmed', 'in_progress'].includes(appointment.status) && service.line_id && !terminalService;
+                const canStartOrComplete = canUpdateDelivery && hasAssignedStaff && consentReady;
                 const statusLabel = serviceStatus === 'scheduled' && service.scheduled_date ? 'Rescheduled' : (serviceStatus === 'scheduled' ? 'Not started' : serviceStatus.replace('_', ' '));
                 const scheduleLabel = serviceStatus === 'rescheduled'
                     ? `Moved to appointment #${service.rescheduled_to_appointment_id || '—'} · ${service.scheduled_date || ''} ${service.scheduled_time || ''}`
@@ -2336,7 +2338,7 @@ function renderServiceAssignmentEditor(appointment) {
                       <div><label class="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]">Service result</label>
                         <div class="grid grid-cols-[1fr_auto] gap-2">
                             <select class="theme-field service-status-select px-3 py-2 text-xs" data-original-status="${escapeHtml(serviceStatus)}" ${canUpdateDelivery ? '' : 'disabled'}>
-                                <option value="no_change" selected>Choose action</option>${serviceStatus === 'scheduled' && consentReady ? '<option value="in_progress">Start service</option>' : ''}${serviceStatus !== 'completed' && serviceStatus !== 'rescheduled' && consentReady ? '<option value="completed">Mark completed</option>' : ''}${serviceStatus !== 'completed' && serviceStatus !== 'rescheduled' ? '<option value="reschedule">Reschedule</option>' : ''}
+                                <option value="no_change" selected>Choose action</option>${serviceStatus === 'scheduled' && canStartOrComplete ? '<option value="in_progress">Start service</option>' : ''}${serviceStatus !== 'completed' && serviceStatus !== 'rescheduled' && canStartOrComplete ? '<option value="completed">Mark completed</option>' : ''}${serviceStatus !== 'completed' && serviceStatus !== 'rescheduled' ? '<option value="reschedule">Reschedule</option>' : ''}
                             </select>
                             <button type="button" class="theme-button save-service-status hidden rounded-lg px-3 py-2 text-xs font-semibold" data-appointment="${appointment.id}" data-participant="${participant.id}" data-service="${service.id}" ${canUpdateDelivery ? '' : 'disabled'}>Reschedule</button>
                         </div></div>
@@ -2344,7 +2346,7 @@ function renderServiceAssignmentEditor(appointment) {
                             <div><label class="mb-1 block text-[10px] font-semibold uppercase text-[var(--muted)]">New date</label><input type="date" class="theme-field service-reschedule-date px-3 py-2 text-xs" min="${new Date().toISOString().slice(0, 10)}"></div>
                             <div><label class="mb-1 block text-[10px] font-semibold uppercase text-[var(--muted)]">New time</label><select class="theme-field service-reschedule-time px-3 py-2 text-xs">${allDayTimeOptions()}</select></div>
                         </div>
-                        ${consentRequirement && !consentRequirement.signed && canUpdateDelivery ? '<p class="mt-1 text-[11px] text-[var(--muted)]">You may reschedule now. Complete consent before starting or completing this service.</p>' : (canUpdateDelivery ? '' : '<p class="mt-1 text-[11px] text-[var(--muted)]">Confirm the appointment to update this service.</p>')}
+                        ${canUpdateDelivery && !hasAssignedStaff ? '<p class="mt-1 text-[11px] text-[var(--muted)]">Assign staff before starting or completing. You may reschedule this service now.</p>' : (consentRequirement && !consentRequirement.signed && canUpdateDelivery ? '<p class="mt-1 text-[11px] text-[var(--muted)]">You may reschedule now. Complete consent before starting or completing this service.</p>' : (canUpdateDelivery ? '' : '<p class="mt-1 text-[11px] text-[var(--muted)]">Confirm the appointment to update this service.</p>'))}
                     </div>
                 </div>`;
             }).join('')}</div>
