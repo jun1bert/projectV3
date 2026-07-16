@@ -309,7 +309,17 @@
             #bookingForm,
             [data-booking-step="1"] {
                 align-items: stretch;
+                align-self: start;
+                height: auto;
                 min-height: 0;
+            }
+
+            #bookingForm {
+                overflow: visible;
+            }
+
+            [data-booking-step="1"] {
+                flex: 0 0 auto;
             }
 
             #serviceFilterBar {
