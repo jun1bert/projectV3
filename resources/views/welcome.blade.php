@@ -314,12 +314,25 @@
                 min-height: 0;
             }
 
+            #bookingLayout {
+                align-items: start;
+            }
+
             #bookingForm {
                 overflow: visible;
             }
 
             [data-booking-step="1"] {
+                display: flex;
                 flex: 0 0 auto;
+            }
+
+            [data-booking-step="1"] > .order-3:last-child {
+                margin-bottom: 0;
+            }
+
+            .booking-form-panel {
+                height: fit-content;
             }
 
             #serviceFilterBar {
@@ -713,11 +726,11 @@
                 <div class="rounded-2xl border border-[var(--desert-rock)]/25 bg-[var(--creamed-oat)]/75 p-4 sm:p-5">
                     <p class="text-xs font-bold uppercase tracking-wide text-[var(--muted)]">Opening Hours</p>
                     <div class="mt-3 grid gap-1 border-b border-[var(--desert-rock)]/15 pb-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-4">
-                        <span class="text-sm font-semibold text-[var(--ink)]">Monday - Saturday</span>
+                        <span class="text-sm font-semibold text-[var(--ink)]">Monday - Thursday</span>
                         <strong class="service-gold-text whitespace-nowrap text-base sm:text-lg">9:00 AM &ndash; 9:00 PM</strong>
                     </div>
                     <div class="mt-3 grid gap-1 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-4">
-                        <span class="text-sm font-semibold text-[var(--ink)]">Sunday</span>
+                        <span class="text-sm font-semibold text-[var(--ink)]">Friday - Saturday</span>
                         <strong class="service-gold-text whitespace-nowrap text-base sm:text-lg">9:00 AM &ndash; 10:00 PM</strong>
                     </div>
                 </div>
@@ -932,7 +945,7 @@
                     <label class="service-choice min-w-0 cursor-pointer overflow-hidden rounded-xl border border-[var(--soft-sandstone)]/55 bg-white/65 p-3 transition hover:border-[var(--desert-rock)] hover:bg-white sm:p-4" data-service-category="{{ $service->category }}" data-service-name="{{ Str::lower($service->name) }}">
                         <input type="checkbox" value="{{ $service->id }}" data-price="{{ $service->price }}" data-session-count="{{ $service->session_count }}" class="service-choice-input sr-only">
                         <span class="flex items-start justify-between gap-3">
-                            <span class="min-w-0"><span class="block break-words text-sm font-semibold text-[var(--ink)]">{{ $service->name }}</span>@if($service->session_count > 1)<span class="mt-1 block text-xs text-[var(--muted)]">{{ $service->session_count }} sessions · Solo only</span>@endif</span>
+                            <span class="min-w-0"><span class="block break-words text-sm font-semibold text-[var(--ink)]">{{ $service->name }}</span>@if($service->session_count > 1)<span class="mt-1 block text-xs text-[var(--muted)]">{{ $service->session_count }} sessions · One client only</span>@endif</span>
                             <span class="shrink-0 text-right"><span class="block text-xs font-bold text-[var(--desert-rock)] sm:text-sm">PHP {{ number_format($service->price, 2) }}</span><span class="mt-2 inline-block rounded-full bg-[var(--desert-rock)] px-2 py-1 text-[10px] font-bold text-white">+ Add</span></span>
                         </span>
                     </label>
@@ -960,7 +973,7 @@
                     <div id="participantSummary" class="mt-3 hidden space-y-2"></div>
                 </div>
                 <div id="participantInputs"></div>
-                <p id="packageBookingNotice" class="mt-3 hidden rounded-xl bg-violet-50 p-3 text-xs font-semibold text-violet-700">Multi-session packages are reserved for one client and cannot be combined with other services.</p>
+                <p id="packageBookingNotice" class="mt-3 hidden rounded-xl bg-violet-50 p-3 text-xs font-semibold text-violet-700">Multi-session packages are available for one client only.</p>
                 <p id="hint_service" class="field-hint hidden"></p>
             </div>
 
@@ -1368,7 +1381,7 @@ function serviceNamesFor(ids) {
 function setPackageBookingNotice(message = '') {
     const notice = document.getElementById('packageBookingNotice');
     if (!notice) return;
-    notice.textContent = message || 'Multi-session packages are reserved for one client and cannot be combined with other services.';
+    notice.textContent = message || 'Multi-session packages are available for one client only.';
     notice.classList.toggle('hidden', !message);
 }
 
@@ -1491,7 +1504,7 @@ function setBookingMode(mode) {
         document.querySelectorAll('#serviceChoiceGrid .service-choice-input').forEach(input => {
             if (Number(input.dataset.sessionCount || 1) > 1) input.checked = false;
         });
-        setPackageBookingNotice(hadPackage ? 'That service can only be booked for one client. It was removed so you can continue with a group booking.' : '');
+        setPackageBookingNotice(hadPackage ? 'Multi-session services are available for one client only. They were removed so you can continue with a group booking.' : '');
         resetServiceListScroll();
         resizeParticipantState(Math.max(2, participantState.length));
         return;
@@ -1612,17 +1625,13 @@ document.addEventListener('DOMContentLoaded', function () {
                 updateBookingEstimate();
                 return;
             }
-            document.querySelectorAll('#serviceChoiceGrid .service-choice-input').forEach(input => { if (input !== changed) input.checked = false; });
             participantState = [participantState[0]];
             currentParticipantIndex = 0;
             isGroupBooking = false;
             refreshBookingModeControls();
-            setPackageBookingNotice('Multi-session packages are reserved for one client and cannot be combined with other services.');
+            setPackageBookingNotice('This multi-session service will be booked for one client. You can add other services for the same client.');
             resetServiceListScroll();
         } else if (changed.checked) {
-            document.querySelectorAll('#serviceChoiceGrid .service-choice-input[data-session-count]').forEach(input => {
-                if (Number(input.dataset.sessionCount || 1) > 1) input.checked = false;
-            });
             setHint('hint_participant', '', '');
             setPackageBookingNotice('');
             resetServiceListScroll();

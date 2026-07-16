@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Appointment;
+use App\Models\AppointmentServiceAssignment;
 use App\Models\Client;
 use App\Models\Invoice;
 use App\Models\Service;
@@ -146,6 +147,39 @@ it('sends customers to a private booking portal instead of the overview', functi
         ->assertOk()
         ->assertSee($service->name)
         ->assertDontSee('Another Customer');
+});
+
+it('shows staff their assigned dashboard with calendar and service deck', function () {
+    $staff = systemUser('staff');
+    $service = systemService(['name' => 'Staff Facial', 'category' => 'Skin']);
+    $otherService = systemService(['name' => 'Reference Massage', 'category' => 'Massage']);
+    $appointment = Appointment::create([
+        'full_name' => 'Assigned Client',
+        'contact_number' => '09175550001',
+        'service_id' => $service->id,
+        'price_at_booking' => $service->price,
+        'date' => now()->toDateString(),
+        'time' => '10:00',
+        'status' => 'confirmed',
+        'booking_type' => 'online',
+    ]);
+    $appointment->services()->sync([$service->id => ['price_at_booking' => $service->price]]);
+    $participant = $appointment->participants()->create(['name' => 'Assigned Client', 'position' => 1]);
+    $participant->services()->sync([$service->id => ['price_at_booking' => $service->price]]);
+    AppointmentServiceAssignment::create([
+        'appointment_participant_id' => $participant->id,
+        'service_id' => $service->id,
+        'user_id' => $staff->id,
+    ]);
+
+    $this->actingAs($staff)
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertSee('Staff Dashboard')
+        ->assertSee('Assigned Client')
+        ->assertSee('Staff Facial')
+        ->assertSee('Service Deck')
+        ->assertSee('Reference Massage');
 });
 
 it('renders a customer treatment plan with scheduled package sessions', function () {

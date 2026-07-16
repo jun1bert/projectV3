@@ -93,19 +93,25 @@ it('books a group and accepts payment for selected clients', function () {
         ->and($appointment->billing_invoice->payments->first()->client_count)->toBe(2);
 });
 
-it('allows a multi-session package for one client only', function () {
-    $service = Service::create([
+it('allows a multi-session package with other services for one client only', function () {
+    $package = Service::create([
         'name' => 'Five Session Package',
         'category' => 'Spa',
         'price' => 5000,
         'session_count' => 5,
         'is_active' => true,
     ]);
+    $addOn = Service::create([
+        'name' => 'Same Client Add On',
+        'category' => 'Spa',
+        'price' => 700,
+        'is_active' => true,
+    ]);
 
     $this->post(route('appointments.store'), [
         'full_name' => 'Package Client',
         'contact_number' => '09171234570',
-        'service_ids' => [$service->id],
+        'service_ids' => [$addOn->id, $package->id],
         'party_size' => 1,
         'date' => now()->addDay()->toDateString(),
         'time' => '13:00',
@@ -114,7 +120,9 @@ it('allows a multi-session package for one client only', function () {
     $appointment = Appointment::with('participants.services')->firstOrFail();
     expect($appointment->party_size)->toBe(1)
         ->and($appointment->participants)->toHaveCount(1)
-        ->and($appointment->participants[0]->services)->toHaveCount(1);
+        ->and($appointment->participants[0]->services)->toHaveCount(2)
+        ->and($appointment->servicePackage?->service_id)->toBe($package->id)
+        ->and((float) $appointment->price_at_booking)->toBe(5700.0);
 });
 
 it('rejects a multi-session package in a group booking', function () {

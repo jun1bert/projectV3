@@ -68,9 +68,9 @@ class AppointmentController extends Controller
         $services = Service::with('consentTemplate')->whereIn('id', $validated['service_ids'])->get();
         $service = $services->first();
         if ($services->contains(fn ($item) => (int) $item->session_count > 1)
-            && ($services->count() > 1 || $validated['party_size'] > 1)) {
+            && $validated['party_size'] > 1) {
             return back()->withInput()->withErrors([
-                'service_ids' => 'A multi-session package must be booked alone for one client.',
+                'service_ids' => 'A multi-session package can only be booked for one client.',
             ]);
         }
         if ($this->confirmedCountForDate($validated['date']) + $validated['party_size'] > self::DAILY_CONFIRMED_LIMIT) {
@@ -100,7 +100,7 @@ class AppointmentController extends Controller
             $this->syncAppointmentServices($appointment, $services);
             $this->syncAppointmentParticipants($appointment, $validated, $services);
 
-            $this->attachServicePackage($appointment, $service, $client);
+            $this->attachServicePackage($appointment, $services->first(fn ($item) => (int) $item->session_count > 1) ?? $service, $client);
 
         });
 
@@ -130,7 +130,20 @@ class AppointmentController extends Controller
         if (in_array($user->role, ['admin', 'management', 'reception'])) {
             $appointments = $query->latest()->get();
         } elseif ($user->role === 'staff') {
-            $appointments = $query->whereHas('assignedStaffMembers', fn ($staff) => $staff->where('users.id', $user->id))->latest()->get();
+            $appointments = $query
+                ->with(['participants.services', 'participants.serviceAssignments.staff', 'services'])
+                ->where(function ($assigned) use ($user) {
+                    $assigned->whereHas('assignedStaffMembers', fn ($staff) => $staff->where('users.id', $user->id))
+                        ->orWhereHas('participants.serviceAssignments', fn ($assignments) => $assignments->where('user_id', $user->id));
+                })
+                ->latest()
+                ->get();
+            $services = Service::where('is_active', true)
+                ->orderBy('category')
+                ->orderBy('name')
+                ->get();
+
+            return view('staff.dashboard', compact('appointments', 'services'));
         } else {
             $appointments = $query
                 ->whereHas('client', fn ($client) => $client->where('user_id', $user->id))
@@ -1105,8 +1118,8 @@ class AppointmentController extends Controller
             return response()->json(['success' => false, 'message' => 'The selected service is not available.'], 422);
         }
         if ($services->contains(fn ($item) => (int) $item->session_count > 1)
-            && ($services->count() > 1 || $validated['party_size'] > 1)) {
-            return response()->json(['success' => false, 'message' => 'A multi-session package must be booked alone for one client.'], 422);
+            && $validated['party_size'] > 1) {
+            return response()->json(['success' => false, 'message' => 'A multi-session package can only be booked for one client.'], 422);
         }
         if (! $this->areStaffMembers($validated['assigned_staff_ids'] ?? [])) {
             return response()->json(['success' => false, 'message' => 'Selected user is not a staff member.'], 422);
@@ -1138,7 +1151,7 @@ class AppointmentController extends Controller
 
                 $this->attachServicePackage(
                     $appointment,
-                    $service,
+                    $services->first(fn ($item) => (int) $item->session_count > 1) ?? $service,
                     $client,
                     isset($validated['service_package_id']) ? (int) $validated['service_package_id'] : null
                 );
