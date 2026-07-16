@@ -299,25 +299,36 @@
         }
 
         @media (max-width: 639px) {
+            #book {
+                padding-bottom: 7rem;
+            }
+
+            #reservationInstructions {
+                padding: 1rem;
+            }
+
             #serviceFilterBar {
-                top: .5rem;
+                position: static;
+                top: auto;
             }
 
             #serviceChoiceGrid {
-                max-height: 46vh;
+                max-height: none;
+                overflow: visible;
+                padding-right: 0;
             }
 
             .current-client-panel {
-                position: sticky;
-                top: 5.25rem;
-                z-index: 18;
+                position: static;
                 box-shadow: 0 14px 32px rgba(77,64,55,.16);
             }
 
             .mobile-client-action {
                 display: flex;
-                position: sticky;
-                bottom: .75rem;
+                position: fixed;
+                right: 1rem;
+                bottom: max(.75rem, env(safe-area-inset-bottom));
+                left: 1rem;
                 z-index: 35;
                 align-items: center;
                 justify-content: space-between;
