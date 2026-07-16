@@ -825,6 +825,13 @@ class AppointmentController extends Controller
         abort_unless($canManage || $isAssignedStaff, 403);
 
         $serviceModel = Service::withTrashed()->findOrFail($service);
+        $hasAssignedStaff = AppointmentServiceAssignment::where([
+            'appointment_participant_id' => $participantModel->id,
+            'service_id' => $service,
+        ])->exists();
+        if (in_array($validated['status'], ['in_progress', 'completed'], true) && ! $hasAssignedStaff) {
+            return response()->json(['success' => false, 'message' => 'Assign a staff member before starting or completing this service.'], 422);
+        }
         if (in_array($validated['status'], ['in_progress', 'completed'], true) && $serviceModel->requires_consent && ! ConsentForm::where('appointment_id', $appointment->id)
             ->where('appointment_participant_id', $participantModel->id)
             ->where('consent_template_id', $serviceModel->consent_template_id)->exists()) {
