@@ -99,7 +99,7 @@ Route::middleware(['auth', 'role:admin,management,reception'])->group(function (
 |--------------------------------------------------------------------------
 */
 Route::post('/appointments/walk-in', [AppointmentController::class, 'storeWalkIn'])
-    ->middleware(['auth', 'role:admin,management,staff,reception'])
+    ->middleware(['auth', 'role:admin,management,reception'])
     ->name('appointments.walkin.store');
 
 /*
@@ -183,7 +183,7 @@ Route::middleware(['auth', 'role:admin,management'])->group(function () {
 |--------------------------------------------------------------------------
 */
 Route::post('/appointments/{id}/payment', [AppointmentPaymentController::class, 'store'])
-    ->middleware(['auth', 'role:admin,management,staff,reception'])
+    ->middleware(['auth', 'role:admin,management,reception'])
     ->name('appointments.payment.store');
 
 /*
@@ -192,7 +192,7 @@ Route::post('/appointments/{id}/payment', [AppointmentPaymentController::class, 
 |--------------------------------------------------------------------------
 */
 Route::get('/invoices/{id}/receipt', [InvoiceController::class, 'receipt'])
-    ->middleware(['auth', 'role:admin,management,staff,reception'])
+    ->middleware(['auth', 'role:admin,management,reception'])
     ->name('invoices.receipt');
 
 /*

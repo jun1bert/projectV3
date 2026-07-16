@@ -52,9 +52,7 @@ class AppointmentPaymentController extends Controller
                 ->findOrFail($id);
 
             $user = Auth::user();
-            if ($user->role === 'staff' && ! $appointment->assignedStaffMembers->contains('id', $user->id)) {
-                abort(403);
-            }
+            abort_unless(in_array($user->role, ['admin', 'management', 'reception'], true), 403);
 
             if ($appointment->status !== 'completed') {
                 return response()->json([

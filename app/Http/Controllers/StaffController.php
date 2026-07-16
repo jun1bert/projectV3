@@ -9,7 +9,7 @@ use Illuminate\Validation\Rule;
 
 class StaffController extends Controller
 {
-    private const ROLES = ['admin', 'management', 'reception', 'staff', 'customer'];
+    private const ROLES = ['management', 'reception', 'staff', 'customer'];
 
     public function index()
     {
@@ -42,6 +42,8 @@ class StaffController extends Controller
     public function update(Request $request, $id)
     {
         $user = User::findOrFail($id);
+
+        abort_if($user->role === 'admin', 403);
 
         $request->validate([
             'name' => 'required',

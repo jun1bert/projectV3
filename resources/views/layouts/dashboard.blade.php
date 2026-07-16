@@ -152,7 +152,7 @@ h1,h2,h3 {
 /* Responsive table/cards toggle */
 #desktopTable { display: none !important; }
 #mobileCards  { display: block !important; }
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
     #desktopTable { display: block !important; }
     #mobileCards  { display: none !important; }
 }
@@ -164,34 +164,34 @@ main > * {
 </style>
 </head>
 
-<body class="overflow-x-hidden pt-14 md:pt-0">
+<body class="overflow-x-hidden pt-14 lg:pt-0">
 
 <!-- MOBILE TOP BAR -->
-<div class="md:hidden fixed top-0 left-0 right-0 z-50 flex justify-between items-center px-4 py-3 bg-[var(--porcelain-mist)]/92 backdrop-blur border-b border-[var(--desert-rock)]/20 shadow-sm">
-    <button onclick="toggleSidebar()" class="rounded-xl border border-[var(--desert-rock)]/20 bg-[var(--creamed-oat)]/70 px-3 py-1.5 text-lg font-bold text-[var(--ink)]">Menu</button>
+<div class="lg:hidden fixed top-0 left-0 right-0 z-50 flex justify-between items-center px-4 py-2 bg-[var(--porcelain-mist)]/92 backdrop-blur border-b border-[var(--desert-rock)]/20 shadow-sm">
+    <button onclick="toggleSidebar()" class="rounded-xl border border-[var(--desert-rock)]/20 bg-[var(--creamed-oat)]/70 px-3 py-1.5 text-base font-bold text-[var(--ink)]">Menu</button>
 </div>
 
 <!-- OVERLAY -->
 <div id="overlay"
-     class="fixed inset-0 bg-black/40 opacity-0 pointer-events-none transition-opacity duration-300 md:hidden z-40"
+     class="fixed inset-0 bg-black/40 opacity-0 pointer-events-none transition-opacity duration-300 lg:hidden z-40"
      onclick="toggleSidebar()"></div>
 
-<div class="md:flex">
+<div class="lg:flex">
 
     @include('layouts.partials.sidebar')
 
     <!-- MAIN CONTENT -->
-    <div class="flex-1 md:ml-64 w-full min-h-screen">
+    <div class="flex-1 lg:ml-64 w-full min-h-screen">
 
         <!-- HEADER -->
-        <header class="glass sticky top-14 z-30 border-b border-[var(--desert-rock)]/20 px-4 py-4 md:top-0 md:px-6 md:py-5">
+        <header class="glass sticky top-12 z-30 border-b border-[var(--desert-rock)]/20 px-4 py-3 lg:top-0 md:px-6 md:py-4">
             <h2 class="text-xl md:text-2xl font-semibold">
                 @yield('header', 'Dashboard Overview')
             </h2>
         </header>
 
         <!-- CONTENT -->
-        <main class="p-4 md:p-6 lg:p-8">
+        <main class="p-3 md:p-4 xl:p-8">
             @yield('content')
         </main>
 

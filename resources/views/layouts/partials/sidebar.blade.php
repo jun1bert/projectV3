@@ -63,7 +63,7 @@
 <aside id="sidebar"
     class="sidebar fixed left-0 top-0 z-50 flex h-full w-64 -translate-x-full flex-col
            border-r border-[var(--desert-rock)]/25 p-5 shadow-2xl
-           transition-transform duration-300 ease-in-out md:translate-x-0">
+           transition-transform duration-300 ease-in-out lg:translate-x-0">
 
     <a href="{{ route('dashboard') }}" class="flex items-center gap-3 rounded-2xl border border-[var(--desert-rock)]/15 bg-[var(--feather-white)]/55 px-3 py-3 shadow-sm">
         <img src="{{ asset('images/martinis-logo.png') }}"

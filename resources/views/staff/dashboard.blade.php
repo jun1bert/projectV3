@@ -35,7 +35,6 @@
         $cursor->addDay();
     }
     $appointmentsByDate = $appointments->groupBy(fn ($appointment) => \Carbon\Carbon::parse($appointment->date)->toDateString());
-    $servicesByCategory = $services->groupBy(fn ($service) => $service->category ?: 'General');
     $badgeClass = [
         'pending' => 'bg-amber-50 text-amber-700 ring-1 ring-amber-200',
         'confirmed' => 'bg-green-50 text-green-700 ring-1 ring-green-200',
@@ -46,7 +45,7 @@
 @endphp
 
 <div class="space-y-6">
-    <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="grid gap-3 sm:grid-cols-2 md:grid-cols-4">
         @foreach([
             ['label' => 'Today', 'value' => $todayAppointments->count()],
             ['label' => 'Upcoming', 'value' => $upcoming->count()],
@@ -69,9 +68,9 @@
                 </div>
                 <a href="{{ route('appointments.index') }}" class="text-sm font-bold text-[var(--desert-rock)]">Open bookings</a>
             </div>
-            <div class="grid grid-cols-7 bg-[var(--creamed-oat)]/35 text-center text-[11px] font-bold uppercase text-[var(--muted)]">
+            <div class="grid grid-cols-7 bg-[var(--creamed-oat)]/35 text-center text-[10px] font-bold uppercase text-[var(--muted)] md:text-[11px]">
                 @foreach(['Sun','Mon','Tue','Wed','Thu','Fri','Sat'] as $dayName)
-                    <div class="px-2 py-3">{{ $dayName }}</div>
+                    <div class="px-2 py-2.5">{{ $dayName }}</div>
                 @endforeach
             </div>
             <div class="grid grid-cols-7">
@@ -80,7 +79,7 @@
                         $dateKey = $day->toDateString();
                         $dayAppointments = ($appointmentsByDate[$dateKey] ?? collect())->sortBy('time');
                     @endphp
-                    <article class="min-h-24 border-b border-r border-[var(--soft-sandstone)]/25 p-2 {{ $day->month === $calendarStart->month ? 'bg-white/60' : 'bg-[var(--porcelain-mist)]/45' }}">
+                    <article class="min-h-20 border-b border-r border-[var(--soft-sandstone)]/25 p-2 xl:min-h-24 {{ $day->month === $calendarStart->month ? 'bg-white/60' : 'bg-[var(--porcelain-mist)]/45' }}">
                         <div class="flex items-center justify-between">
                             <span class="grid h-7 w-7 place-items-center rounded-full text-xs font-bold {{ $day->isToday() ? 'bg-[var(--desert-rock)] text-white' : 'text-[var(--ink)]' }}">{{ $day->day }}</span>
                             @if($dayAppointments->isNotEmpty())
@@ -125,33 +124,5 @@
             </div>
         </section>
     </div>
-
-    <section class="theme-card rounded-2xl p-5">
-        <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-                <h2 class="text-sm font-bold text-[var(--ink)]">Service Deck</h2>
-                <p class="mt-1 text-xs font-semibold text-[var(--muted)]">Active services staff may perform</p>
-            </div>
-            <span class="rounded-full bg-[var(--creamed-oat)] px-3 py-1 text-xs font-bold text-[var(--desert-rock)]">{{ $services->count() }} services</span>
-        </div>
-        <div class="mt-5 grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
-            @foreach($servicesByCategory as $category => $categoryServices)
-                <article class="rounded-2xl border border-[var(--soft-sandstone)]/35 bg-white/65 p-4">
-                    <h3 class="text-sm font-bold text-[var(--ink)]">{{ $category }}</h3>
-                    <div class="mt-3 space-y-2">
-                        @foreach($categoryServices->take(8) as $service)
-                            <div class="flex items-center justify-between gap-3 rounded-xl bg-[var(--porcelain-mist)]/65 px-3 py-2">
-                                <div class="min-w-0">
-                                    <p class="truncate text-xs font-bold text-[var(--ink)]">{{ $service->name }}</p>
-                                    <p class="mt-0.5 text-[11px] font-semibold text-[var(--muted)]">{{ $service->session_count > 1 ? $service->session_count.' sessions' : 'Single service' }}</p>
-                                </div>
-                                <span class="shrink-0 text-xs font-bold text-[var(--desert-rock)]">PHP {{ number_format($service->price, 2) }}</span>
-                            </div>
-                        @endforeach
-                    </div>
-                </article>
-            @endforeach
-        </div>
-    </section>
 </div>
 @endsection

@@ -10,6 +10,8 @@
     $canManage = in_array($role, ['admin', 'management', 'staff', 'reception']);
     $canAssign = in_array($role, ['admin', 'management', 'reception']);
     $canEdit = in_array($role, ['admin', 'management', 'reception']);
+    $canCreateWalkIn = in_array($role, ['admin', 'management', 'reception']);
+    $canProcessPayment = in_array($role, ['admin', 'management', 'reception']);
 
     $statusStyles = [
         'pending' => 'bg-amber-50 text-amber-700 ring-amber-200',
@@ -154,7 +156,7 @@
     .service-task-editor { border-top: 1px solid rgba(164,141,120,.16); }
 
     #desktopTable { display: none; }
-    @media (min-width: 768px) {
+    @media (min-width: 1024px) {
         #desktopTable { display: block; }
         #mobileCards { display: none; }
     }
@@ -204,7 +206,7 @@
                     <label class="min-w-0 flex-1"><span class="sr-only">Search appointments</span><input type="search" name="search" value="{{ request('search') }}" class="theme-field w-full px-4 py-2.5" placeholder="Search client, contact, or service"></label>
                     <button class="muted-button shrink-0 rounded-xl px-4 py-2.5 text-sm font-semibold">Search</button>
                 </form>
-                @if($canManage)
+                @if($canCreateWalkIn)
                 <button type="button"
                         onclick="openWalkInModal()"
                         class="theme-button inline-flex shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition">
@@ -333,13 +335,13 @@
                             <button type="button" class="package-session-btn rounded-xl bg-violet-50 px-3 py-2 text-xs font-semibold text-violet-700 ring-1 ring-violet-200" data-id="{{ $appointment->id }}">Package plan</button>
                             @endif
 
-                            @if($appointment->status === 'completed' && ($appointment->payment_status ?? null) !== 'paid')
+                            @if($canProcessPayment && $appointment->status === 'completed' && ($appointment->payment_status ?? null) !== 'paid')
                             <button type="button"
                                     class="pay-btn theme-button rounded-xl px-3 py-2 text-xs font-semibold transition"
                                     data-id="{{ $appointment->id }}">
                                 Payment
                             </button>
-                            @elseif($appointment->status === 'completed' && ($appointment->payment_status ?? null) === 'paid' && $appointment->billing_invoice)
+                            @elseif($canProcessPayment && $appointment->status === 'completed' && ($appointment->payment_status ?? null) === 'paid' && $appointment->billing_invoice)
                             <a href="{{ route('invoices.receipt', $appointment->billing_invoice->id) }}"
                                target="_blank"
                                rel="noopener"
@@ -462,13 +464,13 @@
                 <button type="button" class="package-session-btn rounded-xl bg-violet-50 px-3 py-2.5 text-xs font-semibold text-violet-700 ring-1 ring-violet-200" data-id="{{ $appointment->id }}">Package plan</button>
                 @endif
 
-                @if($appointment->status === 'completed' && ($appointment->payment_status ?? null) !== 'paid')
+                @if($canProcessPayment && $appointment->status === 'completed' && ($appointment->payment_status ?? null) !== 'paid')
                 <button type="button"
                         class="pay-btn theme-button rounded-xl px-3 py-2.5 text-xs font-semibold transition"
                         data-id="{{ $appointment->id }}">
                     Payment
                 </button>
-                @elseif($appointment->status === 'completed' && ($appointment->payment_status ?? null) === 'paid' && $appointment->billing_invoice)
+                @elseif($canProcessPayment && $appointment->status === 'completed' && ($appointment->payment_status ?? null) === 'paid' && $appointment->billing_invoice)
                 <a href="{{ route('invoices.receipt', $appointment->billing_invoice->id) }}"
                    target="_blank"
                    rel="noopener"
@@ -502,7 +504,7 @@
     @endif
 </section>
 
-@if($canManage)
+@if($canCreateWalkIn)
 <div id="walkInModal" class="fixed inset-0 z-50 hidden overflow-y-auto" role="dialog" aria-modal="true">
     <div class="flex min-h-full items-center justify-center p-4">
         <button type="button" class="fixed inset-0 bg-black/45 backdrop-blur-sm" onclick="closeWalkIn()" aria-label="Close walk-in modal"></button>

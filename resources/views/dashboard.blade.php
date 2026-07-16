@@ -43,7 +43,7 @@
 @endphp
 
 <div class="space-y-6">
-    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
         @foreach($stats as $stat)
             <section class="theme-card rounded-2xl p-4 md:p-5">
                 <div class="flex items-center gap-4">
@@ -71,9 +71,9 @@
             </a>
         </div>
 
-        <div class="grid grid-cols-7 border-b border-[var(--soft-sandstone)]/30 bg-[var(--creamed-oat)]/35 text-center text-[11px] font-bold uppercase tracking-wide text-[var(--muted)]">
+        <div class="grid grid-cols-7 border-b border-[var(--soft-sandstone)]/30 bg-[var(--creamed-oat)]/35 text-center text-[10px] font-bold uppercase tracking-wide text-[var(--muted)] md:text-[11px]">
             @foreach(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as $dayName)
-                <div class="px-2 py-3">{{ $dayName }}</div>
+                <div class="px-2 py-2.5">{{ $dayName }}</div>
             @endforeach
         </div>
 
@@ -86,7 +86,7 @@
                     $isToday = $day->isToday();
                 @endphp
 
-                <article class="min-h-32 border-b border-r border-[var(--soft-sandstone)]/25 p-3 {{ $isCurrentMonth ? 'bg-[var(--feather-white)]/55' : 'bg-[var(--porcelain-mist)]/45 text-[var(--muted)]' }}">
+                <article class="min-h-24 border-b border-r border-[var(--soft-sandstone)]/25 p-2.5 xl:min-h-32 xl:p-3 {{ $isCurrentMonth ? 'bg-[var(--feather-white)]/55' : 'bg-[var(--porcelain-mist)]/45 text-[var(--muted)]' }}">
                     <div class="flex items-center justify-between gap-2">
                         <span class="grid h-7 w-7 place-items-center rounded-full text-xs font-bold {{ $isToday ? 'bg-[var(--desert-rock)] text-white' : 'text-[var(--ink)]' }}">
                             {{ $day->day }}
@@ -98,10 +98,10 @@
                         @endif
                     </div>
 
-                    <div class="mt-3 space-y-2">
+                    <div class="mt-2 space-y-1.5 xl:mt-3 xl:space-y-2">
                         @forelse($dayAppointments->take(3) as $appointment)
                             <a href="{{ route('appointments.index') }}"
-                               class="block rounded-xl border border-[var(--soft-sandstone)]/35 bg-white/65 px-2.5 py-2 transition hover:bg-[var(--creamed-oat)]/40">
+                               class="block rounded-xl border border-[var(--soft-sandstone)]/35 bg-white/65 px-2 py-1.5 transition hover:bg-[var(--creamed-oat)]/40 xl:px-2.5 xl:py-2">
                                 <div class="flex items-center justify-between gap-2">
                                     <span class="truncate text-[11px] font-bold text-[var(--ink)]">{{ $appointment->full_name }}</span>
                                     <span class="shrink-0 text-[10px] font-bold text-[var(--desert-rock)]">{{ $appointment->formatted_time }}</span>
@@ -114,7 +114,7 @@
                                 </div>
                             </a>
                         @empty
-                            <p class="hidden text-[11px] font-semibold text-[var(--muted)] sm:block">No clients</p>
+                            <p class="hidden text-[10px] font-semibold text-[var(--muted)] xl:block">No clients</p>
                         @endforelse
 
                         @if($dayAppointments->count() > 3)

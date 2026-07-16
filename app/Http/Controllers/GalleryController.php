@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Storage;
 
 class GalleryController extends Controller
 {
-    private array $allowedRoles = ['admin', 'management', 'reception', 'staff'];
+    private array $allowedRoles = ['admin', 'management', 'reception'];
 
     public function index()
     {

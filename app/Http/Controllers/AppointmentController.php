@@ -138,12 +138,7 @@ class AppointmentController extends Controller
                 })
                 ->latest()
                 ->get();
-            $services = Service::where('is_active', true)
-                ->orderBy('category')
-                ->orderBy('name')
-                ->get();
-
-            return view('staff.dashboard', compact('appointments', 'services'));
+            return view('staff.dashboard', compact('appointments'));
         } else {
             $appointments = $query
                 ->whereHas('client', fn ($client) => $client->where('user_id', $user->id))
@@ -175,7 +170,10 @@ class AppointmentController extends Controller
 
         $baseQuery = Appointment::query()
             ->when(Auth::user()->role === 'staff', function ($query) {
-                $query->whereHas('assignedStaffMembers', fn ($staff) => $staff->where('users.id', Auth::id()));
+                $query->where(function ($assigned) {
+                    $assigned->whereHas('assignedStaffMembers', fn ($staff) => $staff->where('users.id', Auth::id()))
+                        ->orWhereHas('participants.serviceAssignments', fn ($assignments) => $assignments->where('user_id', Auth::id()));
+                });
             });
 
         $workflowCounts = [
@@ -1078,7 +1076,7 @@ class AppointmentController extends Controller
     */
     public function storeWalkIn(Request $request)
     {
-        if (! in_array(Auth::user()->role, ['admin', 'management', 'staff', 'reception'])) {
+        if (! in_array(Auth::user()->role, ['admin', 'management', 'reception'])) {
             abort(403);
         }
 

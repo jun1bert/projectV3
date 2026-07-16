@@ -266,12 +266,12 @@
             color: white;
         }
 
-        .mobile-client-action {
+        .participant-desktop-actions {
             display: none;
         }
 
-        .participant-desktop-actions {
-            display: none;
+        .participant-desktop-actions[data-active="true"] {
+            display: grid;
         }
 
         .participant-tabs {
@@ -290,12 +290,6 @@
             background: var(--desert-rock);
             color: white;
             box-shadow: 0 12px 28px rgba(77,64,55,.14);
-        }
-
-        @media (min-width: 640px) {
-            .participant-desktop-actions[data-active="true"] {
-                display: grid;
-            }
         }
 
         @media (max-width: 639px) {
@@ -322,7 +316,7 @@
                 overflow: visible;
             }
 
-            [data-booking-step="1"] {
+            [data-booking-step="1"]:not(.hidden) {
                 display: flex;
                 flex: 0 0 auto;
             }
@@ -341,32 +335,13 @@
             }
 
             #serviceChoiceGrid {
-                max-height: 46vh;
-                overscroll-behavior: contain;
-                -webkit-overflow-scrolling: touch;
+                max-height: min(28rem, 58vh);
+                overflow-y: auto;
             }
 
             .current-client-panel {
                 position: static;
                 box-shadow: 0 14px 32px rgba(77,64,55,.16);
-            }
-
-            .mobile-client-action {
-                display: flex;
-                position: sticky;
-                bottom: .75rem;
-                z-index: 35;
-                align-items: center;
-                justify-content: space-between;
-                gap: .75rem;
-                border: 1px solid rgba(164,141,120,.38);
-                background: rgba(250,249,246,.96);
-                box-shadow: 0 18px 42px rgba(77,64,55,.22);
-                backdrop-filter: blur(16px);
-            }
-
-            .mobile-client-action.hidden {
-                display: none;
             }
 
             .service-category-card {
@@ -789,12 +764,13 @@
             <p class="text-xs font-bold uppercase tracking-[.22em] text-[var(--desert-rock)]">Reservations</p>
             <h2 class="mt-4 text-3xl">Book in a Few Easy Steps</h2>
             <p class="mt-4 text-sm leading-7 text-[var(--muted)]">
-                Start with who is coming, choose services, pick a schedule, then review before sending. Reception will confirm your appointment.
+                Enter your details, pick a schedule, choose services, then review before sending. Reception will confirm your appointment.
             </p>
             <div class="mt-6 space-y-3 text-sm text-[var(--muted)]">
-                <p class="booking-help-step rounded-xl p-3" data-guide-step="1"><span class="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold">1</span><strong class="text-[var(--ink)]">Clients &amp; services</strong><br><span class="ml-8 block text-xs">Choose who is coming and tap services to add them.</span></p>
+                <p class="booking-help-step rounded-xl p-3" data-guide-step="1"><span class="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold">1</span><strong class="text-[var(--ink)]">Your details</strong><br><span class="ml-8 block text-xs">Add the name and number we can contact.</span></p>
                 <p class="booking-help-step rounded-xl p-3" data-guide-step="2"><span class="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold">2</span><strong class="text-[var(--ink)]">Schedule</strong><br><span class="ml-8 block text-xs">Select your preferred date and time.</span></p>
-                <p class="booking-help-step rounded-xl p-3" data-guide-step="3"><span class="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold">3</span><strong class="text-[var(--ink)]">Review and send</strong><br><span class="ml-8 block text-xs">Check details before submitting.</span></p>
+                <p class="booking-help-step rounded-xl p-3" data-guide-step="3"><span class="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold">3</span><strong class="text-[var(--ink)]">Services</strong><br><span class="ml-8 block text-xs">Choose for yourself or add clients for a group.</span></p>
+                <p class="booking-help-step rounded-xl p-3" data-guide-step="4"><span class="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold">4</span><strong class="text-[var(--ink)]">Review and send</strong><br><span class="ml-8 block text-xs">Check details before submitting.</span></p>
             </div>
             <p class="mt-5 rounded-xl bg-[var(--feather-white)]/70 p-3 text-xs leading-6 text-[var(--muted)]">Some services need consent. We will help you review and sign it at the store before treatment.</p>
         </aside>
@@ -834,34 +810,9 @@
             @csrf
 
             <div class="mb-6">
-                <div class="flex items-center justify-between text-[11px] font-semibold text-[var(--muted)]"><span>Clients &amp; services</span><span>Schedule</span><span>Review</span></div>
-                <div class="mt-2 h-2 overflow-hidden rounded-full bg-[var(--creamed-oat)]"><div id="bookingStepProgress" class="h-full w-1/3 rounded-full bg-[var(--desert-rock)] transition-all duration-300"></div></div>
-                <p id="bookingStepTitle" class="mt-4 text-center text-sm font-semibold text-[var(--ink)]">Step 1 of 3 — Choose services</p>
-            </div>
-
-            <div data-booking-step="3" class="hidden space-y-5">
-
-            <div class="grid gap-4 sm:grid-cols-2">
-                {{-- Contact --}}
-                <div>
-                    <input type="text" id="field_contact" name="contact_number"
-                           placeholder="Contact Number (e.g. 09171234567)"
-                           value="{{ old('contact_number') }}"
-                           class="form-field w-full p-4 rounded-xl"
-                           inputmode="tel" autocomplete="tel">
-                    <p id="hint_contact" class="field-hint hidden"></p>
-                </div>
-            </div>
-
-            {{-- Email --}}
-            <div class="min-w-0">
-                <input type="email" id="field_email" name="email"
-                       placeholder="Email Address (optional)"
-                       value="{{ old('email') }}"
-                       class="form-field w-full p-4 rounded-xl"
-                       autocomplete="email">
-                <p id="hint_email" class="field-hint hidden"></p>
-            </div>
+                <div class="grid grid-cols-4 gap-2 text-center text-[10px] font-semibold text-[var(--muted)] sm:text-[11px]"><span>Details</span><span>Schedule</span><span>Services</span><span>Review</span></div>
+                <div class="mt-2 h-2 overflow-hidden rounded-full bg-[var(--creamed-oat)]"><div id="bookingStepProgress" class="h-full w-1/4 rounded-full bg-[var(--desert-rock)] transition-all duration-300"></div></div>
+                <p id="bookingStepTitle" class="mt-4 text-center text-sm font-semibold text-[var(--ink)]">Step 1 of 4 - Your details</p>
             </div>
 
             {{-- Service --}}
@@ -881,19 +832,71 @@
                 ])->values();
             @endphp
             <div data-booking-step="1" class="flex flex-col gap-5">
-            <div class="order-2 rounded-2xl border border-[var(--soft-sandstone)]/45 bg-white/45 p-4">
-                <label for="field_name" class="mb-2 block text-sm font-semibold text-[var(--ink)]">Your name</label>
+            <div class="order-1 rounded-2xl border border-[var(--soft-sandstone)]/45 bg-white/45 p-4">
+                <p class="mb-3 text-sm font-semibold text-[var(--ink)]">1. Your details</p>
+                <label for="field_name" class="mb-2 block text-sm font-semibold text-[var(--ink)]">Full name</label>
                 <input type="text" id="field_name" name="full_name"
                        placeholder="Full Name"
                        value="{{ old('full_name') }}"
                        class="form-field w-full p-4 rounded-xl"
                        autocomplete="name">
                 <p id="hint_name" class="field-hint hidden"></p>
-                <p class="mt-2 text-xs text-[var(--muted)]">For group bookings, this person will be the main contact.</p>
+                <p class="mt-2 text-xs text-[var(--muted)]">We will use these details to confirm your appointment request.</p>
+                <div class="mt-4 grid gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="field_contact" class="mb-2 block text-sm font-semibold text-[var(--ink)]">Contact number</label>
+                        <input type="text" id="field_contact" name="contact_number"
+                               placeholder="e.g. 09171234567"
+                               value="{{ old('contact_number') }}"
+                               class="form-field w-full p-4 rounded-xl"
+                               inputmode="tel" autocomplete="tel">
+                        <p id="hint_contact" class="field-hint hidden"></p>
+                    </div>
+                    <div>
+                        <label for="field_email" class="mb-2 block text-sm font-semibold text-[var(--ink)]">Email <span class="font-normal text-[var(--muted)]">(optional)</span></label>
+                        <input type="email" id="field_email" name="email"
+                               placeholder="email@example.com"
+                               value="{{ old('email') }}"
+                               class="form-field w-full p-4 rounded-xl"
+                               autocomplete="email">
+                        <p id="hint_email" class="field-hint hidden"></p>
+                    </div>
+                </div>
             </div>
+            </div>
+
+            <div data-booking-step="3" class="hidden flex flex-col gap-5">
+            <div class="order-2 rounded-2xl border border-[var(--soft-sandstone)]/45 bg-white/45 p-4">
+                <p class="mb-3 text-sm font-semibold text-[var(--ink)]">Who is coming?</p>
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <button type="button" data-booking-mode="solo" aria-pressed="{{ old('party_size', 1) > 1 ? 'false' : 'true' }}" class="booking-type-button rounded-xl border border-[var(--soft-sandstone)] px-4 py-4 text-left text-sm font-semibold">
+                        <span class="block text-base">Just me</span>
+                        <span class="mt-1 block text-xs font-medium opacity-80">One client, one appointment request.</span>
+                    </button>
+                    <button type="button" data-booking-mode="group" aria-pressed="{{ old('party_size', 1) > 1 ? 'true' : 'false' }}" class="booking-type-button rounded-xl border border-[var(--soft-sandstone)] px-4 py-4 text-left text-sm font-semibold">
+                        <span class="block text-base">Me and others</span>
+                        <span class="mt-1 block text-xs font-medium opacity-80">Add clients and choose services per person.</span>
+                    </button>
+                </div>
+                <div id="groupSizeControls" class="mt-4 hidden rounded-xl border border-[var(--soft-sandstone)]/45 bg-white/55 p-3">
+                    <div class="flex items-center justify-between gap-3">
+                        <div>
+                            <p class="text-sm font-semibold text-[var(--ink)]">How many clients?</p>
+                            <p class="mt-1 text-xs text-[var(--muted)]">You can customize each person's services.</p>
+                        </div>
+                        <div class="flex shrink-0 items-center gap-2">
+                            <button type="button" id="decreaseGroupSize" class="h-10 w-10 rounded-xl border border-[var(--soft-sandstone)] bg-white text-lg font-bold text-[var(--ink)]">-</button>
+                            <strong id="groupSizeDisplay" class="w-8 text-center text-[var(--ink)]">1</strong>
+                            <button type="button" id="increaseGroupSize" class="h-10 w-10 rounded-xl border border-[var(--soft-sandstone)] bg-white text-lg font-bold text-[var(--ink)]">+</button>
+                        </div>
+                    </div>
+                </div>
+                <input type="hidden" id="field_party_size" name="party_size" value="{{ old('party_size', 1) }}">
+            </div>
+
             <div class="order-3 min-w-0">
                 <div id="serviceFilterBar" class="sticky top-20 z-20 mb-4 rounded-2xl border border-[var(--soft-sandstone)]/45 bg-[rgba(246,241,232,.96)] p-3 shadow-lg shadow-[#4d4037]/10 backdrop-blur">
-                <label for="serviceSearch" class="mb-2 block text-sm font-semibold text-[var(--ink)]">2. Choose service</label>
+                <label for="serviceSearch" class="mb-2 block text-sm font-semibold text-[var(--ink)]">3. Choose service</label>
                 <div class="relative mb-3">
                     <input id="serviceSearch" type="search" class="form-field w-full rounded-xl py-3 pl-4 pr-10" placeholder="Search by service" autocomplete="off">
                     <span class="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-[var(--muted)]" aria-hidden="true">⌕</span>
@@ -914,7 +917,7 @@
                 </select>
                 <p id="serviceCatalogPrompt" class="hidden rounded-xl border border-dashed border-[var(--soft-sandstone)] bg-white/40 px-4 py-5 text-center text-sm text-[var(--muted)]">Search or scroll to view available services.</p>
                 <div id="serviceCatalogContent">
-                <p class="mb-2 text-sm font-semibold text-[var(--ink)]">Tap any service card to add it. Tap again to remove it.</p>
+                <p class="mb-2 text-sm font-semibold text-[var(--ink)]">Tap a service to add it. Tap again to remove it.</p>
                 <div class="rounded-2xl border border-[var(--soft-sandstone)]/45 bg-white/35 p-3 sm:p-4">
                     <div class="current-client-panel mb-3 rounded-xl border border-[var(--soft-sandstone)]/45 bg-white/90 p-3 backdrop-blur">
                         <div class="flex items-center justify-between gap-3">
@@ -926,8 +929,8 @@
                         <div id="participantTabs" class="participant-tabs mt-3 hidden gap-2 overflow-x-auto pb-1"></div>
                     </div>
                     <div id="currentParticipantNameField" class="mb-3 hidden">
-                        <label for="currentParticipantName" class="mb-1 block text-xs font-semibold text-[var(--muted)]">Client name</label>
-                        <input id="currentParticipantName" class="form-field w-full rounded-xl p-3" placeholder="Enter this client's name">
+                        <label for="currentParticipantName" class="mb-1 block text-xs font-semibold text-[var(--muted)]">Client name <span class="text-red-600">*</span></label>
+                        <input id="currentParticipantName" class="form-field w-full rounded-xl p-3" placeholder="Client name for reception">
                     </div>
                 <div id="currentClientCart" class="mb-4 rounded-xl border border-[var(--desert-rock)]/25 bg-[var(--creamed-oat)]/55 p-3">
                     <div class="flex items-center justify-between gap-3">
@@ -936,11 +939,17 @@
                     </div>
                     <p id="currentClientCartEmpty" class="mt-2 text-xs text-[var(--muted)]">Your cart is empty. Tap a service below to add it.</p>
                     <div id="currentClientCartItems" class="mt-2 space-y-2"></div>
+                    <button id="cartChooseDateButton" type="button" class="mt-3 hidden w-full rounded-xl bg-[var(--desert-rock)] px-4 py-3 text-sm font-semibold text-white">
+                        Review request
+                    </button>
                     <button id="applyServicesToAll" type="button" class="mt-3 hidden w-full rounded-xl border border-[var(--desert-rock)]/35 bg-white/80 px-3 py-2 text-xs font-semibold text-[var(--ink)]">
                         Apply these services to all clients
                     </button>
+                    <div id="participantDesktopActions" data-active="false" class="participant-desktop-actions mt-3 gap-2">
+                        <button id="saveAndAddParticipant" type="button" class="hidden w-full rounded-xl border border-[var(--desert-rock)]/35 bg-white px-4 py-3 text-sm font-semibold text-[var(--ink)]">Save &amp; next client</button>
+                    </div>
                 </div>
-                <div id="serviceChoiceGrid" class="grid max-h-80 gap-3 overflow-y-auto pr-1 sm:grid-cols-2">
+                <div id="serviceChoiceGrid" class="grid max-h-[28rem] gap-3 overflow-y-auto pr-1 sm:grid-cols-2">
                     @foreach($services as $service)
                     <label class="service-choice min-w-0 cursor-pointer overflow-hidden rounded-xl border border-[var(--soft-sandstone)]/55 bg-white/65 p-3 transition hover:border-[var(--desert-rock)] hover:bg-white sm:p-4" data-service-category="{{ $service->category }}" data-service-name="{{ Str::lower($service->name) }}">
                         <input type="checkbox" value="{{ $service->id }}" data-price="{{ $service->price }}" data-session-count="{{ $service->session_count }}" class="service-choice-input sr-only">
@@ -955,16 +964,6 @@
                 </div>
                 </div>
                 <p id="hint_participant" class="field-hint hidden"></p>
-                <div id="participantDesktopActions" data-active="false" class="participant-desktop-actions mt-3 gap-2 sm:grid-cols-2">
-                    <button id="saveAndAddParticipant" type="button" class="hidden rounded-xl border border-[var(--desert-rock)]/35 bg-white px-4 py-3 text-sm font-semibold text-[var(--ink)]">Save &amp; next client</button>
-                </div>
-                <div id="mobileClientAction" class="mobile-client-action hidden rounded-2xl p-3 sm:hidden">
-                    <div class="min-w-0">
-                        <p id="mobileClientActionTitle" class="truncate text-xs font-bold uppercase tracking-wide text-[var(--desert-rock)]">Client 1</p>
-                        <p id="mobileClientActionMeta" class="truncate text-xs text-[var(--muted)]">Choose service</p>
-                    </div>
-                    <button id="mobileClientActionButton" type="button" class="btn-gold shrink-0 rounded-xl px-4 py-3 text-xs font-semibold">Next</button>
-                </div>
                 <div id="participantSummaryWrap" class="mt-4 hidden rounded-2xl border border-[var(--soft-sandstone)]/45 bg-white/35 p-3">
                     <button id="participantSummaryToggle" type="button" class="flex w-full items-center justify-between gap-3 text-left text-sm font-semibold text-[var(--ink)]">
                         <span>Review group so far</span>
@@ -975,36 +974,6 @@
                 <div id="participantInputs"></div>
                 <p id="packageBookingNotice" class="mt-3 hidden rounded-xl bg-violet-50 p-3 text-xs font-semibold text-violet-700">Multi-session packages are available for one client only.</p>
                 <p id="hint_service" class="field-hint hidden"></p>
-            </div>
-
-            {{-- Date & Time --}}
-            <div class="order-1 rounded-2xl border border-[var(--soft-sandstone)]/45 bg-white/45 p-4">
-                <p class="mb-3 text-sm font-semibold text-[var(--ink)]">1. Who is this booking for?</p>
-                <div class="grid gap-3 sm:grid-cols-2">
-                    <button type="button" data-booking-mode="solo" aria-pressed="{{ old('party_size', 1) > 1 ? 'false' : 'true' }}" class="booking-type-button rounded-xl border border-[var(--soft-sandstone)] px-4 py-4 text-left text-sm font-semibold">
-                        <span class="block text-base">Just me</span>
-                        <span class="mt-1 block text-xs font-medium opacity-80">One client, one appointment request.</span>
-                    </button>
-                    <button type="button" data-booking-mode="group" aria-pressed="{{ old('party_size', 1) > 1 ? 'true' : 'false' }}" class="booking-type-button rounded-xl border border-[var(--soft-sandstone)] px-4 py-4 text-left text-sm font-semibold">
-                        <span class="block text-base">Me and others</span>
-                        <span class="mt-1 block text-xs font-medium opacity-80">Add clients and choose services per person.</span>
-                    </button>
-                </div>
-                <div id="groupSizeControls" class="mt-4 hidden rounded-xl border border-[var(--soft-sandstone)]/45 bg-white/55 p-3">
-                    <div class="flex items-center justify-between gap-3">
-                        <div>
-                            <p class="text-sm font-semibold text-[var(--ink)]">How many clients?</p>
-                            <p class="mt-1 text-xs text-[var(--muted)]">You can still customize each person's services.</p>
-                        </div>
-                        <div class="flex shrink-0 items-center gap-2">
-                            <button type="button" id="decreaseGroupSize" class="h-10 w-10 rounded-xl border border-[var(--soft-sandstone)] bg-white text-lg font-bold text-[var(--ink)]">-</button>
-                            <strong id="groupSizeDisplay" class="w-8 text-center text-[var(--ink)]">1</strong>
-                            <button type="button" id="increaseGroupSize" class="h-10 w-10 rounded-xl border border-[var(--soft-sandstone)] bg-white text-lg font-bold text-[var(--ink)]">+</button>
-                        </div>
-                    </div>
-                </div>
-                <input type="hidden" id="field_party_size" name="party_size" value="{{ old('party_size', 1) }}">
-                <p class="mt-3 text-xs text-[var(--muted)]">Group booking lets you choose different services for each client.</p>
             </div>
 
             <div class="order-3 rounded-2xl bg-[var(--creamed-oat)]/45 p-4">
@@ -1054,20 +1023,23 @@
             </div>
             </div>
 
-            <div data-booking-step="3" class="hidden space-y-4">
+            <div data-booking-step="4" class="hidden space-y-4">
                 <div class="rounded-2xl border border-[var(--soft-sandstone)]/45 bg-white/55 p-5">
                     <h3 class="text-lg font-semibold text-[var(--ink)]">Review your booking</h3>
                     <div class="mt-4 space-y-3 text-sm">
                         <div class="flex justify-between gap-4"><span class="text-[var(--muted)]">Contact</span><strong id="wizardReviewContact" class="text-right"></strong></div>
                         <div class="flex justify-between gap-4"><span class="text-[var(--muted)]">Clients</span><strong id="wizardReviewClients"></strong></div>
                         <div class="flex justify-between gap-4"><span class="text-[var(--muted)]">Services</span><strong id="wizardReviewServices"></strong></div>
-                        <div class="flex justify-between gap-4"><span class="text-[var(--muted)]">Schedule</span><strong id="wizardReviewSchedule" class="text-right"></strong></div>
+                        <button type="button" onclick="goToScheduleStep(true)" class="flex w-full justify-between gap-4 rounded-xl px-0 py-1 text-left transition hover:text-[var(--desert-rock)]">
+                            <span class="text-[var(--muted)]">Schedule</span>
+                            <strong id="wizardReviewSchedule" class="text-right"></strong>
+                        </button>
                         <div class="flex justify-between gap-4 border-t border-[var(--soft-sandstone)]/45 pt-3"><span class="font-semibold">Estimated total</span><strong id="wizardReviewTotal" class="text-[var(--desert-rock)]"></strong></div>
                     </div>
                     <div id="wizardReviewParticipantList" class="mt-4 space-y-2 border-t border-[var(--soft-sandstone)]/45 pt-4"></div>
                     <div class="mt-4 grid grid-cols-2 gap-2">
-                        <button type="button" onclick="showBookingStep(3)" class="rounded-xl border border-[var(--soft-sandstone)] px-3 py-2 text-xs font-semibold text-[var(--ink)]">Edit contact</button>
-                        <button type="button" onclick="showBookingStep(2)" class="rounded-xl border border-[var(--soft-sandstone)] px-3 py-2 text-xs font-semibold text-[var(--ink)]">Edit schedule</button>
+                        <button type="button" onclick="showBookingStep(1)" class="rounded-xl border border-[var(--soft-sandstone)] px-3 py-2 text-xs font-semibold text-[var(--ink)]">Edit details</button>
+                        <button type="button" onclick="goToScheduleStep(true)" class="rounded-xl border border-[var(--soft-sandstone)] px-3 py-2 text-xs font-semibold text-[var(--ink)]">Edit schedule</button>
                     </div>
                 </div>
             <button type="button" onclick="openConfirmModal()"
@@ -1307,6 +1279,7 @@ function renderCurrentClientCart() {
     const empty = document.getElementById('currentClientCartEmpty');
     if (!items || !empty) return;
     empty.classList.toggle('hidden', selectedServices.length > 0);
+    document.getElementById('cartChooseDateButton')?.classList.toggle('hidden', selectedServices.length === 0 || isGroupBooking);
     items.innerHTML = selectedServices.map(service => `<div class="flex items-center justify-between gap-3 rounded-lg bg-white/80 px-3 py-2">
         <div class="min-w-0"><p class="truncate text-xs font-semibold text-[var(--ink)]">${bookingEscape(service.name)}</p><p class="text-[11px] text-[var(--muted)]">PHP ${Number(service.price).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p></div>
         <button type="button" data-remove-cart-service="${bookingEscape(service.id)}" class="shrink-0 rounded-lg border border-red-200 px-2 py-1 text-xs font-semibold text-red-600">Remove</button>
@@ -1314,7 +1287,6 @@ function renderCurrentClientCart() {
     const total = selectedServices.reduce((sum, service) => sum + Number(service.price), 0);
     document.getElementById('currentClientCartTotal').textContent = `${selectedServices.length} item${selectedServices.length === 1 ? '' : 's'} · PHP ${total.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     document.getElementById('applyServicesToAll')?.classList.toggle('hidden', !isGroupBooking || selectedServices.length === 0);
-    updateMobileClientAction();
     renderParticipantTabs();
     items.querySelectorAll('[data-remove-cart-service]').forEach(button => button.addEventListener('click', () => {
         const input = document.querySelector(`#serviceChoiceGrid .service-choice-input[value="${CSS.escape(button.dataset.removeCartService)}"]`);
@@ -1342,22 +1314,6 @@ function updateBookingEstimate() {
     document.getElementById('estimateServiceCount').textContent = selectedIds.length;
     document.getElementById('estimateClientCount').textContent = participantState.length;
     document.getElementById('estimateTotal').textContent = `PHP ${total.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
-
-function updateMobileClientAction() {
-    const bar = document.getElementById('mobileClientAction');
-    if (!bar) return;
-    const show = currentBookingStep === 1;
-    bar.classList.toggle('hidden', !show);
-    if (!show) return;
-
-    const participant = participantState[currentParticipantIndex] || { name: '', service_ids: [] };
-    const doneCount = participantState.filter(participant => participant.service_ids.length > 0).length;
-    document.getElementById('mobileClientActionTitle').textContent = isGroupBooking ? `Client ${currentParticipantIndex + 1} of ${participantState.length}` : 'Your booking';
-    document.getElementById('mobileClientActionMeta').textContent = isGroupBooking
-        ? `${doneCount}/${participantState.length} clients started - ${participant.service_ids.length} service${participant.service_ids.length === 1 ? '' : 's'} here`
-        : `${participant.service_ids.length} service${participant.service_ids.length === 1 ? '' : 's'} selected`;
-    document.getElementById('mobileClientActionButton').textContent = isGroupBooking && currentParticipantIndex < participantState.length - 1 ? 'Save & next' : 'Date & time';
 }
 
 const bookingServiceCatalog = @json($bookingServiceCatalog);
@@ -1389,7 +1345,7 @@ function commitCurrentParticipant(showErrors = true) {
     const name = currentParticipantIndex === 0 ? document.getElementById('field_name').value.trim() : document.getElementById('currentParticipantName').value.trim();
     const serviceIds = Array.from(document.querySelectorAll('#serviceChoiceGrid .service-choice-input:checked')).map(input => input.value);
     if (currentParticipantIndex > 0 && !name) {
-        if (showErrors) setHint('hint_participant', 'Enter this client’s name before continuing.', 'error');
+        if (showErrors) setHint('hint_participant', 'Please enter this client name so reception can prepare the booking.', 'error');
         return false;
     }
     if (!serviceIds.length) {
@@ -1405,11 +1361,18 @@ function commitCurrentParticipant(showErrors = true) {
     return true;
 }
 
+function showCurrentClientServiceRequired() {
+    setHint('hint_participant', 'Please choose at least one service for this client before continuing.', 'error');
+    const serviceGrid = document.getElementById('serviceChoiceGrid');
+    serviceGrid?.classList.add('rounded-xl', 'ring-2', 'ring-red-400');
+    serviceGrid?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
 function renderParticipantEditor(index) {
     currentParticipantIndex = Math.max(0, Math.min(index, participantState.length - 1));
     const participant = participantState[currentParticipantIndex];
     document.getElementById('currentParticipantTitle').textContent = `Client ${currentParticipantIndex + 1} of ${participantState.length}`;
-    document.getElementById('currentParticipantBadge').textContent = currentParticipantIndex === 0 ? 'Main client' : (participant.name || 'Name can be added later');
+    document.getElementById('currentParticipantBadge').textContent = currentParticipantIndex === 0 ? 'Main client' : (participant.name || 'Client name is required');
     document.getElementById('currentParticipantNameField').classList.toggle('hidden', currentParticipantIndex === 0);
     document.getElementById('currentParticipantName').value = currentParticipantIndex === 0 ? '' : participant.name;
     const selected = new Set(participant.service_ids.map(String));
@@ -1418,7 +1381,7 @@ function renderParticipantEditor(index) {
     renderCurrentClientCart();
     renderParticipantTabs();
     renderParticipantSummary();
-    updateMobileClientAction();
+    updateGroupNextButtonLabel();
 }
 
 function renderParticipantTabs() {
@@ -1443,7 +1406,15 @@ function renderParticipantTabs() {
     container.querySelectorAll('[data-participant-tab]').forEach(button => button.addEventListener('click', () => {
         const targetIndex = Number(button.dataset.participantTab);
         if (targetIndex === currentParticipantIndex) return;
-        commitCurrentParticipant(false);
+        const currentDraftName = currentParticipantIndex === 0 ? document.getElementById('field_name').value.trim() : document.getElementById('currentParticipantName').value.trim();
+        const currentDraftServices = Array.from(document.querySelectorAll('#serviceChoiceGrid .service-choice-input:checked')).map(input => input.value);
+        if (currentParticipantIndex > 0 && currentDraftServices.length > 0 && !currentDraftName) {
+            commitCurrentParticipant(true);
+            return;
+        }
+        if (currentDraftServices.length > 0) {
+            commitCurrentParticipant(false);
+        }
         renderParticipantEditor(targetIndex);
         document.getElementById('currentParticipantTitle')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }));
@@ -1459,6 +1430,12 @@ function renderParticipantSummary() {
     container.querySelectorAll('[data-edit-participant]').forEach(button => button.addEventListener('click', () => renderParticipantEditor(Number(button.dataset.editParticipant))));
 }
 
+function updateGroupNextButtonLabel() {
+    const nextButton = document.getElementById('saveAndAddParticipant');
+    if (!nextButton) return;
+    nextButton.textContent = currentParticipantIndex < participantState.length - 1 ? 'Save & next client' : 'Proceed to review';
+}
+
 function refreshBookingModeControls() {
     document.querySelectorAll('[data-booking-mode]').forEach(button => {
         const active = button.dataset.bookingMode === (isGroupBooking ? 'group' : 'solo');
@@ -1469,12 +1446,8 @@ function refreshBookingModeControls() {
     document.getElementById('saveAndAddParticipant')?.classList.toggle('hidden', !isGroupBooking);
     const sizeDisplay = document.getElementById('groupSizeDisplay');
     if (sizeDisplay) sizeDisplay.textContent = participantState.length;
-    const nextButton = document.getElementById('saveAndAddParticipant');
-    if (nextButton) {
-        nextButton.textContent = currentParticipantIndex < participantState.length - 1 ? 'Save & next client' : 'Save & choose date/time';
-    }
-    document.getElementById('bookingStepNext')?.classList.toggle('hidden', currentBookingStep === 3 || (currentBookingStep === 1 && isGroupBooking));
-    updateMobileClientAction();
+    updateGroupNextButtonLabel();
+    document.getElementById('bookingStepNext')?.classList.toggle('hidden', currentBookingStep === 4 || (currentBookingStep === 3 && isGroupBooking));
     renderCurrentClientCart();
 }
 
@@ -1492,7 +1465,6 @@ function resizeParticipantState(size) {
     renderParticipantEditor(currentParticipantIndex);
     syncParticipantServices();
     updateBookingEstimate();
-    updateMobileClientAction();
 }
 
 function setBookingMode(mode) {
@@ -1517,7 +1489,6 @@ function setBookingMode(mode) {
     renderParticipantEditor(0);
     syncParticipantServices();
     updateBookingEstimate();
-    updateMobileClientAction();
     setPackageBookingNotice('');
 }
 
@@ -1643,6 +1614,7 @@ document.addEventListener('DOMContentLoaded', function () {
             resetServiceListScroll();
         } else if (changed.checked) {
             setHint('hint_participant', '', '');
+            document.getElementById('serviceChoiceGrid')?.classList.remove('ring-2', 'ring-red-400');
             setPackageBookingNotice('');
         } else if (!document.querySelector('#serviceChoiceGrid .service-choice-input[data-session-count]:checked')) {
             setPackageBookingNotice('');
@@ -1672,15 +1644,13 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     document.getElementById('applyServicesToAll')?.addEventListener('click', applyCurrentServicesToAllParticipants);
-
-    document.getElementById('mobileClientActionButton')?.addEventListener('click', () => {
-        if (isGroupBooking) {
-            document.getElementById('saveAndAddParticipant')?.click();
+    document.getElementById('cartChooseDateButton')?.addEventListener('click', () => {
+        if (!commitCurrentParticipant()) {
+            if (!document.querySelector('#serviceChoiceGrid .service-choice-input:checked')) showCurrentClientServiceRequired();
             return;
         }
-        if (!commitCurrentParticipant() || !validateBookingStep(1)) return;
-        showBookingStep(2);
-        document.getElementById('book')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        if (!validateBookingStep(3)) return;
+        showBookingStep(4);
     });
 
     document.getElementById('participantSummaryToggle')?.addEventListener('click', () => {
@@ -1692,7 +1662,10 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     document.getElementById('saveAndAddParticipant')?.addEventListener('click', () => {
-        if (!commitCurrentParticipant()) return;
+        if (!commitCurrentParticipant()) {
+            if (!document.querySelector('#serviceChoiceGrid .service-choice-input:checked')) showCurrentClientServiceRequired();
+            return;
+        }
         if (currentParticipantIndex < participantState.length - 1) {
             renderParticipantEditor(currentParticipantIndex + 1);
             document.getElementById('currentParticipantTitle')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1701,8 +1674,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 setHint('hint_participant', 'Add at least one more client for a group booking.', 'error');
                 return;
             }
-            showBookingStep(2);
-            document.getElementById('book')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            showBookingStep(4);
         }
     });
 
@@ -1711,10 +1683,10 @@ document.addEventListener('DOMContentLoaded', function () {
         syncParticipantServices();
         renderParticipantTabs();
         renderParticipantSummary();
-        if (currentBookingStep === 3) updateWizardReviewV2();
+        if (currentBookingStep === 4) updateWizardReviewV2();
     });
     ['field_contact', 'field_email'].forEach(id => document.getElementById(id)?.addEventListener('input', () => {
-        if (currentBookingStep === 3) updateWizardReviewV2();
+        if (currentBookingStep === 4) updateWizardReviewV2();
     }));
     document.getElementById('currentParticipantName')?.addEventListener('input', event => {
         if (currentParticipantIndex > 0) participantState[currentParticipantIndex].name = event.target.value;
@@ -1833,12 +1805,18 @@ function validateEmail() {
 function validateService() {
     const selected = document.getElementById('field_service').selectedOptions;
     const everyClientHasService = participantState.every(participant => participant.service_ids.length > 0);
+    const everyClientHasName = participantState.every((participant, index) => index === 0 || String(participant.name || '').trim().length > 0);
+    if (!everyClientHasName) {
+        setHint('hint_participant', 'Please enter every client name so reception can prepare the booking.', 'error');
+        return false;
+    }
     if (!selected.length || !everyClientHasService) {
         setHint('hint_service', 'Please select at least one service for every client.', 'error');
         setFieldState('field_service', false);
         document.getElementById('serviceChoiceGrid')?.classList.add('rounded-xl', 'ring-2', 'ring-red-400');
         return false;
     }
+    setHint('hint_participant', '', '');
     setHint('hint_service', '', '');
     setFieldState('field_service', true);
     document.getElementById('serviceChoiceGrid')?.classList.remove('ring-2', 'ring-red-400');
@@ -1921,24 +1899,38 @@ document.getElementById('field_service')?.addEventListener('change', () => {
 document.getElementById('field_time')?.addEventListener('change', validateTime);
 
 let currentBookingStep = 1;
-const bookingStepTitles = ['Clients and services', 'Schedule', 'Review and send'];
+const bookingStepTitles = ['Your details', 'Schedule', 'Services', 'Review and send'];
 
 function showBookingStep(step) {
-    currentBookingStep = Math.max(1, Math.min(3, step));
+    currentBookingStep = Math.max(1, Math.min(4, step));
     document.querySelectorAll('[data-booking-step]').forEach(panel => panel.classList.toggle('hidden', Number(panel.dataset.bookingStep) !== currentBookingStep));
-    document.getElementById('bookingStepProgress').style.width = `${currentBookingStep * (100 / 3)}%`;
-    document.getElementById('bookingStepTitle').textContent = `Step ${currentBookingStep} of 3 — ${bookingStepTitles[currentBookingStep - 1]}`;
+    document.getElementById('bookingStepProgress').style.width = `${currentBookingStep * (100 / 4)}%`;
+    document.getElementById('bookingStepTitle').textContent = `Step ${currentBookingStep} of 4 - ${bookingStepTitles[currentBookingStep - 1]}`;
     document.getElementById('bookingStepBack').classList.toggle('invisible', currentBookingStep === 1);
-    document.getElementById('bookingStepNext').classList.toggle('hidden', currentBookingStep === 3 || (currentBookingStep === 1 && isGroupBooking));
-    document.getElementById('bookingStepNext').textContent = currentBookingStep === 1 ? 'Choose date & time' : 'Review booking';
+    document.getElementById('bookingStepNext').classList.toggle('hidden', currentBookingStep === 4 || (currentBookingStep === 3 && isGroupBooking));
+    document.getElementById('bookingStepNext').textContent = currentBookingStep === 1 ? 'Choose schedule' : (currentBookingStep === 2 ? 'Choose services' : 'Review request');
     document.querySelectorAll('[data-guide-step]').forEach(item => item.dataset.active = String(currentBookingStep) === item.dataset.guideStep ? 'true' : 'false');
-    if (currentBookingStep === 3) updateWizardReviewV2();
+    if (currentBookingStep === 4) updateWizardReviewV2();
+}
+
+function goToScheduleStep(openPicker = false) {
+    showBookingStep(2);
+    const dateField = document.getElementById('field_date');
+    if (!dateField) return;
+    dateField.focus({ preventScroll: true });
+    if (!openPicker) return;
+    try {
+        if (typeof dateField.showPicker === 'function') dateField.showPicker();
+    } catch (_) {
+        dateField.click();
+    }
 }
 
 function validateBookingStep(step) {
-    if (step === 1) return validatePartySize() && validateService();
+    if (step === 1) return validateName() && validateContact() && validateEmail();
     if (step === 2) return validateDate() && validateTime();
-    if (step === 3) return validateName() && validateContact() && validateEmail();
+    if (step === 3) return validatePartySize() && validateService();
+    if (step === 4) return true;
     return true;
 }
 
@@ -1954,7 +1946,7 @@ function updateWizardReviewV2() {
         <button type="button" data-review-edit="${index}" class="text-xs font-semibold text-[var(--desert-rock)]">Edit</button>
     </div>`).join('');
     reviewList.querySelectorAll('[data-review-edit]').forEach(button => button.addEventListener('click', () => {
-        showBookingStep(1);
+        showBookingStep(3);
         renderParticipantEditor(Number(button.dataset.reviewEdit));
     }));
 }
@@ -1962,7 +1954,6 @@ function updateWizardReviewV2() {
 document.getElementById('bookingStepNext')?.addEventListener('click', () => {
     if (!validateBookingStep(currentBookingStep)) return;
     showBookingStep(currentBookingStep + 1);
-    document.getElementById('book')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 document.getElementById('bookingStepBack')?.addEventListener('click', () => showBookingStep(currentBookingStep - 1));
 showBookingStep(1);
@@ -1979,7 +1970,13 @@ function openConfirmModal() {
     const okConsent = validateConsent();
 
     if (!okName || !okContact || !okEmail || !okService || !okPartySize || !okDate || !okTime || !okConsent) {
-        // Scroll to first error
+        if (!okName || !okContact || !okEmail) {
+            showBookingStep(1);
+        } else if (!okDate || !okTime) {
+            showBookingStep(2);
+        } else if (!okService || !okPartySize) {
+            showBookingStep(3);
+        }
         const firstErr = document.querySelector('.field-error');
         firstErr?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         return;
