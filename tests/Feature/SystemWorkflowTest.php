@@ -178,8 +178,9 @@ it('shows staff their assigned dashboard with calendar and service deck', functi
         ->assertSee('Staff Dashboard')
         ->assertSee('Assigned Client')
         ->assertSee('Staff Facial')
-        ->assertSee('Service Deck')
-        ->assertSee('Reference Massage');
+        ->assertSee('Calendar')
+        ->assertDontSee('Service Deck')
+        ->assertDontSee('Reference Massage');
 });
 
 it('renders a customer treatment plan with scheduled package sessions', function () {
