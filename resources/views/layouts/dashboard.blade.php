@@ -141,6 +141,33 @@ h1,h2,h3 {
     transition: transform .3s ease;
 }
 
+@media (min-width: 768px) and (pointer: fine) {
+    body {
+        padding-top: 0 !important;
+    }
+
+    #dashboardTopbar,
+    #overlay {
+        display: none !important;
+    }
+
+    #dashboardShell {
+        display: flex;
+    }
+
+    #sidebar {
+        transform: translateX(0) !important;
+    }
+
+    #dashboardMain {
+        margin-left: 16rem;
+    }
+
+    #dashboardHeader {
+        top: 0;
+    }
+}
+
 /* pagination */
 .pagination {
     display: flex;
@@ -167,7 +194,7 @@ main > * {
 <body class="overflow-x-hidden pt-14 lg:pt-0">
 
 <!-- MOBILE TOP BAR -->
-<div class="lg:hidden fixed top-0 left-0 right-0 z-50 flex justify-between items-center px-4 py-2 bg-[var(--porcelain-mist)]/92 backdrop-blur border-b border-[var(--desert-rock)]/20 shadow-sm">
+<div id="dashboardTopbar" class="lg:hidden fixed top-0 left-0 right-0 z-50 flex justify-between items-center px-4 py-2 bg-[var(--porcelain-mist)]/92 backdrop-blur border-b border-[var(--desert-rock)]/20 shadow-sm">
     <button onclick="toggleSidebar()" class="rounded-xl border border-[var(--desert-rock)]/20 bg-[var(--creamed-oat)]/70 px-3 py-1.5 text-base font-bold text-[var(--ink)]">Menu</button>
 </div>
 
@@ -176,15 +203,15 @@ main > * {
      class="fixed inset-0 bg-black/40 opacity-0 pointer-events-none transition-opacity duration-300 lg:hidden z-40"
      onclick="toggleSidebar()"></div>
 
-<div class="lg:flex">
+<div id="dashboardShell" class="lg:flex">
 
     @include('layouts.partials.sidebar')
 
     <!-- MAIN CONTENT -->
-    <div class="flex-1 lg:ml-64 w-full min-h-screen">
+    <div id="dashboardMain" class="flex-1 lg:ml-64 w-full min-h-screen">
 
         <!-- HEADER -->
-        <header class="glass sticky top-12 z-30 border-b border-[var(--desert-rock)]/20 px-4 py-3 lg:top-0 md:px-6 md:py-4">
+        <header id="dashboardHeader" class="glass sticky top-12 z-30 border-b border-[var(--desert-rock)]/20 px-4 py-3 lg:top-0 md:px-6 md:py-4">
             <h2 class="text-xl md:text-2xl font-semibold">
                 @yield('header', 'Dashboard Overview')
             </h2>
