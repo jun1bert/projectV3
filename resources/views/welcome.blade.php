@@ -299,23 +299,12 @@
         }
 
         @media (max-width: 639px) {
-            #book {
-                padding-bottom: 7rem;
-            }
-
-            #reservationInstructions {
-                padding: 1rem;
-            }
-
             #serviceFilterBar {
-                position: static;
-                top: auto;
+                top: .5rem;
             }
 
             #serviceChoiceGrid {
-                max-height: none;
-                overflow: visible;
-                padding-right: 0;
+                max-height: 46vh;
             }
 
             .current-client-panel {
@@ -325,10 +314,8 @@
 
             .mobile-client-action {
                 display: flex;
-                position: fixed;
-                right: 1rem;
-                bottom: max(.75rem, env(safe-area-inset-bottom));
-                left: 1rem;
+                position: sticky;
+                bottom: .75rem;
                 z-index: 35;
                 align-items: center;
                 justify-content: space-between;
