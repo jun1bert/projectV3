@@ -1277,7 +1277,7 @@ function filterClientServices(category, preserveSelection = false) {
         const searchableText = normalizeServiceSearch(`${card.dataset.serviceName || ''} ${card.textContent || ''}`);
         const searchTerms = query.split(' ').filter(Boolean);
         const searchMismatch = searchTerms.length && !searchTerms.every(term => searchableText.includes(term));
-        const hidden = selected || searchMismatch;
+        const hidden = searchMismatch;
         card.classList.toggle('hidden', hidden);
         if (!hidden) visibleCount++;
     });
@@ -1564,6 +1564,16 @@ function resetServiceListScroll() {
     if (list) list.scrollTop = 0;
 }
 
+function keepServicePickerInView() {
+    if (!window.matchMedia('(max-width: 639px)').matches) return;
+    requestAnimationFrame(() => {
+        document.getElementById('currentParticipantTitle')?.scrollIntoView({
+            behavior: 'smooth',
+            block: 'center',
+        });
+    });
+}
+
 /* Date helpers */
 function todayString() {
     const now = new Date();
@@ -1634,7 +1644,6 @@ document.addEventListener('DOMContentLoaded', function () {
         } else if (changed.checked) {
             setHint('hint_participant', '', '');
             setPackageBookingNotice('');
-            resetServiceListScroll();
         } else if (!document.querySelector('#serviceChoiceGrid .service-choice-input[data-session-count]:checked')) {
             setPackageBookingNotice('');
         }
@@ -1647,6 +1656,7 @@ document.addEventListener('DOMContentLoaded', function () {
         renderCurrentClientCart();
         renderParticipantSummary();
         updateBookingEstimate();
+        keepServicePickerInView();
     });
 
     document.querySelectorAll('[data-booking-mode]').forEach(button => button.addEventListener('click', () => {
