@@ -437,6 +437,7 @@ class AppointmentController extends Controller
                     $package->service_id => ['price_at_booking' => 0],
                 ]);
                 $participant = $appointment->participants()->create([
+                    'client_id' => $package->client_id,
                     'name' => $package->client->full_name,
                     'position' => 1,
                 ]);
