@@ -752,7 +752,10 @@
 
                 <div id="editOperationalBanner" class="flex flex-col gap-3 rounded-xl border border-[rgba(164,141,120,.2)] bg-[rgba(230,218,200,.22)] p-3 sm:flex-row sm:items-center sm:justify-between">
                     <div><span class="text-[10px] font-semibold uppercase tracking-wider text-[var(--muted)]">Booking status</span><p id="editOperationalStatus" class="mt-0.5 text-sm font-semibold capitalize text-[var(--ink)]"></p><p id="editOperationalHint" class="mt-1 text-xs text-[var(--muted)]"></p></div>
-                    <button type="button" id="confirmAppointmentFromManage" class="theme-button hidden shrink-0 rounded-xl px-4 py-2.5 text-xs font-semibold">Confirm appointment</button>
+                    <div class="flex shrink-0 flex-wrap gap-2">
+                        <button type="button" id="cancelAppointmentFromManage" class="rounded-xl bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-700 ring-1 ring-rose-200">Cancel appointment</button>
+                        <button type="button" id="confirmAppointmentFromManage" class="theme-button hidden rounded-xl px-4 py-2.5 text-xs font-semibold">Confirm appointment</button>
+                    </div>
                 </div>
 
                 <details id="editBookingDetails" class="rounded-xl border border-[rgba(164,141,120,.2)] bg-white/60">
@@ -821,9 +824,20 @@
                 </details>
 
                 <div>
-                    <div class="mb-2 flex items-end justify-between gap-3">
+                    <div class="mb-2 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                         <div><label class="block text-sm font-semibold text-[var(--ink)]">Guided service workflow</label><p class="mt-1 text-xs text-[var(--muted)]">Complete each step in order: assign staff, collect consent, then deliver the service.</p></div>
-                        <span id="editAssignmentProgress" class="shrink-0 text-xs font-semibold text-[var(--desert-rock)]"></span>
+                        <div class="flex shrink-0 items-center gap-2">
+                            <button type="button" id="addServiceFromWorkflow" class="theme-button rounded-lg px-3 py-2 text-xs font-semibold">Add service</button>
+                            <span id="editAssignmentProgress" class="text-xs font-semibold text-[var(--desert-rock)]"></span>
+                        </div>
+                    </div>
+                    <div id="addServicePanel" class="mb-3 hidden rounded-xl border border-[rgba(164,141,120,.2)] bg-white/70 p-3">
+                        <div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+                            <select id="additional_service_id" class="theme-field px-3 py-2 text-sm">
+                                <option value="">Select additional service</option>
+                            </select>
+                            <button type="button" id="appendAdditionalService" class="theme-button rounded-lg px-3 py-2 text-xs font-semibold">Add to appointment</button>
+                        </div>
                     </div>
                     <div class="mb-3 grid gap-2 sm:grid-cols-3">
                         <div id="workflowAssignStep" class="rounded-xl border border-[rgba(164,141,120,.2)] bg-white px-3 py-2"><span class="text-[10px] font-bold uppercase text-[var(--muted)]">1 · Assign staff</span><p id="workflowAssignStatus" class="mt-1 text-xs font-semibold text-[var(--ink)]">Select staff for each service</p><button type="button" id="workflowAssignAction" class="theme-button mt-2 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold">Assign staff</button></div>
@@ -1823,10 +1837,12 @@ document.addEventListener('click', (event) => {
     const button = event.target.closest('.sign-consent-btn');
     if (!button) return;
     const appointment = appointmentRecords[button.dataset.id];
-    const requirements = (appointment?.consent_requirements || []).filter(item => !item.signed);
-    if (!requirements.length) { showToast('All required consent forms are already signed.', 'success'); return; }
-    const unassigned = requirements.filter(item => !item.staff_name);
-    if (unassigned.length) { showToast('Assign staff to every required service before completing consent.'); return; }
+    const unsignedRequirements = (appointment?.consent_requirements || []).filter(item => !item.signed);
+    const requirements = unsignedRequirements.filter(item => item.staff_name);
+    if (!requirements.length) {
+        showToast(unsignedRequirements.length ? 'Assign staff to the service that needs consent first.' : 'All required consent forms are already signed.', unsignedRequirements.length ? 'error' : 'success');
+        return;
+    }
     document.getElementById('storeConsentAppointmentId').value = button.dataset.id;
     const selector = document.getElementById('storeConsentRequirement');
     selector.innerHTML = requirements.map((item, index) => `<option value="${index}">${escapeHtml(item.participant_name)} — ${escapeHtml(item.service_name || item.template_name)}</option>`).join('');
@@ -2182,11 +2198,19 @@ function openEditAppointmentModal(id) {
     const serviceSelect = document.getElementById('edit_service_id');
     const lockHint = document.getElementById('editServiceLockHint');
     const serviceToggle = document.getElementById('toggleServiceCatalog');
-    serviceSelect.disabled = appointment.has_invoice;
-    lockHint.classList.toggle('hidden', !appointment.has_invoice);
-    serviceToggle.disabled = appointment.has_invoice;
-    serviceToggle.textContent = appointment.has_invoice ? 'Services locked' : 'Change services';
+    const servicesLocked = appointment.services_locked ?? appointment.has_invoice;
+    serviceSelect.disabled = servicesLocked;
+    lockHint.classList.toggle('hidden', !servicesLocked);
+    serviceToggle.disabled = servicesLocked;
+    serviceToggle.textContent = servicesLocked ? 'Services locked' : 'Change services';
+    const addServiceButton = document.getElementById('addServiceFromWorkflow');
+    if (addServiceButton) {
+        addServiceButton.disabled = servicesLocked;
+        addServiceButton.classList.toggle('opacity-50', servicesLocked);
+        addServiceButton.classList.toggle('cursor-not-allowed', servicesLocked);
+    }
     document.getElementById('editServiceCatalog').classList.add('hidden');
+    document.getElementById('addServicePanel')?.classList.add('hidden');
     document.getElementById('editBookingDetails').open = false;
     updateEditServiceSummary();
 
@@ -2198,7 +2222,8 @@ function updateOperationalBanner(appointment) {
     const status = document.getElementById('editOperationalStatus');
     const hint = document.getElementById('editOperationalHint');
     const confirm = document.getElementById('confirmAppointmentFromManage');
-    if (!status || !hint || !confirm) return;
+    const cancel = document.getElementById('cancelAppointmentFromManage');
+    if (!status || !hint || !confirm || !cancel) return;
     status.textContent = appointment.status;
     hint.textContent = appointment.status === 'pending'
         ? 'Confirm this booking before starting, completing, or rescheduling services.'
@@ -2208,32 +2233,48 @@ function updateOperationalBanner(appointment) {
         : appointment.status === 'rescheduled' ? 'This service was moved to a new appointment.' : 'This booking is cancelled.';
     confirm.classList.toggle('hidden', appointment.status !== 'pending');
     confirm.dataset.id = appointment.id;
+    cancel.classList.toggle('hidden', ['cancelled', 'completed'].includes(appointment.status));
+    cancel.dataset.id = appointment.id;
 }
 
-document.getElementById('confirmAppointmentFromManage')?.addEventListener('click', async function () {
-    const appointment = appointmentRecords[this.dataset.id];
+async function updateAppointmentStatusFromManage(button, statusValue, loadingText, successMessage) {
+    const appointment = appointmentRecords[button.dataset.id];
     if (!appointment) return;
-    this.disabled = true;
-    this.textContent = 'Confirming...';
+    button.disabled = true;
+    const originalText = button.textContent;
+    button.textContent = loadingText;
     try {
         const response = await fetch(`/appointments/${appointment.id}/status`, {
             method: 'POST',
             headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json', 'Content-Type': 'application/json' },
-            body: JSON.stringify({ status: 'confirmed' }),
+            body: JSON.stringify({ status: statusValue }),
         });
         const data = await response.json();
-        if (!response.ok || !data.success) throw new Error(data.message || 'Unable to confirm appointment.');
-        appointment.status = 'confirmed';
-        document.getElementById('edit_status').value = 'confirmed';
+        if (!response.ok || !data.success) throw new Error(data.message || 'Unable to update appointment.');
+        if (statusValue === 'cancelled') {
+            window.location.reload();
+            return;
+        }
+        appointment.status = statusValue;
+        document.getElementById('edit_status').value = statusValue;
         renderServiceAssignmentEditor(appointment);
         updateOperationalBanner(appointment);
-        showToast('Appointment confirmed. Service actions are now available.', 'success');
+        showToast(successMessage, 'success');
     } catch (error) {
-        showToast(error.message || 'Unable to confirm appointment.');
+        showToast(error.message || 'Unable to update appointment.');
     } finally {
-        this.disabled = false;
-        this.textContent = 'Confirm appointment';
+        button.disabled = false;
+        button.textContent = originalText;
     }
+}
+
+document.getElementById('confirmAppointmentFromManage')?.addEventListener('click', function () {
+    updateAppointmentStatusFromManage(this, 'confirmed', 'Confirming...', 'Appointment confirmed. Service actions are now available.');
+});
+
+document.getElementById('cancelAppointmentFromManage')?.addEventListener('click', function () {
+    if (!confirm('Cancel this appointment? Use this only when the client no longer wants any service.')) return;
+    updateAppointmentStatusFromManage(this, 'cancelled', 'Cancelling...', 'Appointment cancelled.');
 });
 
 function updateEditServiceSummary() {
@@ -2242,6 +2283,7 @@ function updateEditServiceSummary() {
     if (!select || !summary) return;
     const names = Array.from(select.selectedOptions).map(option => option.textContent.trim());
     summary.textContent = names.join(', ') || 'No service selected';
+    refreshAdditionalServiceOptions();
 }
 
 document.getElementById('toggleServiceCatalog')?.addEventListener('click', function () {
@@ -2249,6 +2291,53 @@ document.getElementById('toggleServiceCatalog')?.addEventListener('click', funct
     const opening = catalog.classList.contains('hidden');
     catalog.classList.toggle('hidden', !opening);
     this.textContent = opening ? 'Hide services' : 'Change services';
+});
+
+function refreshAdditionalServiceOptions() {
+    const serviceSelect = document.getElementById('edit_service_id');
+    const additionalSelect = document.getElementById('additional_service_id');
+    if (!serviceSelect || !additionalSelect) return;
+
+    const selected = new Set(Array.from(serviceSelect.selectedOptions).map(option => option.value));
+    const availableOptions = Array.from(serviceSelect.options).filter(option => option.value && !selected.has(option.value));
+    additionalSelect.innerHTML = '<option value="">Select additional service</option>' + availableOptions
+        .map(option => `<option value="${escapeHtml(option.value)}">${escapeHtml(option.textContent.trim())}</option>`)
+        .join('');
+}
+
+document.getElementById('addServiceFromWorkflow')?.addEventListener('click', function () {
+    const panel = document.getElementById('addServicePanel');
+    const serviceSelect = document.getElementById('edit_service_id');
+
+    if (!panel || !serviceSelect || serviceSelect.disabled) return;
+
+    refreshAdditionalServiceOptions();
+    panel.classList.toggle('hidden');
+    if (!panel.classList.contains('hidden')) {
+        panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        document.getElementById('additional_service_id')?.focus({ preventScroll: true });
+    }
+});
+
+document.getElementById('appendAdditionalService')?.addEventListener('click', function () {
+    const serviceSelect = document.getElementById('edit_service_id');
+    const additionalSelect = document.getElementById('additional_service_id');
+    if (!serviceSelect || !additionalSelect || !additionalSelect.value) {
+        showToast('Choose the service to add first.');
+        return;
+    }
+
+    const option = Array.from(serviceSelect.options).find(item => item.value === additionalSelect.value);
+    if (!option) return;
+
+    option.selected = true;
+    updateEditServiceSummary();
+    refreshAssignmentEditorStructure();
+    saveEditAppointment({
+        button: this,
+        loadingText: 'Adding...',
+        errorMessage: 'Unable to add service.',
+    });
 });
 
 function updateAssignmentProgress() {
@@ -2294,7 +2383,7 @@ function renderServiceAssignmentEditor(appointment) {
         ${participants.map((participant, participantIndex) => {
             const participantServices = participant.service_items || [];
             const finishedCount = participantServices.filter(service => ['completed', 'rescheduled'].includes(service.status || 'scheduled')).length;
-            const assignedCount = participantServices.filter(service => (service.staff_ids || []).length > 0 || service.status === 'rescheduled').length;
+            const assignedCount = participantServices.filter(service => (service.staff_ids || []).length > 0 || (service.staff_names || []).length > 0 || service.status === 'rescheduled').length;
             return `
         <section class="service-client-card rounded-xl p-3" data-client-card="${participant.position}">
             <div class="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -2316,31 +2405,34 @@ function renderServiceAssignmentEditor(appointment) {
             <div class="space-y-2">${(participant.service_items || []).map(service => {
                 const selected = new Set((service.staff_ids || []).map(String));
                 const serviceStatus = service.status || 'scheduled';
+                const stagedService = !service.line_id;
                 const terminalService = ['completed', 'rescheduled'].includes(serviceStatus);
+                const canRemoveService = canEditAssignments && appointment.status !== 'cancelled' && service.line_id && serviceStatus !== 'rescheduled';
                 const consentRequirement = (appointment.consent_requirements || []).find(requirement => String(requirement.participant_id) === String(participant.id) && String(requirement.service_id) === String(service.id));
                 const consentReady = !consentRequirement || consentRequirement.signed;
-                const hasAssignedStaff = (service.staff_ids || []).length > 0;
-                const canUpdateDelivery = ['confirmed', 'in_progress'].includes(appointment.status) && service.line_id && !terminalService;
+                const hasAssignedStaff = (service.staff_ids || []).length > 0 || (service.staff_names || []).length > 0;
+                const canUpdateDelivery = ['confirmed', 'in_progress', 'completed'].includes(appointment.status) && service.line_id && !terminalService;
                 const canStartOrComplete = canUpdateDelivery && hasAssignedStaff && consentReady;
                 const statusLabel = serviceStatus === 'scheduled' && service.scheduled_date ? 'Rescheduled' : (serviceStatus === 'scheduled' ? 'Not started' : serviceStatus.replace('_', ' '));
+                const currentStatusOption = serviceStatus === 'scheduled' ? 'Current: Not started' : `Current: ${statusLabel}`;
                 const scheduleLabel = serviceStatus === 'rescheduled'
                     ? `Moved to appointment #${service.rescheduled_to_appointment_id || '—'} · ${service.scheduled_date || ''} ${service.scheduled_time || ''}`
                     : (service.scheduled_date ? ` · ${service.scheduled_date} ${service.scheduled_time || ''}` : '');
                 return `<div class="service-task rounded-lg px-3 py-2.5" data-service-delivery-card data-state="${escapeHtml(serviceStatus)}">
-                    <div class="flex items-center gap-2"><div class="min-w-0 flex-1"><strong class="block truncate text-sm text-[var(--ink)]">${escapeHtml(service.name)}</strong><span class="service-staff-summary block truncate text-[11px] text-[var(--muted)]">${escapeHtml((service.staff_names || []).join(', ') || (serviceStatus === 'rescheduled' ? 'Assignment moved to new appointment' : 'Unassigned'))}</span><span class="block text-[10px] text-[var(--muted)]">${escapeHtml(scheduleLabel)}</span></div><span class="rounded-full px-2 py-1 text-[10px] font-semibold capitalize ${serviceStatus === 'completed' ? 'bg-emerald-50 text-emerald-700' : serviceStatus === 'in_progress' ? 'bg-blue-50 text-blue-700' : serviceStatus === 'rescheduled' ? 'bg-violet-50 text-violet-700' : serviceStatus === 'not_completed' ? 'bg-amber-50 text-amber-700' : 'bg-stone-100 text-stone-600'}">${escapeHtml(statusLabel)}</span>${terminalService ? '<span class="rounded-lg bg-stone-100 px-2.5 py-1.5 text-[10px] font-semibold text-stone-500">Locked</span>' : ''}</div>
-                    <div class="service-task-editor mt-2 ${terminalService ? 'hidden' : ''} grid gap-3 pt-3 sm:grid-cols-2">
+                    <div class="flex items-center gap-2"><div class="min-w-0 flex-1"><strong class="block truncate text-sm text-[var(--ink)]">${escapeHtml(service.name)}</strong><span class="service-staff-summary block truncate text-[11px] text-[var(--muted)]">${escapeHtml((service.staff_names || []).join(', ') || (serviceStatus === 'rescheduled' ? 'Assignment moved to new appointment' : 'Unassigned'))}</span><span class="block text-[10px] text-[var(--muted)]">${escapeHtml(scheduleLabel)}</span></div><span class="rounded-full px-2 py-1 text-[10px] font-semibold capitalize ${serviceStatus === 'completed' ? 'bg-emerald-50 text-emerald-700' : serviceStatus === 'in_progress' ? 'bg-blue-50 text-blue-700' : serviceStatus === 'rescheduled' ? 'bg-violet-50 text-violet-700' : serviceStatus === 'not_completed' ? 'bg-amber-50 text-amber-700' : 'bg-stone-100 text-stone-600'}">${escapeHtml(statusLabel)}</span>${terminalService && !canRemoveService ? '<span class="rounded-lg bg-stone-100 px-2.5 py-1.5 text-[10px] font-semibold text-stone-500">Locked</span>' : ''}</div>
+                    <div class="service-task-editor mt-2 ${terminalService && !canRemoveService ? 'hidden' : ''} grid gap-3 pt-3 sm:grid-cols-2">
                       <div><label class="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]">Assigned staff</label>
-                        <select multiple name="service_assignments[${participant.position}][${service.id}][]" class="theme-field service-assignment-select px-3 py-2">
+                        <select multiple name="service_assignments[${participant.position}][${service.id}][]" class="theme-field service-assignment-select px-3 py-2" ${stagedService ? 'data-staged-service="true"' : ''}>
                             ${staffRecords.map(member => `<option value="${member.id}" ${selected.has(String(member.id)) ? 'selected' : ''}>${escapeHtml(member.name)}</option>`).join('')}
                         </select>
-                        ${canEditAssignments ? `<span class="assignment-save-state mt-1 block text-[10px] font-semibold text-[var(--muted)]" data-appointment="${appointment.id}" data-participant="${participant.id}" data-service="${service.id}">Changes save automatically</span>` : ''}
+                        ${canEditAssignments ? `<span class="assignment-save-state mt-1 block text-[10px] font-semibold text-[var(--muted)]" data-appointment="${appointment.id}" data-participant="${participant.id || ''}" data-service="${service.id}">${stagedService ? 'Adding service...' : 'Changes save automatically'}</span>` : ''}
                       </div>
                       <div><label class="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]">Service result</label>
                         <div class="grid grid-cols-[1fr_auto] gap-2">
-                            <select class="theme-field service-status-select px-3 py-2 text-xs" data-original-status="${escapeHtml(serviceStatus)}" ${canUpdateDelivery ? '' : 'disabled'}>
-                                <option value="no_change" selected>Choose action</option>${serviceStatus === 'scheduled' && canStartOrComplete ? '<option value="in_progress">Start service</option>' : ''}${serviceStatus !== 'completed' && serviceStatus !== 'rescheduled' && canStartOrComplete ? '<option value="completed">Mark completed</option>' : ''}${serviceStatus !== 'completed' && serviceStatus !== 'rescheduled' ? '<option value="reschedule">Reschedule</option>' : ''}
+                            <select class="theme-field service-status-select px-3 py-2 text-xs" data-original-status="${escapeHtml(serviceStatus)}" ${canUpdateDelivery || canRemoveService ? '' : 'disabled'}>
+                                <option value="no_change" selected>${escapeHtml(currentStatusOption)}</option>${serviceStatus === 'scheduled' && canStartOrComplete ? '<option value="in_progress">Start service</option>' : ''}${serviceStatus !== 'completed' && serviceStatus !== 'rescheduled' && canStartOrComplete ? '<option value="completed">Mark completed</option>' : ''}${serviceStatus !== 'completed' && serviceStatus !== 'rescheduled' ? '<option value="reschedule">Reschedule</option>' : ''}${canRemoveService ? '<option value="remove">Remove this service</option>' : ''}
                             </select>
-                            <button type="button" class="theme-button save-service-status hidden rounded-lg px-3 py-2 text-xs font-semibold" data-appointment="${appointment.id}" data-participant="${participant.id}" data-service="${service.id}" ${canUpdateDelivery ? '' : 'disabled'}>Reschedule</button>
+                            <button type="button" class="theme-button save-service-status hidden rounded-lg px-3 py-2 text-xs font-semibold" data-appointment="${appointment.id}" data-participant="${participant.id}" data-service="${service.id}" ${canUpdateDelivery || canRemoveService ? '' : 'disabled'}>Reschedule</button>
                         </div></div>
                       <div class="service-reschedule-fields hidden grid gap-2 sm:col-span-2 sm:grid-cols-2">
                             <div><label class="mb-1 block text-[10px] font-semibold uppercase text-[var(--muted)]">New date</label><input type="date" class="theme-field service-reschedule-date px-3 py-2 text-xs" min="${new Date().toISOString().slice(0, 10)}"></div>
@@ -2386,6 +2478,10 @@ function renderServiceAssignmentEditor(appointment) {
         select.addEventListener('change', () => {
             updateAssignmentProgress();
             const state = select.closest('[data-service-delivery-card]').querySelector('.assignment-save-state');
+            if (select.dataset.stagedService === 'true') {
+                if (state) state.textContent = 'Adding service...';
+                return;
+            }
             if (state) saveServiceAssignment(state);
         });
     });
@@ -2400,6 +2496,16 @@ function renderServiceAssignmentEditor(appointment) {
                 try { dateInput?.showPicker?.(); } catch (error) { /* Browser may require a direct gesture. */ }
             }
             if (!['no_change', 'reschedule'].includes(select.value)) {
+                if (select.value === 'remove') {
+                    const card = select.closest('[data-service-delivery-card]');
+                    const serviceName = card?.querySelector('strong')?.textContent?.trim() || 'this service';
+                    if (!confirm(`Remove ${serviceName} from this client?`)) {
+                        select.value = 'no_change';
+                        return;
+                    }
+                    removeServiceLine(select.closest('[data-service-delivery-card]').querySelector('.save-service-status'));
+                    return;
+                }
                 if (select.value === 'completed') {
                     const card = select.closest('[data-service-delivery-card]');
                     const serviceName = card?.querySelector('strong')?.textContent?.trim() || 'this service';
@@ -2468,10 +2574,18 @@ document.querySelectorAll('[data-completion-cancel]').forEach(button => button.a
 
 function updateGuidedWorkflow(appointment) {
     const services = (appointment.participants || []).flatMap(participant => participant.service_items || []);
-    const allAssigned = services.length > 0 && services.every(service => (service.staff_ids || []).length > 0 || service.status === 'rescheduled');
+    const allAssigned = services.length > 0 && services.every(service => (service.staff_ids || []).length > 0 || (service.staff_names || []).length > 0 || service.status === 'rescheduled');
     const requirements = appointment.consent_requirements || [];
     const unsigned = requirements.filter(requirement => !requirement.signed);
+    const readyForConsent = unsigned.filter(requirement => requirement.staff_name);
     const consentComplete = unsigned.length === 0;
+    const readyServices = services.filter(service => {
+        const status = service.status || 'scheduled';
+        if (!['scheduled', 'in_progress', 'not_completed'].includes(status)) return false;
+        const assigned = (service.staff_ids || []).length > 0 || (service.staff_names || []).length > 0;
+        const requirement = requirements.find(item => String(item.participant_id) === String(service.participant_id) && String(item.service_id) === String(service.id));
+        return assigned && (!requirement || requirement.signed);
+    });
     const consent = document.getElementById('workflowConsentStep');
     const assignStatus = document.getElementById('workflowAssignStatus');
     const assignAction = document.getElementById('workflowAssignAction');
@@ -2479,9 +2593,9 @@ function updateGuidedWorkflow(appointment) {
     const viewConsent = document.getElementById('workflowViewConsent');
     const service = document.getElementById('workflowServiceStep');
     if (consent) {
-        consent.disabled = !allAssigned || consentComplete;
+        consent.disabled = readyForConsent.length === 0 || consentComplete;
         consent.classList.toggle('hidden', requirements.length === 0 || consentComplete);
-        consent.textContent = `Complete consent${unsigned.length > 1 ? ` (${unsigned.length})` : ''}`;
+        consent.textContent = `Complete consent${readyForConsent.length > 1 ? ` (${readyForConsent.length})` : ''}`;
     }
     if (assignStatus) assignStatus.textContent = allAssigned ? 'All services assigned' : 'Select staff for each service';
     if (assignAction) {
@@ -2489,11 +2603,11 @@ function updateGuidedWorkflow(appointment) {
         assignAction.classList.toggle('muted-button', allAssigned);
         assignAction.classList.toggle('theme-button', !allAssigned);
     }
-    if (consentStatus) consentStatus.textContent = requirements.length === 0 ? 'Not required' : (consentComplete ? 'Completed' : (allAssigned ? `${unsigned.length} form${unsigned.length === 1 ? '' : 's'} remaining` : 'Assign all services first'));
+    if (consentStatus) consentStatus.textContent = requirements.length === 0 ? 'Not required' : (consentComplete ? 'Completed' : (readyForConsent.length ? `${readyForConsent.length} form${readyForConsent.length === 1 ? '' : 's'} ready` : 'Assign staff to consent service'));
     viewConsent?.classList.toggle('hidden', !(consentRecords[appointment.id] || []).length);
     document.getElementById('workflowAssignStep')?.classList.toggle('ring-2', allAssigned);
-    service?.classList.toggle('opacity-50', !consentComplete);
-    if (service) service.querySelector('p').textContent = consentComplete ? 'Ready to start' : 'Start after consent';
+    service?.classList.toggle('opacity-50', readyServices.length === 0);
+    if (service) service.querySelector('p').textContent = readyServices.length ? `${readyServices.length} ready to start` : 'Assign staff / consent per service';
 }
 
 document.getElementById('workflowAssignAction')?.addEventListener('click', () => {
@@ -2509,6 +2623,10 @@ document.getElementById('workflowAssignAction')?.addEventListener('click', () =>
 });
 
 async function saveServiceAssignment(button) {
+    if (!button.dataset.participant) {
+        showToast('The new service is still being added. Please try again in a moment.');
+        return;
+    }
     const card = button.closest('[data-service-delivery-card]');
     const staffIds = Array.from(card.querySelector('.service-assignment-select').selectedOptions).map(option => option.value);
     button.textContent = 'Saving...';
@@ -2575,6 +2693,24 @@ async function saveServiceStatus(button) {
     }
 }
 
+async function removeServiceLine(button) {
+    button.disabled = true;
+    button.textContent = 'Removing...';
+    try {
+        const response = await fetch(`/appointments/${button.dataset.appointment}/participants/${button.dataset.participant}/services/${button.dataset.service}`, {
+            method: 'DELETE',
+            headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json' },
+        });
+        const data = await response.json();
+        if (!response.ok || !data.success) throw new Error(data.message || 'Unable to remove service.');
+        window.location.reload();
+    } catch (error) {
+        showToast(error.message || 'Unable to remove service.');
+        button.disabled = false;
+        button.textContent = 'Update';
+    }
+}
+
 function refreshAssignmentEditorStructure() {
     const id = document.getElementById('edit_appointment_id')?.value;
     const appointment = appointmentRecords[id];
@@ -2584,11 +2720,12 @@ function refreshAssignmentEditorStructure() {
     const participants = Array.from({ length: partySize }, (_, index) => {
         const existing = appointment.participants?.[index];
         return {
+            id: existing?.id,
             position: index + 1,
             name: index === 0 ? document.getElementById('edit_full_name').value : (existing?.name || `Client ${index + 1}`),
             service_items: serviceOptions.map(option => {
                 const oldService = existing?.service_items?.find(service => String(service.id) === option.value);
-                return oldService || { id: Number(option.value), name: option.textContent.trim(), staff_ids: [] };
+                return oldService || { id: Number(option.value), participant_id: existing?.id, name: option.textContent.trim(), staff_ids: [] };
             }),
         };
     });
@@ -2608,15 +2745,18 @@ function closeEditAppointmentModal() {
 
 let editSaveNextClientPosition = null;
 
-document.getElementById('editAppointmentForm')?.addEventListener('submit', async function (event) {
-    event.preventDefault();
-
+async function saveEditAppointment({ button = null, loadingText = 'Saving...', errorMessage = 'Something went wrong while updating the appointment.' } = {}) {
+    const form = document.getElementById('editAppointmentForm');
     const id = document.getElementById('edit_appointment_id').value;
-    const button = document.getElementById('editAppointmentSubmitBtn');
-    const formData = new FormData(this);
+    const submitButton = button || document.getElementById('editAppointmentSubmitBtn');
+    const originalText = submitButton?.textContent || 'Save changes';
+    const formData = new FormData(form);
 
     formData.delete('participants');
     const record = appointmentRecords[id];
+    if (!formData.get('status') && record?.status) {
+        formData.set('status', record.status);
+    }
     const chosenServiceIds = Array.from(document.getElementById('edit_service_id').selectedOptions).map(option => option.value);
     const requestedPartySize = Math.max(1, Number(document.getElementById('edit_party_size').value) || 1);
     const originalServiceIds = (record.service_ids || [record.service_id]).map(String).sort();
@@ -2632,13 +2772,15 @@ document.getElementById('editAppointmentForm')?.addEventListener('submit', async
         participantServiceIds.forEach(serviceId => formData.append(`participants[${index}][service_ids][]`, serviceId));
     }
 
-    if (document.getElementById('edit_service_id').disabled) {
+    if (document.getElementById('edit_service_id').disabled || (record.services_locked ?? false)) {
         formData.delete('service_ids[]');
         (appointmentRecords[id].service_ids || [appointmentRecords[id].service_id]).forEach(serviceId => formData.append('service_ids[]', serviceId));
     }
 
-    button.disabled = true;
-    button.textContent = 'Saving...';
+    if (submitButton) {
+        submitButton.disabled = true;
+        submitButton.textContent = loadingText;
+    }
 
     try {
         const response = await fetch(`/appointments/${id}`, {
@@ -2668,18 +2810,27 @@ document.getElementById('editAppointmentForm')?.addEventListener('submit', async
             renderServiceAssignmentEditor(record);
             focusGroupClient(editSaveNextClientPosition);
             editSaveNextClientPosition = null;
-            button.disabled = false;
-            button.textContent = 'Save changes';
+            if (submitButton) {
+                submitButton.disabled = false;
+                submitButton.textContent = originalText;
+            }
             return;
         }
 
         window.location.reload();
     } catch (error) {
-        showToast(error.message || 'Something went wrong while updating the appointment.');
+        showToast(error.message || errorMessage);
         editSaveNextClientPosition = null;
-        button.disabled = false;
-        button.textContent = 'Save changes';
+        if (submitButton) {
+            submitButton.disabled = false;
+            submitButton.textContent = originalText;
+        }
     }
+}
+
+document.getElementById('editAppointmentForm')?.addEventListener('submit', async function (event) {
+    event.preventDefault();
+    await saveEditAppointment();
 });
 
 paymentForm?.addEventListener('submit', async (event) => {

@@ -67,6 +67,9 @@ Route::middleware(['auth', 'role:admin,staff,reception,management'])->group(func
     Route::patch('/appointments/{appointment}/participants/{participant}/services/{service}', [AppointmentController::class, 'updateServiceStatus'])
         ->name('appointments.services.status');
 
+    Route::delete('/appointments/{appointment}/participants/{participant}/services/{service}', [AppointmentController::class, 'removeServiceLine'])
+        ->name('appointments.services.destroy');
+
     Route::get('/appointments/{id}', [AppointmentController::class, 'show'])
         ->name('appointments.show');
 

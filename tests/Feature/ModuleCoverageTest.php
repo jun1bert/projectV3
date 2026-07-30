@@ -5,6 +5,7 @@ use App\Models\Client;
 use App\Models\GalleryImage;
 use App\Models\Service;
 use App\Models\User;
+use Database\Seeders\ServiceSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
@@ -84,6 +85,31 @@ it('prevents reception and staff from modifying the service catalog', function (
         $this->actingAs($user)->get(route('services.index'))->assertForbidden();
         $this->actingAs($user)->delete(route('services.destroy', $service))->assertForbidden();
     }
+});
+
+it('updates existing seeded services including multi session counts and new injectables', function () {
+    Service::create([
+        'category' => 'Pico Diode Laser Hair Removal',
+        'name' => 'Pico Diode Laser - Upper Lip - 5 Sessions',
+        'price' => 1,
+        'duration' => null,
+        'session_count' => 1,
+        'is_active' => false,
+    ]);
+
+    $this->seed(ServiceSeeder::class);
+
+    $package = Service::where('name', 'Pico Diode Laser - Upper Lip - 5 Sessions')->firstOrFail();
+    $acne = Service::where('name', 'Acne, Scar & Keloid Management Treatment - Per mL')->firstOrFail();
+    $booster = Service::where('name', 'PDRN Exosomes')->firstOrFail();
+
+    expect($package->session_count)->toBe(5)
+        ->and((float) $package->price)->toBe(3500.0)
+        ->and($package->is_active)->toBeTrue()
+        ->and((float) $acne->price)->toBe(250.0)
+        ->and($acne->requires_consent)->toBeTrue()
+        ->and((float) $booster->price)->toBe(0.0)
+        ->and($booster->requires_consent)->toBeTrue();
 });
 
 it('covers gallery upload visibility public rendering and deletion', function () {

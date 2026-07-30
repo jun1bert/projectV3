@@ -275,6 +275,7 @@ class AppointmentController extends Controller
 
                         return [
                             'id' => $service->id,
+                            'participant_id' => $participant->id,
                             'line_id' => $service->pivot->id,
                             'name' => $service->name,
                             'status' => $service->pivot->status ?? 'scheduled',
@@ -309,6 +310,7 @@ class AppointmentController extends Controller
                 'assigned_staff' => $appointment->assigned_staff_names,
                 'payment_status' => $appointment->payment_status ?? 'unpaid',
                 'has_invoice' => (bool) $appointment->billing_invoice || (bool) $appointment->service_package_id,
+                'services_locked' => (bool) $appointment->service_package_id || ((bool) $appointment->billing_invoice && $appointment->status !== 'completed'),
                 'billing_invoice_id' => $appointment->billing_invoice?->id,
                 'billing_service_total' => (float) ($appointment->billing_invoice?->service_total
                     ?? $appointment->servicePackage?->total_price
@@ -528,7 +530,7 @@ class AppointmentController extends Controller
                     throw new \RuntimeException('UNFINISHED_SERVICES');
                 }
 
-                if ($appointment->invoice && $oldServiceIds->all() !== $serviceIds->all()) {
+                if ($appointment->billing_invoice && ! in_array($appointment->status, ['completed'], true) && $oldServiceIds->all() !== $serviceIds->all()) {
                     throw new \RuntimeException('PAID_SERVICE_CHANGE_BLOCKED');
                 }
 
@@ -563,17 +565,17 @@ class AppointmentController extends Controller
 
                 $appointment->save();
                 $this->syncAppointmentServices($appointment, $services);
-                if (! $appointment->invoice) {
-                    if ($structureChanged) {
-                        $this->syncAppointmentParticipants($appointment, $validated, $services);
-                    } else {
-                        foreach ($validated['participants'] ?? [] as $index => $participantData) {
-                            $appointment->participants()->where('position', $index + 1)->update([
-                                'name' => $participantData['name'] ?: ($index === 0 ? $validated['full_name'] : 'Client '.($index + 1)),
-                            ]);
-                        }
+                if ($appointment->billing_invoice) {
+                    if ((int) $appointment->party_size !== (int) $validated['party_size']) {
+                        throw new \RuntimeException('PAID_PARTY_CHANGE_BLOCKED');
                     }
+                    $this->appendMissingParticipantServices($appointment, $validated, $services);
+                } elseif ((int) $appointment->party_size !== (int) $validated['party_size']) {
+                    $this->syncAppointmentParticipants($appointment, $validated, $services);
+                } else {
+                    $this->appendMissingParticipantServices($appointment, $validated, $services);
                 }
+                $this->refreshAppointmentBilling($appointment);
                 $this->syncPackageConsumption($appointment, $oldStatus);
                 $this->syncServiceAssignments(
                     $appointment,
@@ -599,7 +601,8 @@ class AppointmentController extends Controller
         } catch (\RuntimeException $e) {
             $messages = [
                 'DAILY_CONFIRMED_LIMIT_REACHED' => 'This date already has 10 confirmed clients.',
-                'PAID_SERVICE_CHANGE_BLOCKED' => 'This appointment already has an invoice. Service cannot be changed after payment.',
+                'PAID_SERVICE_CHANGE_BLOCKED' => 'This appointment already has an invoice. Services can only be changed after it is completed.',
+                'PAID_PARTY_CHANGE_BLOCKED' => 'Client count cannot be changed after payment. Add the forgotten service to the existing client instead.',
                 'PACKAGE_SERVICE_CHANGE_BLOCKED' => 'The service cannot be changed because this appointment belongs to a package.',
                 'PACKAGE_SESSIONS_EXHAUSTED' => 'This package has no remaining sessions.',
                 'CONSENT_REQUIRED' => 'Client consent must be signed at the store before completing this appointment.',
@@ -762,7 +765,7 @@ class AppointmentController extends Controller
         ]);
     }
 
-    public function updateServiceAssignment(Request $request, Appointment $appointment, int $participant, int $service)
+    public function updateServiceAssignment(Request $request, Appointment $appointment, $participant, $service)
     {
         $validated = $request->validate([
             'staff_ids' => 'present|array',
@@ -771,6 +774,9 @@ class AppointmentController extends Controller
 
         abort_unless(in_array(Auth::user()->role, ['admin', 'management', 'reception'], true), 403);
         abort_unless($this->areStaffMembers($validated['staff_ids']), 422, 'Selected user is not a staff member.');
+
+        $participant = (int) $participant;
+        $service = (int) $service;
 
         $participantModel = $appointment->participants()->whereKey($participant)->firstOrFail();
         abort_unless($participantModel->services()->where('services.id', $service)->exists(), 404);
@@ -802,7 +808,7 @@ class AppointmentController extends Controller
         ]);
     }
 
-    public function updateServiceStatus(Request $request, Appointment $appointment, int $participant, int $service)
+    public function updateServiceStatus(Request $request, Appointment $appointment, $participant, $service)
     {
         $validated = $request->validate([
             'status' => 'required|in:scheduled,in_progress,completed,not_completed',
@@ -810,6 +816,9 @@ class AppointmentController extends Controller
             'scheduled_time' => ['nullable', 'required_if:status,scheduled', 'date_format:H:i', Rule::in($this->appointmentTimeSlots())],
             'notes' => 'nullable|string|max:500',
         ]);
+
+        $participant = (int) $participant;
+        $service = (int) $service;
 
         abort_unless(in_array($appointment->status, ['confirmed', 'in_progress', 'completed'], true), 422, 'Confirm the appointment before updating individual services.');
 
@@ -936,6 +945,59 @@ class AppointmentController extends Controller
             'message' => $validated['status'] === 'scheduled' ? 'Service rescheduled successfully.' : 'Service status updated.',
             'appointment_status' => $appointment->fresh()->status,
             'new_appointment_id' => $newAppointmentId,
+        ]);
+    }
+
+    public function removeServiceLine(Appointment $appointment, $participant, $service)
+    {
+        abort_unless(in_array(Auth::user()->role, ['admin', 'management', 'reception'], true), 403);
+        abort_if($appointment->service_package_id, 422, 'Package appointment services cannot be removed here.');
+
+        $participant = (int) $participant;
+        $service = (int) $service;
+        $oldStatus = $appointment->status;
+
+        DB::transaction(function () use ($appointment, $participant, $service, $oldStatus) {
+            $participantModel = $appointment->participants()->whereKey($participant)->firstOrFail();
+            $line = AppointmentParticipantService::where('appointment_participant_id', $participantModel->id)
+                ->where('service_id', $service)
+                ->firstOrFail();
+
+            if ($line->status === 'rescheduled' && $line->rescheduled_to_appointment_id) {
+                abort(422, 'A rescheduled service is linked to another appointment and cannot be removed.');
+            }
+
+            if ($participantModel->services()->count() <= 1) {
+                $appointment->forceFill(['status' => 'cancelled'])->save();
+                $this->syncServiceAssignments($appointment, []);
+                $this->syncPackageConsumption($appointment, $oldStatus);
+
+                return;
+            }
+
+            AppointmentServiceAssignment::where([
+                'appointment_participant_id' => $participantModel->id,
+                'service_id' => $service,
+            ])->delete();
+            ConsentForm::where('appointment_id', $appointment->id)
+                ->where('appointment_participant_id', $participantModel->id)
+                ->where('service_id', $service)
+                ->delete();
+            $line->delete();
+
+            $this->syncAppointmentServiceSummaryFromParticipants($appointment);
+            $this->syncAppointmentStatusFromServices($appointment);
+            $this->syncPackageConsumption($appointment, $oldStatus);
+            $this->syncAssignedStaff($appointment, $appointment->serviceAssignments()->pluck('user_id')->unique()->values()->all());
+            $this->refreshAppointmentBilling($appointment);
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => $appointment->fresh()->status === 'cancelled'
+                ? 'Appointment cancelled because no services remain.'
+                : 'Service removed from this client.',
+            'appointment_status' => $appointment->fresh()->status,
         ]);
     }
 
@@ -1405,6 +1467,75 @@ class AppointmentController extends Controller
         ])->all());
     }
 
+    private function syncAppointmentServiceSummaryFromParticipants(Appointment $appointment): void
+    {
+        $appointment->load('participants.services');
+        $services = $appointment->participants
+            ->flatMap(fn ($participant) => $participant->services)
+            ->unique('id')
+            ->values();
+
+        $appointment->services()->sync($services->mapWithKeys(fn ($service) => [
+            $service->id => ['price_at_booking' => $service->pivot->price_at_booking ?? $service->price],
+        ])->all());
+
+        $appointment->forceFill([
+            'service_id' => $services->first()?->id,
+            'price_at_booking' => (float) $appointment->fresh(['participants.services'])->services_total,
+        ])->save();
+    }
+
+    private function appendMissingParticipantServices(Appointment $appointment, array $validated, $services): void
+    {
+        $prices = $services->pluck('price', 'id');
+        $appointment->load('participants.services');
+
+        foreach ($validated['participants'] ?? [] as $index => $participantData) {
+            $participant = $appointment->participants->firstWhere('position', $index + 1);
+            if (! $participant) {
+                continue;
+            }
+
+            $participant->update([
+                'name' => $participantData['name'] ?: ($index === 0 ? $validated['full_name'] : 'Client '.($index + 1)),
+            ]);
+
+            $existingIds = $participant->services->pluck('id')->map(fn ($id) => (int) $id);
+            $newIds = collect($participantData['service_ids'] ?? [])
+                ->map(fn ($id) => (int) $id)
+                ->unique()
+                ->reject(fn ($id) => $existingIds->contains($id));
+
+            foreach ($newIds as $serviceId) {
+                $participant->services()->attach($serviceId, [
+                    'price_at_booking' => $prices[(int) $serviceId] ?? 0,
+                    'status' => 'scheduled',
+                ]);
+            }
+        }
+
+        $this->syncAppointmentServiceSummaryFromParticipants($appointment);
+    }
+
+    private function refreshAppointmentBilling(Appointment $appointment): void
+    {
+        $invoice = $appointment->fresh(['invoice', 'participants.services'])->invoice;
+        if (! $invoice) {
+            return;
+        }
+
+        $serviceTotal = (float) $appointment->fresh(['participants.services'])->services_total;
+        $addOnTotal = (float) $invoice->addOns()->selectRaw('COALESCE(SUM(quantity * unit_price), 0) as aggregate')->value('aggregate');
+        $discountAmount = (float) $invoice->discount_amount;
+        $grandTotal = max(0, $serviceTotal + $addOnTotal - $discountAmount);
+
+        $invoice->forceFill([
+            'service_total' => $serviceTotal,
+            'grand_total' => $grandTotal,
+            'status' => (float) $invoice->amount_paid >= $grandTotal ? 'paid' : ((float) $invoice->amount_paid > 0 ? 'partially_paid' : 'unpaid'),
+        ])->save();
+    }
+
     private function participantBookingTotal(array $validated, $services): float
     {
         $prices = $services->pluck('price', 'id');
@@ -1444,8 +1575,11 @@ class AppointmentController extends Controller
                 'name' => $participantName,
                 'position' => $index + 1,
             ]);
+            $lineDefaults = $appointment->status === 'completed'
+                ? ['status' => 'completed', 'completed_at' => now()]
+                : ['status' => 'scheduled'];
             $participant->services()->sync(collect($data['service_ids'])->unique()->mapWithKeys(fn ($id) => [
-                (int) $id => ['price_at_booking' => $prices[(int) $id]],
+                (int) $id => array_merge(['price_at_booking' => $prices[(int) $id]], $lineDefaults),
             ])->all());
         }
     }

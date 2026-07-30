@@ -59,6 +59,16 @@ class StaffSeeder extends Seeder
                 'email' => 'apple@martinis.com',
                 'phone' => '09170000009',
             ],
+            [
+                'name' => 'Nyka',
+                'email' => 'nyka@martinis.com',
+                'phone' => '09170000010',
+            ],
+            [
+                'name' => 'Marga',
+                'email' => 'marga@martinis.com',
+                'phone' => '09170000011',
+            ]
         ];
 
         foreach ($staff as $member) {

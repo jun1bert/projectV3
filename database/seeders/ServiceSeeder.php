@@ -26,6 +26,14 @@ class ServiceSeeder extends Seeder
             ['category' => 'Aesthetic Services', 'name' => 'Botox', 'price' => 180],
             ['category' => 'Aesthetic Services', 'name' => 'Sclerotherapy - Per mL', 'price' => 2000],
             ['category' => 'Aesthetic Services', 'name' => 'Stretchmarks Reduction Treatment - Per 2.5 mL', 'price' => 4000],
+            ['category' => 'Aesthetic Services', 'name' => 'Acne, Scar & Keloid Management Treatment - Per mL', 'price' => 250],
+
+            ['category' => 'Skin Booster', 'name' => 'Mesoheal', 'price' => 0],
+            ['category' => 'Skin Booster', 'name' => 'Rejuran I', 'price' => 0],
+            ['category' => 'Skin Booster', 'name' => 'Rejuran S', 'price' => 0],
+            ['category' => 'Skin Booster', 'name' => 'Luhilo', 'price' => 0],
+            ['category' => 'Skin Booster', 'name' => 'Profhilo', 'price' => 0],
+            ['category' => 'Skin Booster', 'name' => 'PDRN Exosomes', 'price' => 0],
 
             ['category' => 'Pico Diode Laser Hair Removal', 'name' => 'Pico Diode Laser - Upper Lip - Single Session', 'price' => 600],
             ['category' => 'Pico Diode Laser Hair Removal', 'name' => 'Pico Diode Laser - Beard - Single Session', 'price' => 800],
@@ -222,7 +230,7 @@ class ServiceSeeder extends Seeder
         ];
 
         foreach ($services as $service) {
-            Service::withTrashed()->firstOrCreate(
+            Service::withTrashed()->updateOrCreate(
                 [
                     'category' => $service['category'],
                     'name' => $service['name'],
@@ -254,6 +262,14 @@ class ServiceSeeder extends Seeder
             return 'PHP 4,000 per 2.5 mL. Treatment areas include the abdomen, underarms, thighs, arms, tiger lines, inner thighs, and breast area. The amount used varies per client; final assessment and treatment plan are provided during consultation.';
         }
 
+        if ($name === 'Acne, Scar & Keloid Management Treatment - Per mL') {
+            return 'Price starts at PHP 250 per mL. Treatment suitability, number of sessions, and medication amount vary per client. Final treatment plan and cost are determined during consultation.';
+        }
+
+        if (in_array($name, ['Mesoheal', 'Rejuran I', 'Rejuran S', 'Luhilo', 'Profhilo', 'PDRN Exosomes'], true)) {
+            return 'Advanced skin revitalizing treatment. Final treatment plan and pricing are determined during consultation.';
+        }
+
         if (in_array($name, ['BIAB Overlay', 'Hard Gel Overlay', 'Soft Gel Extensions', 'Lash Refill', 'Warts Removal'], true)) {
             return 'Starting price. Final price may vary and will be confirmed at payment.';
         }
@@ -262,7 +278,7 @@ class ServiceSeeder extends Seeder
             return 'Starts at PHP 150. Applicable to Gel Polish, Soft Gel Extensions, Hard Gel Extensions, BIAB Overlay, and Hard Gel Overlay. Removal of previous Martinis & Manicures work receives 50% off the removal fee.';
         }
 
-        return $price == 0 ? 'Final price depends on the selected design or add-ons.' : null;
+        return $price == 0 ? 'Final price depends on the selected design, treatment plan, or add-ons.' : null;
     }
 
     private function durationFromName(string $name): ?int
@@ -288,7 +304,20 @@ class ServiceSeeder extends Seeder
             return true;
         }
 
-        return in_array($name, ['Microneedling Face', 'Warts Removal', 'Botox', 'Sclerotherapy - Per mL', 'Stretchmarks Reduction Treatment - Per 2.5 mL'], true);
+        return in_array($name, [
+            'Microneedling Face',
+            'Warts Removal',
+            'Botox',
+            'Sclerotherapy - Per mL',
+            'Stretchmarks Reduction Treatment - Per 2.5 mL',
+            'Acne, Scar & Keloid Management Treatment - Per mL',
+            'Mesoheal',
+            'Rejuran I',
+            'Rejuran S',
+            'Luhilo',
+            'Profhilo',
+            'PDRN Exosomes',
+        ], true);
     }
 
     private function sessionsFromName(string $name): int

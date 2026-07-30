@@ -63,6 +63,246 @@ it('deletes a service while preserving its appointment history', function () {
     expect($appointment->fresh()->service?->id)->toBe($service->id);
 });
 
+it('lets reception remove an accidentally added client service line', function () {
+    $reception = systemUser('reception');
+    $staff = systemUser('staff');
+    $massage = systemService(['name' => 'Massage', 'price' => 1000]);
+    $facial = systemService(['name' => 'Facial', 'price' => 800]);
+    $appointment = Appointment::create([
+        'full_name' => 'Accidental Service',
+        'contact_number' => '09170000001',
+        'service_id' => $massage->id,
+        'price_at_booking' => 1800,
+        'date' => now()->toDateString(),
+        'time' => '09:00',
+        'status' => 'completed',
+        'booking_type' => 'walk-in',
+    ]);
+    $appointment->services()->sync([
+        $massage->id => ['price_at_booking' => 1000],
+        $facial->id => ['price_at_booking' => 800],
+    ]);
+    $participant = $appointment->participants()->create(['name' => 'Accidental Service', 'position' => 1]);
+    $participant->services()->sync([
+        $massage->id => ['price_at_booking' => 1000, 'status' => 'completed', 'completed_at' => now()],
+        $facial->id => ['price_at_booking' => 800, 'status' => 'completed', 'completed_at' => now()],
+    ]);
+    systemAssignService($appointment, $participant, $facial, $staff);
+
+    $this->actingAs($reception)
+        ->deleteJson(route('appointments.services.destroy', [$appointment, $participant, $facial]))
+        ->assertOk()
+        ->assertJson(['success' => true]);
+
+    expect($participant->fresh()->services->pluck('id')->all())->toBe([$massage->id])
+        ->and($appointment->fresh(['participants.services'])->services_total)->toBe(1000.0);
+    $this->assertDatabaseMissing('appointment_service_assignments', [
+        'appointment_participant_id' => $participant->id,
+        'service_id' => $facial->id,
+    ]);
+});
+
+it('lets reception cancel an appointment when the client no longer wants service', function () {
+    $reception = systemUser('reception');
+    $staff = systemUser('staff');
+    $service = systemService(['name' => 'Cancelled Massage', 'price' => 1000]);
+    $appointment = Appointment::create([
+        'full_name' => 'Cancel Client',
+        'contact_number' => '09170000005',
+        'service_id' => $service->id,
+        'price_at_booking' => 1000,
+        'date' => now()->addDay()->toDateString(),
+        'time' => '09:00',
+        'status' => 'confirmed',
+        'booking_type' => 'walk-in',
+    ]);
+    $appointment->services()->sync([$service->id => ['price_at_booking' => 1000]]);
+    $participant = $appointment->participants()->create(['name' => 'Cancel Client', 'position' => 1]);
+    $participant->services()->sync([$service->id => ['price_at_booking' => 1000, 'status' => 'scheduled']]);
+    systemAssignService($appointment, $participant, $service, $staff);
+
+    $this->actingAs($reception)
+        ->postJson(route('appointments.updateStatus', $appointment->id), [
+            'status' => 'cancelled',
+        ])
+        ->assertOk()
+        ->assertJson(['success' => true]);
+
+    expect($appointment->fresh()->status)->toBe('cancelled');
+    $this->assertDatabaseMissing('appointment_service_assignments', [
+        'appointment_participant_id' => $participant->id,
+        'service_id' => $service->id,
+    ]);
+});
+
+it('cancels the appointment when reception removes its only service line', function () {
+    $reception = systemUser('reception');
+    $service = systemService(['name' => 'Only Service', 'price' => 1000]);
+    $appointment = Appointment::create([
+        'full_name' => 'Only Service Client',
+        'contact_number' => '09170000006',
+        'service_id' => $service->id,
+        'price_at_booking' => 1000,
+        'date' => now()->addDay()->toDateString(),
+        'time' => '09:00',
+        'status' => 'confirmed',
+        'booking_type' => 'walk-in',
+    ]);
+    $appointment->services()->sync([$service->id => ['price_at_booking' => 1000]]);
+    $participant = $appointment->participants()->create(['name' => 'Only Service Client', 'position' => 1]);
+    $participant->services()->sync([$service->id => ['price_at_booking' => 1000, 'status' => 'scheduled']]);
+
+    $this->actingAs($reception)
+        ->deleteJson(route('appointments.services.destroy', [$appointment, $participant, $service]))
+        ->assertOk()
+        ->assertJson([
+            'success' => true,
+            'appointment_status' => 'cancelled',
+        ]);
+
+    expect($appointment->fresh()->status)->toBe('cancelled')
+        ->and($participant->fresh()->services->pluck('id')->all())->toBe([$service->id]);
+});
+
+it('lets reception add another service to an existing appointment before payment', function () {
+    $reception = systemUser('reception');
+    $massage = systemService(['name' => 'Original Massage', 'price' => 1000]);
+    $facial = systemService(['name' => 'Additional Facial', 'price' => 800]);
+    $appointment = Appointment::create([
+        'full_name' => 'Additional Client',
+        'contact_number' => '09170000003',
+        'service_id' => $massage->id,
+        'price_at_booking' => 1000,
+        'date' => now()->addDay()->toDateString(),
+        'time' => '09:00',
+        'status' => 'confirmed',
+        'booking_type' => 'walk-in',
+    ]);
+    $appointment->services()->sync([$massage->id => ['price_at_booking' => 1000]]);
+    $participant = $appointment->participants()->create(['name' => 'Additional Client', 'position' => 1]);
+    $participant->services()->sync([$massage->id => ['price_at_booking' => 1000, 'status' => 'scheduled']]);
+
+    $this->actingAs($reception)
+        ->putJson(route('appointments.update', $appointment->id), [
+            'full_name' => 'Additional Client',
+            'contact_number' => '09170000003',
+            'email' => null,
+            'party_size' => 1,
+            'service_ids' => [$massage->id, $facial->id],
+            'participants' => [
+                ['name' => 'Additional Client', 'service_ids' => [$massage->id, $facial->id]],
+            ],
+            'date' => now()->addDay()->toDateString(),
+            'time' => '09:00',
+            'notes' => null,
+            'status' => 'confirmed',
+        ])
+        ->assertOk()
+        ->assertJson(['success' => true]);
+
+    $updatedParticipant = $appointment->fresh()->participants()->where('position', 1)->firstOrFail();
+
+    expect($updatedParticipant->services->pluck('id')->sort()->values()->all())->toBe([$massage->id, $facial->id])
+        ->and($appointment->fresh(['participants.services'])->services_total)->toBe(1800.0)
+        ->and($updatedParticipant->services->firstWhere('id', $facial->id)->pivot->status)->toBe('scheduled');
+});
+
+it('preserves existing service progress when a client adds another service during the visit', function () {
+    $reception = systemUser('reception');
+    $massage = systemService(['name' => 'Started Massage', 'price' => 1000]);
+    $facial = systemService(['name' => 'Walk-in Add Facial', 'price' => 800]);
+    $appointment = Appointment::create([
+        'full_name' => 'During Visit Client',
+        'contact_number' => '09170000004',
+        'service_id' => $massage->id,
+        'price_at_booking' => 1000,
+        'date' => now()->toDateString(),
+        'time' => '09:00',
+        'status' => 'in_progress',
+        'booking_type' => 'walk-in',
+    ]);
+    $appointment->services()->sync([$massage->id => ['price_at_booking' => 1000]]);
+    $participant = $appointment->participants()->create(['name' => 'During Visit Client', 'position' => 1]);
+    $participant->services()->sync([$massage->id => ['price_at_booking' => 1000, 'status' => 'completed', 'completed_at' => now()]]);
+
+    $this->actingAs($reception)
+        ->putJson(route('appointments.update', $appointment->id), [
+            'full_name' => 'During Visit Client',
+            'contact_number' => '09170000004',
+            'email' => null,
+            'party_size' => 1,
+            'service_ids' => [$massage->id, $facial->id],
+            'participants' => [
+                ['name' => 'During Visit Client', 'service_ids' => [$massage->id, $facial->id]],
+            ],
+            'date' => now()->toDateString(),
+            'time' => '09:00',
+            'notes' => null,
+            'status' => 'in_progress',
+        ])
+        ->assertOk()
+        ->assertJson(['success' => true]);
+
+    $services = $participant->fresh()->services;
+    expect($services->firstWhere('id', $massage->id)->pivot->status)->toBe('completed')
+        ->and($services->firstWhere('id', $facial->id)->pivot->status)->toBe('scheduled')
+        ->and($appointment->fresh(['participants.services'])->services_total)->toBe(1800.0);
+});
+
+it('lets reception add a forgotten service after a completed appointment was paid', function () {
+    $reception = systemUser('reception');
+    $massage = systemService(['name' => 'Paid Massage', 'price' => 1000]);
+    $facial = systemService(['name' => 'Forgotten Facial', 'price' => 800]);
+    $appointment = Appointment::create([
+        'full_name' => 'Paid Client',
+        'contact_number' => '09170000002',
+        'service_id' => $massage->id,
+        'price_at_booking' => 1000,
+        'date' => now()->toDateString(),
+        'time' => '09:00',
+        'status' => 'completed',
+        'booking_type' => 'walk-in',
+    ]);
+    $appointment->services()->sync([$massage->id => ['price_at_booking' => 1000]]);
+    $participant = $appointment->participants()->create(['name' => 'Paid Client', 'position' => 1]);
+    $participant->services()->sync([$massage->id => ['price_at_booking' => 1000, 'status' => 'completed', 'completed_at' => now()]]);
+    Invoice::create([
+        'appointment_id' => $appointment->id,
+        'service_total' => 1000,
+        'discount_amount' => 0,
+        'grand_total' => 1000,
+        'amount_paid' => 1000,
+        'payment_method' => 'cash',
+        'status' => 'paid',
+    ]);
+
+    $this->actingAs($reception)
+        ->putJson(route('appointments.update', $appointment->id), [
+            'full_name' => 'Paid Client',
+            'contact_number' => '09170000002',
+            'email' => null,
+            'party_size' => 1,
+            'service_ids' => [$massage->id, $facial->id],
+            'participants' => [
+                ['name' => 'Paid Client', 'service_ids' => [$massage->id, $facial->id]],
+            ],
+            'date' => now()->toDateString(),
+            'time' => '09:00',
+            'notes' => null,
+            'status' => 'completed',
+        ])
+        ->assertOk()
+        ->assertJson(['success' => true]);
+
+    $invoice = $appointment->fresh()->invoice;
+    expect($participant->fresh()->services->pluck('id')->sort()->values()->all())->toBe([$massage->id, $facial->id])
+        ->and($participant->fresh()->services->firstWhere('id', $facial->id)->pivot->status)->toBe('scheduled')
+        ->and($invoice->service_total)->toBe('1800.00')
+        ->and($invoice->grand_total)->toBe('1800.00')
+        ->and($invoice->amount_paid)->toBe('1000.00')
+        ->and($invoice->status)->toBe('partially_paid');
+});
+
 it('creates a categorized service without a fixed duration', function () {
     $admin = systemUser('admin');
 
