@@ -76,6 +76,9 @@
         text-align: left;
     }
 
+    .date-entry { display: grid; grid-template-columns: minmax(0, 1fr) 46px; gap: .5rem; }
+    .date-picker-button { min-height: 42px; cursor: pointer; }
+
     .theme-button {
         background: var(--desert-rock);
         color: #fff;
@@ -586,7 +589,10 @@
                     </div>
                     <div>
                         <label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Date</label>
-                        <input type="date" id="walkInDate" name="date" min="{{ now()->toDateString() }}" value="{{ now()->toDateString() }}" class="theme-field px-3 py-2.5" required>
+                        <div class="date-entry">
+                            <input type="text" id="walkInDate" name="date" value="{{ now()->toDateString() }}" class="theme-field px-3 py-2.5" inputmode="numeric" pattern="\d{4}-\d{2}-\d{2}" placeholder="YYYY-MM-DD" required>
+                            <input type="date" min="{{ now()->toDateString() }}" value="{{ now()->toDateString() }}" class="theme-field date-picker-button px-2 py-2.5" aria-label="Pick walk-in date" data-date-picker-for="walkInDate">
+                        </div>
                     </div>
                     <div>
                         <label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Time</label>
@@ -653,7 +659,7 @@
                     <div id="packageSessionFields">
                         <h3 class="text-sm font-semibold text-[var(--ink)]">Schedule next session</h3>
                         <p class="mt-1 text-xs text-[var(--muted)]">A package cannot have two active sessions on the same date.</p>
-                        <div class="mt-3 grid gap-3 sm:grid-cols-2"><div><label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Date</label><input id="packageSessionDate" type="date" min="{{ now()->toDateString() }}" class="theme-field px-3 py-2.5" required></div><div><label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Time</label><select id="packageSessionTime" class="theme-field px-3 py-2.5" required><option value="">Select a time</option>@for($minutes = 9 * 60; $minutes <= 19 * 60; $minutes += 30)@php($slot = sprintf('%02d:%02d', intdiv($minutes, 60), $minutes % 60))<option value="{{ $slot }}">{{ \Carbon\Carbon::createFromFormat('H:i', $slot)->format('g:i A') }}</option>@endfor</select></div></div>
+                        <div class="mt-3 grid gap-3 sm:grid-cols-2"><div><label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Date</label><div class="date-entry"><input id="packageSessionDate" type="text" class="theme-field px-3 py-2.5" inputmode="numeric" pattern="\d{4}-\d{2}-\d{2}" placeholder="YYYY-MM-DD" required><input type="date" min="{{ now()->toDateString() }}" class="theme-field date-picker-button px-2 py-2.5" aria-label="Pick package session date" data-date-picker-for="packageSessionDate"></div></div><div><label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Time</label><select id="packageSessionTime" class="theme-field px-3 py-2.5" required><option value="">Select a time</option>@for($minutes = 9 * 60; $minutes <= 19 * 60; $minutes += 30)@php($slot = sprintf('%02d:%02d', intdiv($minutes, 60), $minutes % 60))<option value="{{ $slot }}">{{ \Carbon\Carbon::createFromFormat('H:i', $slot)->format('g:i A') }}</option>@endfor</select></div></div>
                         <div class="mt-3"><label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Session notes <span class="font-normal">(optional)</span></label><textarea id="packageSessionNotes" rows="2" class="theme-field resize-none px-3 py-2.5"></textarea></div>
                         <button type="submit" id="packageSessionSubmit" class="theme-button mt-4 w-full rounded-xl px-4 py-3 text-sm font-semibold">Schedule next session</button>
                     </div>
@@ -798,7 +804,10 @@
                 <div class="grid gap-3 sm:grid-cols-2">
                     <div>
                         <label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Date</label>
-                        <input id="edit_date" type="date" name="date" class="theme-field px-3 py-2.5" required>
+                        <div class="date-entry">
+                            <input id="edit_date" type="text" name="date" class="theme-field px-3 py-2.5" inputmode="numeric" pattern="\d{4}-\d{2}-\d{2}" placeholder="YYYY-MM-DD" required>
+                            <input type="date" class="theme-field date-picker-button px-2 py-2.5" aria-label="Pick appointment date" data-date-picker-for="edit_date">
+                        </div>
                     </div>
                     <div>
                         <label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Time</label>
@@ -1132,6 +1141,26 @@ let currentInvoicePaid = 0;
 let currentInvoiceBalance = 0;
 let currentPaymentAppointment = null;
 let paymentAddOnIndex = 0;
+
+document.addEventListener('change', (event) => {
+    const picker = event.target.closest('[data-date-picker-for], [data-date-picker-for-class]');
+    if (!picker) return;
+
+    const target = picker.dataset.datePickerFor
+        ? document.getElementById(picker.dataset.datePickerFor)
+        : picker.closest('.date-entry')?.querySelector(`.${picker.dataset.datePickerForClass}`);
+
+    if (target) target.value = picker.value;
+});
+
+document.addEventListener('input', (event) => {
+    if (!event.target.matches('input[pattern="\\d{4}-\\d{2}-\\d{2}"]')) return;
+
+    const picker = event.target.closest('.date-entry')?.querySelector('input[type="date"]');
+    if (picker && /^\d{4}-\d{2}-\d{2}$/.test(event.target.value)) {
+        picker.value = event.target.value;
+    }
+});
 
 function escapeHtml(value) {
     return String(value ?? '').replace(/[&<>"']/g, (char) => ({
@@ -2123,7 +2152,7 @@ function openPreviewModal(id) {
                     ${canTrack ? `<div class="mt-2 grid gap-2 border-t border-[rgba(164,141,120,.12)] pt-2 sm:grid-cols-[1fr_auto]">
                         <select class="theme-field service-status-select px-2 py-1.5 text-xs" data-original-status="${escapeHtml(status)}"><option value="scheduled" ${status === 'scheduled' ? 'selected' : ''}>Scheduled</option><option value="completed" ${status === 'completed' ? 'selected' : ''}>Completed</option><option value="not_completed" ${status === 'not_completed' ? 'selected' : ''}>Not completed</option></select>
                         <button type="button" class="theme-button save-service-status rounded-lg px-3 py-1.5 text-xs font-semibold" data-appointment="${appointment.id}" data-participant="${participant.id}" data-service="${service.id}">Update</button>
-                    </div><div class="service-reschedule-fields mt-2 hidden grid gap-2 sm:grid-cols-2"><input type="date" class="theme-field service-reschedule-date px-2 py-1.5 text-xs" min="${new Date().toISOString().slice(0, 10)}" value="${escapeHtml(service.scheduled_date || '')}"><input type="time" min="09:00" max="19:00" step="1800" class="theme-field service-reschedule-time px-2 py-1.5 text-xs" value="${escapeHtml(service.scheduled_time || '')}"></div>` : ''}
+                    </div><div class="service-reschedule-fields mt-2 hidden grid gap-2 sm:grid-cols-2"><div class="date-entry"><input type="text" class="theme-field service-reschedule-date px-2 py-1.5 text-xs" inputmode="numeric" pattern="\\d{4}-\\d{2}-\\d{2}" placeholder="YYYY-MM-DD" value="${escapeHtml(service.scheduled_date || '')}"><input type="date" class="theme-field date-picker-button px-2 py-1.5 text-xs" min="${new Date().toISOString().slice(0, 10)}" value="${escapeHtml(service.scheduled_date || '')}" aria-label="Pick reschedule date" data-date-picker-for-class="service-reschedule-date"></div><input type="time" min="09:00" max="19:00" step="1800" class="theme-field service-reschedule-time px-2 py-1.5 text-xs" value="${escapeHtml(service.scheduled_time || '')}"></div>` : ''}
                 </div>`;
             }).join('')}</div>
         </div>
@@ -2407,7 +2436,7 @@ function renderServiceAssignmentEditor(appointment) {
                 const serviceStatus = service.status || 'scheduled';
                 const stagedService = !service.line_id;
                 const terminalService = ['completed', 'rescheduled'].includes(serviceStatus);
-                const canRemoveService = canEditAssignments && appointment.status !== 'cancelled' && service.line_id && serviceStatus !== 'rescheduled';
+                const canRemoveService = canEditAssignments && appointment.status !== 'cancelled' && service.line_id && !['completed', 'rescheduled'].includes(serviceStatus);
                 const consentRequirement = (appointment.consent_requirements || []).find(requirement => String(requirement.participant_id) === String(participant.id) && String(requirement.service_id) === String(service.id));
                 const consentReady = !consentRequirement || consentRequirement.signed;
                 const hasAssignedStaff = (service.staff_ids || []).length > 0 || (service.staff_names || []).length > 0;
@@ -2430,12 +2459,12 @@ function renderServiceAssignmentEditor(appointment) {
                       <div><label class="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]">Service result</label>
                         <div class="grid grid-cols-[1fr_auto] gap-2">
                             <select class="theme-field service-status-select px-3 py-2 text-xs" data-original-status="${escapeHtml(serviceStatus)}" ${canUpdateDelivery || canRemoveService ? '' : 'disabled'}>
-                                <option value="no_change" selected>${escapeHtml(currentStatusOption)}</option>${serviceStatus === 'scheduled' && canStartOrComplete ? '<option value="in_progress">Start service</option>' : ''}${serviceStatus !== 'completed' && serviceStatus !== 'rescheduled' && canStartOrComplete ? '<option value="completed">Mark completed</option>' : ''}${serviceStatus !== 'completed' && serviceStatus !== 'rescheduled' ? '<option value="reschedule">Reschedule</option>' : ''}${canRemoveService ? '<option value="remove">Remove this service</option>' : ''}
+                                <option value="no_change" selected>${escapeHtml(currentStatusOption)}</option>${['scheduled', 'not_completed'].includes(serviceStatus) && canStartOrComplete ? '<option value="in_progress">Start service</option>' : ''}${serviceStatus !== 'completed' && serviceStatus !== 'rescheduled' && canStartOrComplete ? '<option value="completed">Mark completed</option>' : ''}${serviceStatus !== 'completed' && serviceStatus !== 'rescheduled' ? '<option value="reschedule">Reschedule</option>' : ''}${canRemoveService ? '<option value="remove">Remove this service</option>' : ''}
                             </select>
                             <button type="button" class="theme-button save-service-status hidden rounded-lg px-3 py-2 text-xs font-semibold" data-appointment="${appointment.id}" data-participant="${participant.id}" data-service="${service.id}" ${canUpdateDelivery || canRemoveService ? '' : 'disabled'}>Reschedule</button>
                         </div></div>
                       <div class="service-reschedule-fields hidden grid gap-2 sm:col-span-2 sm:grid-cols-2">
-                            <div><label class="mb-1 block text-[10px] font-semibold uppercase text-[var(--muted)]">New date</label><input type="date" class="theme-field service-reschedule-date px-3 py-2 text-xs" min="${new Date().toISOString().slice(0, 10)}"></div>
+                            <div><label class="mb-1 block text-[10px] font-semibold uppercase text-[var(--muted)]">New date</label><div class="date-entry"><input type="text" class="theme-field service-reschedule-date px-3 py-2 text-xs" inputmode="numeric" pattern="\\d{4}-\\d{2}-\\d{2}" placeholder="YYYY-MM-DD"><input type="date" class="theme-field date-picker-button px-2 py-2 text-xs" min="${new Date().toISOString().slice(0, 10)}" aria-label="Pick reschedule date" data-date-picker-for-class="service-reschedule-date"></div></div>
                             <div><label class="mb-1 block text-[10px] font-semibold uppercase text-[var(--muted)]">New time</label><select class="theme-field service-reschedule-time px-3 py-2 text-xs">${allDayTimeOptions()}</select></div>
                         </div>
                         ${canUpdateDelivery && !hasAssignedStaff ? '<p class="mt-1 text-[11px] text-[var(--muted)]">Assign staff before starting or completing. You may reschedule this service now.</p>' : (consentRequirement && !consentRequirement.signed && canUpdateDelivery ? '<p class="mt-1 text-[11px] text-[var(--muted)]">You may reschedule now. Complete consent before starting or completing this service.</p>' : (canUpdateDelivery ? '' : '<p class="mt-1 text-[11px] text-[var(--muted)]">Confirm the appointment to update this service.</p>'))}
@@ -2648,8 +2677,12 @@ async function saveServiceAssignment(button) {
             service.staff_names = names;
         }
         (record?.consent_requirements || []).filter(requirement => String(requirement.participant_id) === String(button.dataset.participant) && String(requirement.service_id) === String(button.dataset.service)).forEach(requirement => { requirement.staff_name = names.join(', '); });
-        if (record) record.assigned_staff = data.appointment_staff || 'Unassigned';
-        if (record) updateGuidedWorkflow(record);
+        if (record) {
+            record.assigned_staff = data.appointment_staff || 'Unassigned';
+            renderServiceAssignmentEditor(record);
+            focusGroupClient(participant?.position || card.closest('[data-client-card]')?.dataset.clientCard, false);
+            updateGuidedWorkflow(record);
+        }
         button.textContent = 'Saved';
         showToast(data.message, 'success');
         setTimeout(() => { button.textContent = 'Changes save automatically'; }, 1200);

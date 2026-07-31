@@ -963,6 +963,10 @@ class AppointmentController extends Controller
                 ->where('service_id', $service)
                 ->firstOrFail();
 
+            if ($line->status === 'completed') {
+                abort(422, 'A completed service cannot be removed.');
+            }
+
             if ($line->status === 'rescheduled' && $line->rescheduled_to_appointment_id) {
                 abort(422, 'A rescheduled service is linked to another appointment and cannot be removed.');
             }
@@ -1515,6 +1519,7 @@ class AppointmentController extends Controller
         }
 
         $this->syncAppointmentServiceSummaryFromParticipants($appointment);
+        $this->syncAppointmentStatusFromServices($appointment);
     }
 
     private function refreshAppointmentBilling(Appointment $appointment): void

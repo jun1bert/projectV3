@@ -62,12 +62,12 @@ class StaffSeeder extends Seeder
             [
                 'name' => 'Nyka',
                 'email' => 'nyka@martinis.com',
-                'phone' => '09170000010',
+                'phone' => '09170000013',
             ],
             [
                 'name' => 'Marga',
                 'email' => 'marga@martinis.com',
-                'phone' => '09170000011',
+                'phone' => '09170000015',
             ]
         ];
 

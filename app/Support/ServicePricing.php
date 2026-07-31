@@ -12,6 +12,13 @@ class ServicePricing
         'Removal Charges',
         'Lash Refill',
         'Warts Removal',
+        'Weight Loss Program',
+        'Mesoheal',
+        'Rejuran I',
+        'Rejuran S',
+        'Luhilo',
+        'Profhilo',
+        'PDRN Exosomes',
     ];
 
     public static function usesQuantity(string $serviceName): bool

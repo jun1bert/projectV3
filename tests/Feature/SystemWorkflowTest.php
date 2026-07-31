@@ -85,7 +85,7 @@ it('lets reception remove an accidentally added client service line', function (
     $participant = $appointment->participants()->create(['name' => 'Accidental Service', 'position' => 1]);
     $participant->services()->sync([
         $massage->id => ['price_at_booking' => 1000, 'status' => 'completed', 'completed_at' => now()],
-        $facial->id => ['price_at_booking' => 800, 'status' => 'completed', 'completed_at' => now()],
+        $facial->id => ['price_at_booking' => 800, 'status' => 'scheduled'],
     ]);
     systemAssignService($appointment, $participant, $facial, $staff);
 
@@ -100,6 +100,68 @@ it('lets reception remove an accidentally added client service line', function (
         'appointment_participant_id' => $participant->id,
         'service_id' => $facial->id,
     ]);
+});
+
+it('prevents reception from removing a completed client service line', function () {
+    $reception = systemUser('reception');
+    $massage = systemService(['name' => 'Completed Massage', 'price' => 1000]);
+    $facial = systemService(['name' => 'Completed Facial', 'price' => 800]);
+    $appointment = Appointment::create([
+        'full_name' => 'Completed Service Client',
+        'contact_number' => '09170000011',
+        'service_id' => $massage->id,
+        'price_at_booking' => 1800,
+        'date' => now()->toDateString(),
+        'time' => '09:00',
+        'status' => 'completed',
+        'booking_type' => 'walk-in',
+    ]);
+    $appointment->services()->sync([
+        $massage->id => ['price_at_booking' => 1000],
+        $facial->id => ['price_at_booking' => 800],
+    ]);
+    $participant = $appointment->participants()->create(['name' => 'Completed Service Client', 'position' => 1]);
+    $participant->services()->sync([
+        $massage->id => ['price_at_booking' => 1000, 'status' => 'completed', 'completed_at' => now()],
+        $facial->id => ['price_at_booking' => 800, 'status' => 'completed', 'completed_at' => now()],
+    ]);
+
+    $this->actingAs($reception)
+        ->deleteJson(route('appointments.services.destroy', [$appointment, $participant, $facial]))
+        ->assertUnprocessable();
+
+    expect($participant->fresh()->services->pluck('id')->sort()->values()->all())->toBe([$massage->id, $facial->id]);
+});
+
+it('allows reception to start a not completed service after staff assignment', function () {
+    $reception = systemUser('reception');
+    $staff = systemUser('staff');
+    $service = systemService(['name' => 'Restartable Service']);
+    $appointment = Appointment::create([
+        'full_name' => 'Restart Client',
+        'contact_number' => '09170000012',
+        'service_id' => $service->id,
+        'price_at_booking' => 1000,
+        'date' => now()->toDateString(),
+        'time' => '09:00',
+        'status' => 'confirmed',
+        'booking_type' => 'walk-in',
+    ]);
+    $appointment->services()->sync([$service->id => ['price_at_booking' => 1000]]);
+    $participant = $appointment->participants()->create(['name' => 'Restart Client', 'position' => 1]);
+    $participant->services()->sync([$service->id => ['price_at_booking' => 1000, 'status' => 'not_completed']]);
+    systemAssignService($appointment, $participant, $service, $staff);
+
+    $this->actingAs($reception)
+        ->patchJson(route('appointments.services.status', [$appointment, $participant, $service]), [
+            'status' => 'in_progress',
+        ])
+        ->assertOk()
+        ->assertJson(['success' => true]);
+
+    expect(\App\Models\AppointmentParticipantService::where('appointment_participant_id', $participant->id)
+        ->where('service_id', $service->id)
+        ->value('status'))->toBe('in_progress');
 });
 
 it('lets reception cancel an appointment when the client no longer wants service', function () {
@@ -251,6 +313,7 @@ it('preserves existing service progress when a client adds another service durin
 
 it('lets reception add a forgotten service after a completed appointment was paid', function () {
     $reception = systemUser('reception');
+    $staff = systemUser('staff');
     $massage = systemService(['name' => 'Paid Massage', 'price' => 1000]);
     $facial = systemService(['name' => 'Forgotten Facial', 'price' => 800]);
     $appointment = Appointment::create([
@@ -297,10 +360,24 @@ it('lets reception add a forgotten service after a completed appointment was pai
     $invoice = $appointment->fresh()->invoice;
     expect($participant->fresh()->services->pluck('id')->sort()->values()->all())->toBe([$massage->id, $facial->id])
         ->and($participant->fresh()->services->firstWhere('id', $facial->id)->pivot->status)->toBe('scheduled')
+        ->and($appointment->fresh()->status)->toBe('confirmed')
         ->and($invoice->service_total)->toBe('1800.00')
         ->and($invoice->grand_total)->toBe('1800.00')
         ->and($invoice->amount_paid)->toBe('1000.00')
         ->and($invoice->status)->toBe('partially_paid');
+
+    systemAssignService($appointment->fresh(), $participant->fresh(), $facial, $staff);
+
+    $this->actingAs($reception)
+        ->patchJson(route('appointments.services.status', [$appointment->fresh(), $participant->fresh(), $facial]), [
+            'status' => 'in_progress',
+        ])
+        ->assertOk()
+        ->assertJson(['success' => true]);
+
+    expect(\App\Models\AppointmentParticipantService::where('appointment_participant_id', $participant->id)
+        ->where('service_id', $facial->id)
+        ->value('status'))->toBe('in_progress');
 });
 
 it('creates a categorized service without a fixed duration', function () {
@@ -318,6 +395,12 @@ it('creates a categorized service without a fixed duration', function () {
 
     expect($service->category)->toBe('Nails')
         ->and($service->duration)->toBeNull();
+});
+
+it('flags consultation-priced programs for manual payment pricing', function () {
+    expect(\App\Support\ServicePricing::usesManualPrice('Weight Loss Program'))->toBeTrue()
+        ->and(\App\Support\ServicePricing::usesManualPrice('Mesoheal'))->toBeTrue()
+        ->and(\App\Support\ServicePricing::usesManualPrice('PDRN Exosomes'))->toBeTrue();
 });
 
 it('allows an online client booking to be confirmed by reception', function () {

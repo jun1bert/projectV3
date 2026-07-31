@@ -102,12 +102,6 @@
 <div role="alert" class="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800">{{ session('error') }}</div>
 @endif
 
-<datalist id="serviceCategoryOptions">
-    @foreach($categories as $category)
-        <option value="{{ $category }}"></option>
-    @endforeach
-</datalist>
-
 @php
     $servicesByCategory = $services->groupBy('category');
 @endphp
@@ -174,7 +168,7 @@
                 <button type="button" class="muted-button rounded-lg px-3 py-1.5 text-sm" onclick="closeCreateModal()">Close</button>
             </div>
 
-            <form method="POST" action="{{ route('services.store') }}" class="space-y-4 px-5 py-5">
+            <form id="createForm" method="POST" action="{{ route('services.store') }}" class="space-y-4 px-5 py-5">
                 @csrf
 
                 <div>
@@ -184,8 +178,15 @@
 
                 <div>
                     <label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Category</label>
-                    <input name="category" list="serviceCategoryOptions" class="theme-field px-3 py-2.5" required placeholder="Choose or enter a category" autocomplete="off">
-                    <p class="mt-1.5 text-xs text-[var(--muted)]">Choose an existing category or type a new one.</p>
+                    <select id="create_category_choice" class="theme-field px-3 py-2.5" required>
+                        <option value="">Select a category</option>
+                        @foreach($categories as $category)
+                            <option value="{{ $category }}">{{ $category }}</option>
+                        @endforeach
+                        <option value="__new">Add new category</option>
+                    </select>
+                    <input id="create_category" type="hidden" name="category">
+                    <input id="create_category_new" class="theme-field mt-2 hidden px-3 py-2.5" placeholder="Enter new category" autocomplete="off">
                 </div>
 
                 <div class="grid gap-3 sm:grid-cols-2">
@@ -253,8 +254,15 @@
 
                 <div>
                     <label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Category</label>
-                    <input id="edit_category" name="category" list="serviceCategoryOptions" class="theme-field px-3 py-2.5" required autocomplete="off">
-                    <p class="mt-1.5 text-xs text-[var(--muted)]">Choose an existing category or type a new one.</p>
+                    <select id="edit_category_choice" class="theme-field px-3 py-2.5" required>
+                        <option value="">Select a category</option>
+                        @foreach($categories as $category)
+                            <option value="{{ $category }}">{{ $category }}</option>
+                        @endforeach
+                        <option value="__new">Add new category</option>
+                    </select>
+                    <input id="edit_category" type="hidden" name="category">
+                    <input id="edit_category_new" class="theme-field mt-2 hidden px-3 py-2.5" placeholder="Enter new category" autocomplete="off">
                 </div>
 
                 <div class="grid gap-3 sm:grid-cols-2">
@@ -329,12 +337,35 @@ function lockBody(value) { document.body.style.overflow = value ? 'hidden' : '';
 function openCreateModal() { document.getElementById('createModal').classList.remove('hidden'); lockBody(true); }
 function closeCreateModal() { document.getElementById('createModal').classList.add('hidden'); lockBody(false); }
 
+function syncCategoryField(prefix) {
+    const choice = document.getElementById(`${prefix}_category_choice`);
+    const hidden = document.getElementById(`${prefix}_category`);
+    const custom = document.getElementById(`${prefix}_category_new`);
+    if (!choice || !hidden || !custom) return;
+
+    const usingCustom = choice.value === '__new';
+    custom.classList.toggle('hidden', !usingCustom);
+    custom.required = usingCustom;
+    hidden.value = usingCustom ? custom.value.trim() : choice.value;
+}
+
+function setCategoryField(prefix, value) {
+    const choice = document.getElementById(`${prefix}_category_choice`);
+    const custom = document.getElementById(`${prefix}_category_new`);
+    if (!choice || !custom) return;
+
+    const hasOption = Array.from(choice.options).some(option => option.value === value);
+    choice.value = hasOption ? value : '__new';
+    custom.value = hasOption ? '' : value;
+    syncCategoryField(prefix);
+}
+
 function openEditModal(service) {
     document.getElementById('editModal').classList.remove('hidden');
     lockBody(true);
     document.getElementById('editForm').action = `/services/${service.id}`;
     document.getElementById('edit_name').value = service.name;
-    document.getElementById('edit_category').value = service.category;
+    setCategoryField('edit', service.category);
     document.getElementById('edit_price').value = service.price;
     document.getElementById('edit_duration').value = service.duration ?? '';
     document.getElementById('edit_session_count').value = service.session_count ?? 1;
@@ -364,6 +395,11 @@ function toggleConsentTemplateField(prefix) {
 }
 document.getElementById('create_requires_consent')?.addEventListener('change', () => toggleConsentTemplateField('create'));
 document.getElementById('edit_requires_consent')?.addEventListener('change', () => toggleConsentTemplateField('edit'));
+['create', 'edit'].forEach(prefix => {
+    document.getElementById(`${prefix}_category_choice`)?.addEventListener('change', () => syncCategoryField(prefix));
+    document.getElementById(`${prefix}_category_new`)?.addEventListener('input', () => syncCategoryField(prefix));
+    document.getElementById(`${prefix}Form`)?.addEventListener('submit', () => syncCategoryField(prefix));
+});
 document.getElementById('consentTemplateJump')?.addEventListener('change', function () {
     if (this.value === '') return;
     const panels = this.closest('details').querySelectorAll('.space-y-3 > details');

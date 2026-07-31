@@ -27,6 +27,10 @@ class ServiceSeeder extends Seeder
             ['category' => 'Aesthetic Services', 'name' => 'Sclerotherapy - Per mL', 'price' => 2000],
             ['category' => 'Aesthetic Services', 'name' => 'Stretchmarks Reduction Treatment - Per 2.5 mL', 'price' => 4000],
             ['category' => 'Aesthetic Services', 'name' => 'Acne, Scar & Keloid Management Treatment - Per mL', 'price' => 250],
+            ['category' => 'Aesthetic Services', 'name' => 'Lemon Bottle Per Vial', 'price' => 5000],
+            ['category' => 'Aesthetic Services', 'name' => 'Kabelline Per Vial', 'price' => 2500],
+
+            ['category' => 'Weight Loss Program', 'name' => 'Weight Loss Program', 'price' => 0],
 
             ['category' => 'Skin Booster', 'name' => 'Mesoheal', 'price' => 0],
             ['category' => 'Skin Booster', 'name' => 'Rejuran I', 'price' => 0],
@@ -225,11 +229,10 @@ class ServiceSeeder extends Seeder
             ['category' => 'Beauty Drip', 'name' => 'Relumins Signature Glow Drip - 5 Sessions', 'price' => 10500],
             ['category' => 'Beauty Drip', 'name' => 'Relumins Signature Glow Drip - 10 Sessions', 'price' => 19000],
 
-            ['category' => 'Body Contouring', 'name' => 'Lemon Bottle Per Vial', 'price' => 5000],
-            ['category' => 'Body Contouring', 'name' => 'Kabelline Per Vial', 'price' => 2500],
+
         ];
 
-        foreach ($services as $service) {
+        foreach (collect($services)->sortBy([['category', 'asc'], ['name', 'asc']])->values() as $service) {
             Service::withTrashed()->updateOrCreate(
                 [
                     'category' => $service['category'],
@@ -263,11 +266,15 @@ class ServiceSeeder extends Seeder
         }
 
         if ($name === 'Acne, Scar & Keloid Management Treatment - Per mL') {
-            return 'Price starts at PHP 250 per mL. Treatment suitability, number of sessions, and medication amount vary per client. Final treatment plan and cost are determined during consultation.';
+            return 'Price starts at PHP 250 per mL. Treatment suitability, number of sessions, and medication amount required vary per client. Final treatment plan and cost will be determined during consultation.';
+        }
+
+        if ($name === 'Weight Loss Program') {
+            return 'Weight Loss packages are personalized for each client. Consultation is required to discuss the recommended program and package options. Final price and number of sessions will be determined during consultation.';
         }
 
         if (in_array($name, ['Mesoheal', 'Rejuran I', 'Rejuran S', 'Luhilo', 'Profhilo', 'PDRN Exosomes'], true)) {
-            return 'Advanced skin revitalizing treatment. Final treatment plan and pricing are determined during consultation.';
+            return 'An advanced skin revitalizing treatment that helps restore hydration, improve elasticity, and bring back a natural, youthful glow. Final treatment plan, price, and number of sessions will be determined during consultation.';
         }
 
         if (in_array($name, ['BIAB Overlay', 'Hard Gel Overlay', 'Soft Gel Extensions', 'Lash Refill', 'Warts Removal'], true)) {
@@ -300,7 +307,7 @@ class ServiceSeeder extends Seeder
 
     private function requiresConsent(string $category, string $name): bool
     {
-        if (in_array($category, ['Beauty Drip', 'Body Contouring', 'Body Bleaching', 'Pico Diode Laser Hair Removal', 'Hyperpigmentation and Whitening', 'Skin Rejuvenation and Tightening', 'TCA Chemical Peel'], true)) {
+        if (in_array($category, ['Beauty Drip', 'Body Contouring', 'Body Bleaching', 'Pico Diode Laser Hair Removal', 'Hyperpigmentation and Whitening', 'Skin Rejuvenation and Tightening', 'TCA Chemical Peel', 'Weight Loss Program'], true)) {
             return true;
         }
 
