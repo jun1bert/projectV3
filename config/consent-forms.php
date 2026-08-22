@@ -41,6 +41,11 @@ return [
         'view' => 'components.consent-forms.sauna-consent-waiver',
         'terms' => 'I understand that sauna heat may cause sweating, dizziness, dehydration, or discomfort. I confirm that I am physically fit, agree to follow time limits, hydration reminders, and safety instructions, voluntarily use the sauna at my own risk, and release Martinis and Manicures, its owners, staff, and employees from responsibility for injury, illness, or adverse reactions.',
     ],
+    'tca-chemical-peel-consent' => [
+        'name' => 'TCA Chemical Peel Consent Form',
+        'view' => 'components.consent-forms.tca-chemical-peel-consent',
+        'terms' => 'I understand that a TCA chemical peel involves applying trichloroacetic acid to the skin to improve skin texture, pigmentation, and overall appearance. I understand that temporary redness, stinging, dryness, peeling, swelling, and sensitivity may occur.'."\n\n".'I acknowledge the potential risks, including chemical burns, infection, scarring, hyperpigmentation or hypopigmentation, and other skin reactions. I agree to follow all pre- and post-treatment instructions and understand that results vary and cannot be guaranteed.'."\n\n".'By signing below, I confirm that I have disclosed relevant medical conditions, medications, allergies, and skin concerns, and that I have had the opportunity to ask questions before consenting to treatment.',
+    ],
     'waxing-consent' => [
         'name' => 'Waxing Consent & Waiver',
         'view' => 'components.consent-forms.waxing-consent',

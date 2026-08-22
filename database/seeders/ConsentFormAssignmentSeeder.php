@@ -51,6 +51,7 @@ class ConsentFormAssignmentSeeder extends Seeder
             Str::contains($text, ['massage', 'reflex']) => 'massage-waiver-health-declaration',
             Str::contains($text, ['nail', 'manicure', 'pedicure']) => 'nail-services-consent',
             Str::contains($text, ['sauna']) => 'sauna-consent-waiver',
+            Str::contains($text, ['tca chemical peel', 'chemical peel']) => 'tca-chemical-peel-consent',
             Str::contains($text, ['wax']) => 'waxing-consent',
             Str::contains($text, ['facial']) => 'facial-treatment',
             default => null,

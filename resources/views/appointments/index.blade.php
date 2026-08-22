@@ -915,6 +915,7 @@
                     <x-consent-forms.massage-waiver-health-declaration />
                     <x-consent-forms.nail-services-consent />
                     <x-consent-forms.sauna-consent-waiver />
+                    <x-consent-forms.tca-chemical-peel-consent />
                     <x-consent-forms.waxing-consent />
                     <div class="mt-4"><p class="text-xs font-semibold text-[var(--ink)]">Consent &amp; acknowledgement</p><div class="mt-2 rounded-xl bg-white p-3"><p id="storeConsentServices" class="text-xs font-semibold text-[var(--desert-rock)]"></p><p id="storeConsentTerms" class="mt-2 max-h-48 overflow-y-auto whitespace-pre-line text-sm leading-relaxed text-[var(--ink)]"></p></div></div>
                     <label class="mt-3 flex items-start gap-2 rounded-xl border border-[rgba(164,141,120,.18)] bg-white/70 p-3 text-xs font-medium text-[var(--ink)]"><input id="storeConsentAccepted" type="checkbox" class="mt-0.5 h-4 w-4 accent-[var(--desert-rock)]"> <span>The client confirms that they have read, understood, and accepted these terms.</span></label>
@@ -1927,8 +1928,10 @@ function updateStoreConsentRequirement() {
     document.getElementById('nailClientName').value = requirement.participant_name || appointment?.full_name || '';
     document.getElementById('saunaClientName').value = requirement.participant_name || appointment?.full_name || '';
     document.getElementById('saunaContact').value = appointment?.contact_number || '';
+    document.getElementById('tcaClientName').value = requirement.participant_name || appointment?.full_name || '';
+    document.getElementById('tcaContact').value = appointment?.contact_number || '';
     document.getElementById('waxingClientName').value = requirement.participant_name || appointment?.full_name || '';
-    ['lashStaffSignature','lashLiftStaffSignature','laserTherapistSignature','massageTherapistSignature','nailStaffSignature','saunaStaffSignature','waxingStaffSignature'].forEach(fieldId => {
+    ['lashStaffSignature','lashLiftStaffSignature','laserTherapistSignature','massageTherapistSignature','nailStaffSignature','saunaStaffSignature','tcaStaffSignature','waxingStaffSignature'].forEach(fieldId => {
         const field = document.getElementById(fieldId);
         if (field) {
             field.value = requirement.staff_name || '';
@@ -2047,6 +2050,11 @@ document.getElementById('storeConsentForm')?.addEventListener('submit', async ev
         clientInformation={full_name:document.getElementById('saunaClientName').value.trim(),contact_number:document.getElementById('saunaContact').value.trim(),email:data.get('sauna_email')||null};
         intakeDetails={age:data.get('sauna_age'),address:data.get('sauna_address'),emergency_contact:data.get('sauna_emergency_name'),emergency_contact_number:data.get('sauna_emergency_number'),health_conditions:data.getAll('sauna_health_conditions[]'),health_other:data.get('sauna_health_other')||'',session_minutes:data.get('sauna_session_minutes'),acknowledged:document.getElementById('saunaAcknowledged').checked,staff_signature:document.getElementById('saunaStaffSignature').value.trim(),signed_date:new Date().toISOString().slice(0,10)};
         if(!clientInformation.full_name||!clientInformation.contact_number||!intakeDetails.age||!intakeDetails.session_minutes||!intakeDetails.acknowledged||!intakeDetails.staff_signature){document.getElementById('storeConsentHint').textContent='Please complete all required sauna waiver fields.';return;}
+    } else if (requirement.form_key === 'tca-chemical-peel-consent') {
+        const data = new FormData(document.getElementById('storeConsentForm'));
+        clientInformation={full_name:document.getElementById('tcaClientName').value.trim(),contact_number:document.getElementById('tcaContact').value.trim(),email:data.get('tca_email')||null};
+        intakeDetails={age:data.get('tca_age'),treatment_areas:data.getAll('tca_treatment_areas[]'),treatment_other:data.get('tca_treatment_other')||'',health_disclosure:data.get('tca_health_disclosure')||'',acknowledged:document.getElementById('tcaAcknowledged').checked,staff_signature:document.getElementById('tcaStaffSignature').value.trim(),signed_date:new Date().toISOString().slice(0,10)};
+        if(!clientInformation.full_name||!clientInformation.contact_number||!intakeDetails.age||(!intakeDetails.treatment_areas.length&&!intakeDetails.treatment_other)||!intakeDetails.acknowledged||!intakeDetails.staff_signature){document.getElementById('storeConsentHint').textContent='Please complete all required TCA Chemical Peel consent fields and select a treatment area.';return;}
     } else if (requirement.form_key === 'waxing-consent') {
         clientInformation={full_name:document.getElementById('waxingClientName').value.trim(),contact_number:appointmentRecords[id]?.contact_number||'',email:appointmentRecords[id]?.email||null};
         intakeDetails={acknowledged:document.getElementById('waxingAcknowledged').checked,staff_signature:document.getElementById('waxingStaffSignature').value.trim(),signed_date:new Date().toISOString().slice(0,10)};
@@ -2105,16 +2113,18 @@ function updateConsentViewRecord() {
             'glutathione-treatment-consent':'Glutathione Treatment Consent & Waiver Form', 'lash-extensions-consent':'Lash Extensions Consent & Waiver',
             'laser-treatment-consent':'Laser Treatment Consent & Waiver Form', 'lash-lift-brow-lamination-consent':'Lash Lift & Brow Lamination Consent',
             'massage-waiver-health-declaration':'Massage Waiver & Health Declaration Form', 'nail-services-consent':'Nail Services Consent & Waiver',
-            'sauna-consent-waiver':'Sauna Consent & Liability Waiver Form', 'waxing-consent':'Waxing Consent & Waiver'
+            'sauna-consent-waiver':'Sauna Consent & Liability Waiver Form', 'tca-chemical-peel-consent':'TCA Chemical Peel Consent Form',
+            'waxing-consent':'Waxing Consent & Waiver'
         };
         document.getElementById('consentViewFormTitle').textContent = titles[record.form_key] || record.service;
         document.getElementById('consentViewFormClient').innerHTML = [['Full name',record.name],['Contact number',record.contact],['Email',record.email||'Not provided'],['Signed',record.signed_at],['Service / Form',record.service]].map(([k,v])=>`<div class="rounded-lg bg-white px-3 py-2"><dt class="text-xs font-semibold text-[var(--muted)]">${escapeHtml(k)}</dt><dd class="mt-1 font-semibold">${escapeHtml(v||'Not provided')}</dd></div>`).join('');
-        const labels = {date_of_birth:'Date of birth',age:'Age',address:'Address',emergency_contact:'Emergency contact',emergency_contact_number:'Emergency contact number',emergency_relationship:'Emergency relationship',health_conditions:'Health conditions',other_medical_conditions:'Other medical conditions',health_other:'Other health conditions',treatment_types:'Treatment types',treatment_other:'Other treatment',optional_consents:'Optional consents',session_minutes:'Recommended session minutes',photo_consent_medical:'Medical photo consent',photo_consent_marketing:'Marketing photo consent',printed_name:'Printed name',staff_signature:'Staff signature',therapist_signature:'Therapist signature',acknowledged:'Acknowledged',signed_date:'Date signed'};
+        const labels = {date_of_birth:'Date of birth',age:'Age',address:'Address',emergency_contact:'Emergency contact',emergency_contact_number:'Emergency contact number',emergency_relationship:'Emergency relationship',health_conditions:'Health conditions',other_medical_conditions:'Other medical conditions',health_other:'Other health conditions',treatment_types:'Treatment types',treatment_areas:'Treatment areas',treatment_other:'Other treatment',health_disclosure:'Health disclosure',optional_consents:'Optional consents',session_minutes:'Recommended session minutes',photo_consent_medical:'Medical photo consent',photo_consent_marketing:'Marketing photo consent',printed_name:'Printed name',staff_signature:'Staff signature',therapist_signature:'Therapist signature',acknowledged:'Acknowledged',signed_date:'Date signed'};
         const optionSets = {
             'glutathione-treatment-consent': { health_conditions:['pregnant_breastfeeding','asthma','kidney_disease','liver_disease','heart_condition','diabetes','allergies','taking_medications'] },
             'laser-treatment-consent': { treatment_types:['Diode Laser Hair Removal','Carbon Laser Facial','Skin Rejuvenation Laser'], health_conditions:['Pregnant / breastfeeding','High blood pressure','Diabetes','Skin disease or infection','Keloid or poor wound healing history','Taking photosensitizing medications','Recent sun exposure / tanning','Epilepsy or seizures','Allergies to skincare products'] },
             'massage-waiver-health-declaration': { health_conditions:['Pregnant','High blood pressure','Heart condition','Diabetes','Cancer or undergoing treatment','Recent surgery (last 6–12 months)','Skin allergies or skin disease','Varicose veins','Epilepsy or seizures','Back pain or chronic pain','Allergic to oils, lotions, or fragrances'], optional_consents:['Essential oils / aromatherapy','Deep tissue soreness understood','Additional recommended treatments'] },
-            'sauna-consent-waiver': { health_conditions:['High blood pressure','Heart condition','Diabetes','Pregnancy','Asthma or breathing condition','Skin condition or open wounds','Fever or infection','Epilepsy / seizures','Low/high blood pressure episodes'] }
+            'sauna-consent-waiver': { health_conditions:['High blood pressure','Heart condition','Diabetes','Pregnancy','Asthma or breathing condition','Skin condition or open wounds','Fever or infection','Epilepsy / seizures','Low/high blood pressure episodes'] },
+            'tca-chemical-peel-consent': { treatment_areas:['Face','Underarms (UA)','Groin Area','Buttocks','Neck & Nape','Arms','Legs','Full Body'] }
         };
         const friendlyOptions = {pregnant_breastfeeding:'Pregnant or breastfeeding',asthma:'Asthma',kidney_disease:'Kidney disease',liver_disease:'Liver disease',heart_condition:'Heart condition',diabetes:'Diabetes',allergies:'Allergies to medications or supplements',taking_medications:'Currently taking medications'};
         document.getElementById('consentViewFormDetails').innerHTML = Object.entries(record.intake_details).map(([key,value]) => {
