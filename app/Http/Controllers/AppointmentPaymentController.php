@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Appointment;
+use App\Models\ConsentForm;
 use App\Models\Client;
 use App\Models\ClientMembership;
 use App\Models\Invoice;
@@ -54,10 +55,14 @@ class AppointmentPaymentController extends Controller
             $user = Auth::user();
             abort_unless(in_array($user->role, ['admin', 'management', 'reception'], true), 403);
 
-            if ($appointment->status !== 'completed') {
+            $walkInReadyForPayment = $appointment->booking_type === 'walk-in'
+                && in_array($appointment->status, ['confirmed', 'in_progress'], true)
+                && $this->allRequiredConsentsSigned($appointment);
+
+            if ($appointment->status !== 'completed' && ! $walkInReadyForPayment) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Payment can only be recorded for a completed appointment.',
+                    'message' => 'Payment can only be recorded after the appointment is completed or the walk-in consent forms are signed.',
                 ], 422);
             }
 
@@ -356,5 +361,29 @@ class AppointmentPaymentController extends Controller
         $contact = preg_replace('/\s+/', '', $contact);
 
         return str_starts_with($contact, '+63') ? '0'.substr($contact, 3) : $contact;
+    }
+
+    private function allRequiredConsentsSigned(Appointment $appointment): bool
+    {
+        $appointment->loadMissing(['participants.services']);
+
+        foreach ($appointment->participants as $participant) {
+            foreach ($participant->services as $service) {
+                if (! $service->requires_consent) {
+                    continue;
+                }
+
+                $signed = ConsentForm::where('appointment_id', $appointment->id)
+                    ->where('appointment_participant_id', $participant->id)
+                    ->where('service_id', $service->id)
+                    ->exists();
+
+                if (! $signed) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 }

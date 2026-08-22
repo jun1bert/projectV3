@@ -16,7 +16,7 @@
                 <label class="text-xs font-semibold text-[var(--muted)]">Date of Birth<input id="storeConsentDob" type="date" max="{{ now()->subDay()->toDateString() }}" class="theme-field mt-1.5 px-3 py-2.5"></label>
                 <label class="text-xs font-semibold text-[var(--muted)]">Contact Number<input id="storeConsentContact" type="tel" class="theme-field mt-1.5 px-3 py-2.5" required></label>
                 <label class="text-xs font-semibold text-[var(--muted)]">Email Address <span class="font-normal">(optional)</span><input id="storeConsentEmail" type="email" class="theme-field mt-1.5 px-3 py-2.5"></label>
-                <label class="text-xs font-semibold text-[var(--muted)] sm:col-span-2">Emergency Contact<input id="storeConsentEmergency" class="theme-field mt-1.5 px-3 py-2.5" placeholder="Name and contact number" required></label>
+                <label class="text-xs font-semibold text-[var(--muted)] sm:col-span-2">Emergency Contact <span class="font-normal">(optional)</span><input id="storeConsentEmergency" class="theme-field mt-1.5 px-3 py-2.5" placeholder="Name and contact number"></label>
             </div>
         </section>
 

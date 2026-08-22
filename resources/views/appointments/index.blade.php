@@ -338,13 +338,18 @@
                             <button type="button" class="package-session-btn rounded-xl bg-violet-50 px-3 py-2 text-xs font-semibold text-violet-700 ring-1 ring-violet-200" data-id="{{ $appointment->id }}">Package plan</button>
                             @endif
 
-                            @if($canProcessPayment && $appointment->status === 'completed' && ($appointment->payment_status ?? null) !== 'paid')
+                            @php
+                                $walkInReadyForPayment = ($appointment->booking_type ?? null) === 'walk-in'
+                                    && ($appointmentRecords[$appointment->id]['has_consent'] ?? true)
+                                    && in_array($appointment->status, ['confirmed', 'in_progress'], true);
+                            @endphp
+                            @if($canProcessPayment && ($appointment->status === 'completed' || $walkInReadyForPayment) && ($appointment->payment_status ?? null) !== 'paid')
                             <button type="button"
                                     class="pay-btn theme-button rounded-xl px-3 py-2 text-xs font-semibold transition"
                                     data-id="{{ $appointment->id }}">
                                 Payment
                             </button>
-                            @elseif($canProcessPayment && $appointment->status === 'completed' && ($appointment->payment_status ?? null) === 'paid' && $appointment->billing_invoice)
+                            @elseif($canProcessPayment && ($appointment->status === 'completed' || $walkInReadyForPayment) && ($appointment->payment_status ?? null) === 'paid' && $appointment->billing_invoice)
                             <a href="{{ route('invoices.receipt', $appointment->billing_invoice->id) }}"
                                target="_blank"
                                rel="noopener"
@@ -414,11 +419,11 @@
                     <span>Service</span>
                     <span class="text-right font-medium text-[var(--ink)]">
                         {{ $appointment->service_names }}
-                        @if($appointment->services->contains('requires_consent', true))
                         @php
                             $mobileConsentRequirements = collect($appointmentRecords[$appointment->id]['consent_requirements'] ?? []);
                             $mobileSignedConsentCount = $mobileConsentRequirements->where('signed', true)->count();
                         @endphp
+                        @if($appointment->services->contains('requires_consent', true))
                         <span class="mt-1 block text-xs font-semibold {{ ($appointmentRecords[$appointment->id]['has_consent'] ?? false) ? 'text-emerald-700' : 'text-amber-700' }}">
                             {{ ($appointmentRecords[$appointment->id]['has_consent'] ?? false) ? 'All consent signed' : $mobileSignedConsentCount.' of '.$mobileConsentRequirements->count().' consent signed' }}
                         </span>
@@ -467,13 +472,18 @@
                 <button type="button" class="package-session-btn rounded-xl bg-violet-50 px-3 py-2.5 text-xs font-semibold text-violet-700 ring-1 ring-violet-200" data-id="{{ $appointment->id }}">Package plan</button>
                 @endif
 
-                @if($canProcessPayment && $appointment->status === 'completed' && ($appointment->payment_status ?? null) !== 'paid')
+                @php
+                    $mobileWalkInReadyForPayment = ($appointment->booking_type ?? null) === 'walk-in'
+                        && ($appointmentRecords[$appointment->id]['has_consent'] ?? true)
+                        && in_array($appointment->status, ['confirmed', 'in_progress'], true);
+                @endphp
+                @if($canProcessPayment && ($appointment->status === 'completed' || $mobileWalkInReadyForPayment) && ($appointment->payment_status ?? null) !== 'paid')
                 <button type="button"
                         class="pay-btn theme-button rounded-xl px-3 py-2.5 text-xs font-semibold transition"
                         data-id="{{ $appointment->id }}">
                     Payment
                 </button>
-                @elseif($canProcessPayment && $appointment->status === 'completed' && ($appointment->payment_status ?? null) === 'paid' && $appointment->billing_invoice)
+                @elseif($canProcessPayment && ($appointment->status === 'completed' || $mobileWalkInReadyForPayment) && ($appointment->payment_status ?? null) === 'paid' && $appointment->billing_invoice)
                 <a href="{{ route('invoices.receipt', $appointment->billing_invoice->id) }}"
                    target="_blank"
                    rel="noopener"
@@ -1985,7 +1995,6 @@ document.getElementById('storeConsentForm')?.addEventListener('submit', async ev
         if (!choice) { document.getElementById('storeConsentHint').textContent = 'Please answer every medical and skin history question.'; return; }
         intakeDetails[key] = choice.value === '1';
     }
-    if (!intakeDetails.emergency_contact) { document.getElementById('storeConsentHint').textContent = 'Date of birth and emergency contact are required.'; return; }
     } else if (requirement.form_key === 'glutathione-treatment-consent') {
         const form = document.querySelector('[data-consent-form="glutathione-treatment-consent"]');
         const data = new FormData(document.getElementById('storeConsentForm'));
@@ -2019,7 +2028,7 @@ document.getElementById('storeConsentForm')?.addEventListener('submit', async ev
         const data = new FormData(document.getElementById('storeConsentForm'));
         clientInformation = { full_name: document.getElementById('laserClientName').value.trim(), contact_number: document.getElementById('laserContact').value.trim(), email: data.get('laser_email') || null };
         intakeDetails = { age: data.get('laser_age'), date_of_birth: data.get('laser_birthdate'), address: data.get('laser_address'), emergency_contact: data.get('laser_emergency_contact'), treatment_types: data.getAll('laser_treatment_types[]'), treatment_other: data.get('laser_treatment_other') || '', health_conditions: data.getAll('laser_health_conditions[]'), health_other: data.get('laser_health_other') || '', acknowledged: document.getElementById('laserAcknowledged').checked, therapist_signature: document.getElementById('laserTherapistSignature').value.trim(), signed_date: new Date().toISOString().slice(0,10) };
-        if (!clientInformation.full_name || !clientInformation.contact_number || !intakeDetails.age || !intakeDetails.address || !intakeDetails.emergency_contact || !intakeDetails.acknowledged || !intakeDetails.therapist_signature || (!intakeDetails.treatment_types.length && !intakeDetails.treatment_other)) { document.getElementById('storeConsentHint').textContent = 'Please complete all required laser consent fields and select a treatment type.'; return; }
+        if (!clientInformation.full_name || !clientInformation.contact_number || !intakeDetails.age || !intakeDetails.acknowledged || !intakeDetails.therapist_signature || (!intakeDetails.treatment_types.length && !intakeDetails.treatment_other)) { document.getElementById('storeConsentHint').textContent = 'Please complete all required laser consent fields and select a treatment type.'; return; }
     } else if (requirement.form_key === 'lash-lift-brow-lamination-consent') {
         clientInformation = { full_name: document.getElementById('lashLiftClientName').value.trim(), contact_number: appointmentRecords[id]?.contact_number || '', email: appointmentRecords[id]?.email || null };
         intakeDetails = { acknowledged: document.getElementById('lashLiftAcknowledged').checked, staff_signature: document.getElementById('lashLiftStaffSignature').value.trim(), signed_date: new Date().toISOString().slice(0,10) };
@@ -2028,7 +2037,7 @@ document.getElementById('storeConsentForm')?.addEventListener('submit', async ev
         const data = new FormData(document.getElementById('storeConsentForm'));
         clientInformation = { full_name: document.getElementById('massageClientName').value.trim(), contact_number: document.getElementById('massageContact').value.trim(), email: data.get('massage_email') || null };
         intakeDetails = { age:data.get('massage_age'), date_of_birth:data.get('massage_birthdate'), address:data.get('massage_address'), emergency_contact:data.get('massage_emergency_name'), emergency_relationship:data.get('massage_emergency_relationship'), emergency_contact_number:data.get('massage_emergency_number'), health_conditions:data.getAll('massage_health_conditions[]'), health_other:data.get('massage_health_other')||'', optional_consents:data.getAll('massage_optional_consents[]'), acknowledged:document.getElementById('massageAcknowledged').checked, therapist_signature:document.getElementById('massageTherapistSignature').value.trim(), signed_date:new Date().toISOString().slice(0,10) };
-        if (!clientInformation.full_name || !clientInformation.contact_number || !intakeDetails.age || !intakeDetails.address || !intakeDetails.emergency_contact || !intakeDetails.emergency_relationship || !intakeDetails.emergency_contact_number || !intakeDetails.acknowledged || !intakeDetails.therapist_signature) { document.getElementById('storeConsentHint').textContent='Please complete all required massage waiver fields.'; return; }
+        if (!clientInformation.full_name || !clientInformation.contact_number || !intakeDetails.age || !intakeDetails.acknowledged || !intakeDetails.therapist_signature) { document.getElementById('storeConsentHint').textContent='Please complete all required massage waiver fields.'; return; }
     } else if (requirement.form_key === 'nail-services-consent') {
         clientInformation = { full_name:document.getElementById('nailClientName').value.trim(), contact_number:appointmentRecords[id]?.contact_number || '', email:appointmentRecords[id]?.email || null };
         intakeDetails = { acknowledged:document.getElementById('nailAcknowledged').checked, staff_signature:document.getElementById('nailStaffSignature').value.trim(), signed_date:new Date().toISOString().slice(0,10) };
@@ -2037,7 +2046,7 @@ document.getElementById('storeConsentForm')?.addEventListener('submit', async ev
         const data = new FormData(document.getElementById('storeConsentForm'));
         clientInformation={full_name:document.getElementById('saunaClientName').value.trim(),contact_number:document.getElementById('saunaContact').value.trim(),email:data.get('sauna_email')||null};
         intakeDetails={age:data.get('sauna_age'),address:data.get('sauna_address'),emergency_contact:data.get('sauna_emergency_name'),emergency_contact_number:data.get('sauna_emergency_number'),health_conditions:data.getAll('sauna_health_conditions[]'),health_other:data.get('sauna_health_other')||'',session_minutes:data.get('sauna_session_minutes'),acknowledged:document.getElementById('saunaAcknowledged').checked,staff_signature:document.getElementById('saunaStaffSignature').value.trim(),signed_date:new Date().toISOString().slice(0,10)};
-        if(!clientInformation.full_name||!clientInformation.contact_number||!intakeDetails.age||!intakeDetails.address||!intakeDetails.emergency_contact||!intakeDetails.emergency_contact_number||!intakeDetails.session_minutes||!intakeDetails.acknowledged||!intakeDetails.staff_signature){document.getElementById('storeConsentHint').textContent='Please complete all required sauna waiver fields.';return;}
+        if(!clientInformation.full_name||!clientInformation.contact_number||!intakeDetails.age||!intakeDetails.session_minutes||!intakeDetails.acknowledged||!intakeDetails.staff_signature){document.getElementById('storeConsentHint').textContent='Please complete all required sauna waiver fields.';return;}
     } else if (requirement.form_key === 'waxing-consent') {
         clientInformation={full_name:document.getElementById('waxingClientName').value.trim(),contact_number:appointmentRecords[id]?.contact_number||'',email:appointmentRecords[id]?.email||null};
         intakeDetails={acknowledged:document.getElementById('waxingAcknowledged').checked,staff_signature:document.getElementById('waxingStaffSignature').value.trim(),signed_date:new Date().toISOString().slice(0,10)};
@@ -2441,9 +2450,15 @@ function renderServiceAssignmentEditor(appointment) {
                 const consentReady = !consentRequirement || consentRequirement.signed;
                 const hasAssignedStaff = (service.staff_ids || []).length > 0 || (service.staff_names || []).length > 0;
                 const canUpdateDelivery = ['confirmed', 'in_progress', 'completed'].includes(appointment.status) && service.line_id && !terminalService;
+                const isWalkIn = appointment.booking_type === 'walk-in';
                 const canStartOrComplete = canUpdateDelivery && hasAssignedStaff && consentReady;
                 const statusLabel = serviceStatus === 'scheduled' && service.scheduled_date ? 'Rescheduled' : (serviceStatus === 'scheduled' ? 'Not started' : serviceStatus.replace('_', ' '));
-                const currentStatusOption = serviceStatus === 'scheduled' ? 'Current: Not started' : `Current: ${statusLabel}`;
+                const currentStatusOption = isWalkIn
+                    ? 'Ready for payment'
+                    : (serviceStatus === 'scheduled' ? 'Current: Not started' : `Current: ${statusLabel}`);
+                const deliveryOptions = isWalkIn
+                    ? `${serviceStatus !== 'completed' && serviceStatus !== 'rescheduled' ? '<option value="reschedule">Reschedule</option>' : ''}${canRemoveService ? '<option value="remove">Remove this service</option>' : ''}`
+                    : `${['scheduled', 'not_completed'].includes(serviceStatus) && canStartOrComplete ? '<option value="in_progress">Start service</option>' : ''}${serviceStatus !== 'completed' && serviceStatus !== 'rescheduled' && canStartOrComplete ? '<option value="completed">Mark completed</option>' : ''}${serviceStatus !== 'completed' && serviceStatus !== 'rescheduled' ? '<option value="reschedule">Reschedule</option>' : ''}${canRemoveService ? '<option value="remove">Remove this service</option>' : ''}`;
                 const scheduleLabel = serviceStatus === 'rescheduled'
                     ? `Moved to appointment #${service.rescheduled_to_appointment_id || '—'} · ${service.scheduled_date || ''} ${service.scheduled_time || ''}`
                     : (service.scheduled_date ? ` · ${service.scheduled_date} ${service.scheduled_time || ''}` : '');
@@ -2456,10 +2471,10 @@ function renderServiceAssignmentEditor(appointment) {
                         </select>
                         ${canEditAssignments ? `<span class="assignment-save-state mt-1 block text-[10px] font-semibold text-[var(--muted)]" data-appointment="${appointment.id}" data-participant="${participant.id || ''}" data-service="${service.id}">${stagedService ? 'Adding service...' : 'Changes save automatically'}</span>` : ''}
                       </div>
-                      <div><label class="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]">Service result</label>
+                      <div><label class="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-[var(--muted)]">${isWalkIn ? 'Walk-in action' : 'Service result'}</label>
                         <div class="grid grid-cols-[1fr_auto] gap-2">
                             <select class="theme-field service-status-select px-3 py-2 text-xs" data-original-status="${escapeHtml(serviceStatus)}" ${canUpdateDelivery || canRemoveService ? '' : 'disabled'}>
-                                <option value="no_change" selected>${escapeHtml(currentStatusOption)}</option>${['scheduled', 'not_completed'].includes(serviceStatus) && canStartOrComplete ? '<option value="in_progress">Start service</option>' : ''}${serviceStatus !== 'completed' && serviceStatus !== 'rescheduled' && canStartOrComplete ? '<option value="completed">Mark completed</option>' : ''}${serviceStatus !== 'completed' && serviceStatus !== 'rescheduled' ? '<option value="reschedule">Reschedule</option>' : ''}${canRemoveService ? '<option value="remove">Remove this service</option>' : ''}
+                                <option value="no_change" selected>${escapeHtml(currentStatusOption)}</option>${deliveryOptions}
                             </select>
                             <button type="button" class="theme-button save-service-status hidden rounded-lg px-3 py-2 text-xs font-semibold" data-appointment="${appointment.id}" data-participant="${participant.id}" data-service="${service.id}" ${canUpdateDelivery || canRemoveService ? '' : 'disabled'}>Reschedule</button>
                         </div></div>
@@ -2608,6 +2623,7 @@ function updateGuidedWorkflow(appointment) {
     const unsigned = requirements.filter(requirement => !requirement.signed);
     const readyForConsent = unsigned.filter(requirement => requirement.staff_name);
     const consentComplete = unsigned.length === 0;
+    const isWalkIn = appointment.booking_type === 'walk-in';
     const readyServices = services.filter(service => {
         const status = service.status || 'scheduled';
         if (!['scheduled', 'in_progress', 'not_completed'].includes(status)) return false;
@@ -2635,8 +2651,10 @@ function updateGuidedWorkflow(appointment) {
     if (consentStatus) consentStatus.textContent = requirements.length === 0 ? 'Not required' : (consentComplete ? 'Completed' : (readyForConsent.length ? `${readyForConsent.length} form${readyForConsent.length === 1 ? '' : 's'} ready` : 'Assign staff to consent service'));
     viewConsent?.classList.toggle('hidden', !(consentRecords[appointment.id] || []).length);
     document.getElementById('workflowAssignStep')?.classList.toggle('ring-2', allAssigned);
-    service?.classList.toggle('opacity-50', readyServices.length === 0);
-    if (service) service.querySelector('p').textContent = readyServices.length ? `${readyServices.length} ready to start` : 'Assign staff / consent per service';
+    service?.classList.toggle('opacity-50', isWalkIn || readyServices.length === 0);
+    if (service) service.querySelector('p').textContent = isWalkIn
+        ? (consentComplete ? 'Waiting for payment' : 'Complete consent before payment')
+        : (readyServices.length ? `${readyServices.length} ready to start` : 'Assign staff / consent per service');
 }
 
 document.getElementById('workflowAssignAction')?.addEventListener('click', () => {
