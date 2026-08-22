@@ -87,7 +87,7 @@ it('prevents reception and staff from modifying the service catalog', function (
     }
 });
 
-it('updates existing seeded services including multi session counts and new injectables', function () {
+it('updates existing seeded services from the backup catalog and deactivates removed services', function () {
     Service::create([
         'category' => 'Pico Diode Laser Hair Removal',
         'name' => 'Pico Diode Laser - Upper Lip - 5 Sessions',
@@ -96,20 +96,31 @@ it('updates existing seeded services including multi session counts and new inje
         'session_count' => 1,
         'is_active' => false,
     ]);
+    Service::create([
+        'category' => 'Legacy',
+        'name' => 'Removed Legacy Service',
+        'price' => 0,
+        'duration' => null,
+        'session_count' => 1,
+        'is_active' => true,
+    ]);
 
     $this->seed(ServiceSeeder::class);
 
     $package = Service::where('name', 'Pico Diode Laser - Upper Lip - 5 Sessions')->firstOrFail();
-    $acne = Service::where('name', 'Acne, Scar & Keloid Management Treatment - Per mL')->firstOrFail();
-    $booster = Service::where('name', 'PDRN Exosomes')->firstOrFail();
+    $botox = Service::where('name', 'Botox')->firstOrFail();
+    $sclerotherapy = Service::where('name', 'Sclerotherapy - Per mL')->firstOrFail();
+    $removedService = Service::where('name', 'Removed Legacy Service')->firstOrFail();
 
     expect($package->session_count)->toBe(5)
         ->and((float) $package->price)->toBe(3500.0)
         ->and($package->is_active)->toBeTrue()
-        ->and((float) $acne->price)->toBe(250.0)
-        ->and($acne->requires_consent)->toBeTrue()
-        ->and((float) $booster->price)->toBe(0.0)
-        ->and($booster->requires_consent)->toBeTrue();
+        ->and((float) $botox->price)->toBe(180.0)
+        ->and($botox->category)->toBe('Aesthetic Services')
+        ->and($botox->requires_consent)->toBeTrue()
+        ->and((float) $sclerotherapy->price)->toBe(2000.0)
+        ->and($sclerotherapy->requires_consent)->toBeTrue()
+        ->and($removedService->is_active)->toBeFalse();
 });
 
 it('covers gallery upload visibility public rendering and deletion', function () {
