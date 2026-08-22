@@ -361,7 +361,7 @@ class AppointmentController extends Controller
                     ])->values(),
                 ] : null,
                 'requires_consent' => $appointment->services->contains('requires_consent', true),
-                'has_consent' => $requirements->isNotEmpty() && $requirements->every(fn ($requirement) => $requirement['signed']),
+                'has_consent' => $requirements->isEmpty() || $requirements->every(fn ($requirement) => $requirement['signed']),
                 'consent_requirements' => $requirements->values(),
             ],
         ];
