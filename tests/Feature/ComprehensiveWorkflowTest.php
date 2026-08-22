@@ -36,7 +36,7 @@ function comprehensiveAppointment(Service $service, string $status = 'confirmed'
 
 it('renders every configured consent form and keeps its registry complete', function () {
     $forms = config('consent-forms');
-    expect($forms)->toHaveCount(9);
+    expect($forms)->toHaveCount(23);
 
     foreach ($forms as $key => $form) {
         expect($form)->toHaveKeys(['name', 'view', 'terms'])
@@ -60,13 +60,27 @@ it('assigns every consent template to its matching service category', function (
 
     $services = collect([
         'facial-treatment' => comprehensiveService(['name' => 'Hydrating Facial']),
+        'acne-scar-keloid-consent' => comprehensiveService(['name' => 'Acne Scar Treatment']),
+        'body-bleaching-consent' => comprehensiveService(['name' => 'Body Bleaching']),
+        'body-scrub-consent' => comprehensiveService(['name' => 'Body Scrub']),
+        'botox-consent' => comprehensiveService(['name' => 'Botox']),
+        'body-facial-aftercare' => comprehensiveService(['name' => 'Facial Aftercare']),
         'glutathione-treatment-consent' => comprehensiveService(['name' => 'Glutathione Treatment']),
+        'head-scalp-spa-consent' => comprehensiveService(['name' => 'Head and Scalp Spa']),
+        'fat-dissolving-consent' => comprehensiveService(['name' => 'Kabelline Lemon Bottle']),
         'lash-extensions-consent' => comprehensiveService(['name' => 'Lash Extension']),
         'laser-treatment-consent' => comprehensiveService(['name' => 'Laser Hair Removal']),
         'lash-lift-brow-lamination-consent' => comprehensiveService(['name' => 'Brow Lamination']),
         'massage-waiver-health-declaration' => comprehensiveService(['name' => 'Swedish Massage']),
         'nail-services-consent' => comprehensiveService(['name' => 'Classic Manicure']),
         'sauna-consent-waiver' => comprehensiveService(['name' => 'Infrared Sauna']),
+        'eyebrow-shaving-consent' => comprehensiveService(['name' => 'Eyebrow Shaving']),
+        'eyebrow-threading-consent' => comprehensiveService(['name' => 'Eyebrow Threading']),
+        'sclerotherapy-consent' => comprehensiveService(['name' => 'Sclerotherapy']),
+        'skin-booster-consent' => comprehensiveService(['name' => 'Skin Booster']),
+        'stretchmark-reduction-consent' => comprehensiveService(['name' => 'Stretchmark Reduction']),
+        'warts-removal-consent' => comprehensiveService(['name' => 'Warts Removal']),
+        'tca-chemical-peel-consent' => comprehensiveService(['name' => 'Chemical Peel']),
         'waxing-consent' => comprehensiveService(['name' => 'Leg Waxing']),
     ]);
 

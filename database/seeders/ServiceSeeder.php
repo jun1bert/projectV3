@@ -9,6 +9,8 @@ class ServiceSeeder extends Seeder
 {
     public function run(): void
     {
+        $this->moveExistingServiceCategories();
+
         $services = [
             ['category' => 'Nail Services', 'name' => 'Classic Manicure', 'price' => 150],
             ['category' => 'Nail Services', 'name' => 'Classic Pedicure', 'price' => 170],
@@ -30,7 +32,7 @@ class ServiceSeeder extends Seeder
             ['category' => 'Aesthetic Services', 'name' => 'Lemon Bottle Per Vial', 'price' => 5000],
             ['category' => 'Aesthetic Services', 'name' => 'Kabelline Per Vial', 'price' => 2500],
 
-            ['category' => 'Weight Loss Program', 'name' => 'Weight Loss Program', 'price' => 0],
+            ['category' => 'Aesthetic Services', 'name' => 'Weight Loss Program', 'price' => 0],
 
             ['category' => 'Skin Booster', 'name' => 'Mesoheal', 'price' => 0],
             ['category' => 'Skin Booster', 'name' => 'Rejuran I', 'price' => 0],
@@ -213,13 +215,13 @@ class ServiceSeeder extends Seeder
             ['category' => 'Massage Services', 'name' => 'Martinis Signature Massage - 1.5 Hours', 'price' => 1300],
             ['category' => 'Massage Services', 'name' => 'Martinis Signature Massage - 2 Hours', 'price' => 1500],
 
-            ['category' => 'Express Relief', 'name' => 'Back Massage', 'price' => 400],
-            ['category' => 'Express Relief', 'name' => 'Hands & Arm Relief', 'price' => 350],
-            ['category' => 'Express Relief', 'name' => 'Arms & Hand', 'price' => 350],
-            ['category' => 'Express Relief', 'name' => 'Feet & Legs', 'price' => 350],
-            ['category' => 'Express Relief', 'name' => 'Head Massage', 'price' => 300],
-            ['category' => 'Express Relief', 'name' => 'Foot Massage', 'price' => 300],
-            ['category' => 'Express Relief', 'name' => 'Foot Reflex (Dagdagay)', 'price' => 450],
+            ['category' => 'Massage Services', 'name' => 'Back Massage', 'price' => 400],
+            ['category' => 'Massage Services', 'name' => 'Hands & Arm Relief', 'price' => 350],
+            ['category' => 'Massage Services', 'name' => 'Arms & Hand', 'price' => 350],
+            ['category' => 'Massage Services', 'name' => 'Feet & Legs', 'price' => 350],
+            ['category' => 'Massage Services', 'name' => 'Head Massage', 'price' => 300],
+            ['category' => 'Massage Services', 'name' => 'Foot Massage', 'price' => 300],
+            ['category' => 'Massage Services', 'name' => 'Foot Reflex (Dagdagay)', 'price' => 450],
 
             ['category' => 'Beauty Drip', 'name' => 'Relumins IV Push - Single Session', 'price' => 1500],
             ['category' => 'Beauty Drip', 'name' => 'Relumins IV Push - 5 Sessions', 'price' => 6900],
@@ -288,6 +290,18 @@ class ServiceSeeder extends Seeder
         return $price == 0 ? 'Final price depends on the selected design, treatment plan, or add-ons.' : null;
     }
 
+    private function moveExistingServiceCategories(): void
+    {
+        Service::withTrashed()
+            ->where('category', 'Express Relief')
+            ->update(['category' => 'Massage Services']);
+
+        Service::withTrashed()
+            ->where('category', 'Weight Loss Program')
+            ->where('name', 'Weight Loss Program')
+            ->update(['category' => 'Aesthetic Services']);
+    }
+
     private function durationFromName(string $name): ?int
     {
         if (in_array($name, ['Back Massage', 'Hands & Arm Relief', 'Arms & Hand', 'Feet & Legs', 'Head Massage', 'Foot Massage', 'Foot Reflex (Dagdagay)'], true)) {
@@ -307,7 +321,7 @@ class ServiceSeeder extends Seeder
 
     private function requiresConsent(string $category, string $name): bool
     {
-        if (in_array($category, ['Beauty Drip', 'Body Contouring', 'Body Bleaching', 'Pico Diode Laser Hair Removal', 'Hyperpigmentation and Whitening', 'Skin Rejuvenation and Tightening', 'TCA Chemical Peel', 'Weight Loss Program'], true)) {
+        if (in_array($category, ['Beauty Drip', 'Body Contouring', 'Body Bleaching', 'Pico Diode Laser Hair Removal', 'Hyperpigmentation and Whitening', 'Skin Rejuvenation and Tightening', 'TCA Chemical Peel'], true)) {
             return true;
         }
 
@@ -318,6 +332,7 @@ class ServiceSeeder extends Seeder
             'Sclerotherapy - Per mL',
             'Stretchmarks Reduction Treatment - Per 2.5 mL',
             'Acne, Scar & Keloid Management Treatment - Per mL',
+            'Weight Loss Program',
             'Mesoheal',
             'Rejuran I',
             'Rejuran S',

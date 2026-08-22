@@ -18,6 +18,14 @@ class ServiceController extends Controller
         return view('services.index', compact('services', 'categories', 'consentTemplates'));
     }
 
+    public function previewConsentForm(string $key)
+    {
+        $form = config("consent-forms.{$key}");
+        abort_unless($form && view()->exists($form['view']), 404);
+
+        return view('services.consent-preview', compact('key', 'form'));
+    }
+
     public function store(Request $request)
     {
         $this->authorizeAdmin();

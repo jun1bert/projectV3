@@ -168,6 +168,9 @@ Route::middleware(['auth', 'role:admin,management'])->group(function () {
     Route::get('/services', [ServiceController::class, 'index'])
         ->name('services.index');
 
+    Route::get('/consent-forms/{key}/preview', [ServiceController::class, 'previewConsentForm'])
+        ->name('consent-forms.preview');
+
     Route::post('/services', [ServiceController::class, 'store'])
         ->name('services.store');
 

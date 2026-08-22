@@ -52,6 +52,24 @@
     </button>
 </div>
 
+<details class="theme-card mb-6 overflow-hidden rounded-2xl">
+    <summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 marker:hidden">
+        <div>
+            <h3 class="font-semibold text-[var(--ink)]">Consent form previews</h3>
+            <p class="mt-1 text-xs text-[var(--muted)]">Open any registered form exactly as the client will review it.</p>
+        </div>
+        <span class="rounded-full bg-[rgba(164,141,120,.14)] px-3 py-1 text-xs font-semibold text-[var(--desert-rock)]">{{ count(config('consent-forms')) }} forms</span>
+    </summary>
+    <div class="grid gap-2 border-t border-[rgba(164,141,120,.16)] p-4 sm:grid-cols-2 xl:grid-cols-3">
+        @foreach(config('consent-forms') as $formKey => $consentForm)
+            <a href="{{ route('consent-forms.preview', $formKey) }}" target="_blank" rel="noopener" class="rounded-xl border border-[rgba(164,141,120,.18)] bg-white/70 p-3 text-sm font-semibold text-[var(--ink)] transition hover:bg-[rgba(230,218,200,.32)]">
+                {{ $consentForm['name'] }}
+                <span class="mt-1 block text-[11px] font-medium text-[var(--muted)]">{{ $formKey }}</span>
+            </a>
+        @endforeach
+    </div>
+</details>
+
 @if(false)
 <details class="theme-card mb-6 overflow-hidden rounded-2xl">
     <summary class="flex cursor-pointer list-none items-center justify-between px-5 py-4">

@@ -907,16 +907,9 @@
                 <div id="storeConsentSection" class="rounded-2xl border border-[rgba(164,141,120,.22)] bg-[rgba(250,249,246,.8)] p-4">
                     <div id="storeConsentProgress" class="mb-4 rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800"></div>
                     <div id="storeConsentChoice"><div class="flex items-center gap-2"><span class="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--desert-rock)] text-[10px] font-bold text-white">1</span><label class="text-xs font-semibold text-[var(--ink)]">Choose the client and consent form</label></div><select id="storeConsentRequirement" class="theme-field mt-2 px-3 py-2.5"></select></div>
-                    <x-consent-forms.facial-treatment />
-                    <x-consent-forms.glutathione-treatment-consent />
-                    <x-consent-forms.lash-extensions-consent />
-                    <x-consent-forms.laser-treatment-consent />
-                    <x-consent-forms.lash-lift-brow-lamination-consent />
-                    <x-consent-forms.massage-waiver-health-declaration />
-                    <x-consent-forms.nail-services-consent />
-                    <x-consent-forms.sauna-consent-waiver />
-                    <x-consent-forms.tca-chemical-peel-consent />
-                    <x-consent-forms.waxing-consent />
+                    @foreach(config('consent-forms') as $consentForm)
+                        @include($consentForm['view'])
+                    @endforeach
                     <div class="mt-4"><p class="text-xs font-semibold text-[var(--ink)]">Consent &amp; acknowledgement</p><div class="mt-2 rounded-xl bg-white p-3"><p id="storeConsentServices" class="text-xs font-semibold text-[var(--desert-rock)]"></p><p id="storeConsentTerms" class="mt-2 max-h-48 overflow-y-auto whitespace-pre-line text-sm leading-relaxed text-[var(--ink)]"></p></div></div>
                     <label class="mt-3 flex items-start gap-2 rounded-xl border border-[rgba(164,141,120,.18)] bg-white/70 p-3 text-xs font-medium text-[var(--ink)]"><input id="storeConsentAccepted" type="checkbox" class="mt-0.5 h-4 w-4 accent-[var(--desert-rock)]"> <span>The client confirms that they have read, understood, and accepted these terms.</span></label>
                     <div class="mt-4 flex items-center gap-2"><span class="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--desert-rock)] text-[10px] font-bold text-white">3</span><p class="text-xs font-semibold text-[var(--ink)]">Ask the client to sign below</p></div>
@@ -1931,6 +1924,15 @@ function updateStoreConsentRequirement() {
     document.getElementById('tcaClientName').value = requirement.participant_name || appointment?.full_name || '';
     document.getElementById('tcaContact').value = appointment?.contact_number || '';
     document.getElementById('waxingClientName').value = requirement.participant_name || appointment?.full_name || '';
+    const genericForm = document.querySelector(`[data-consent-form="${requirement.form_key}"][data-generic-consent-form="1"]`);
+    if (genericForm) {
+        genericForm.querySelector('[data-generic-client-name]').value = requirement.participant_name || appointment?.full_name || '';
+        genericForm.querySelector('[data-generic-contact-number]').value = appointment?.contact_number || '';
+        const staffField = genericForm.querySelector('[data-generic-staff-signature]');
+        staffField.value = requirement.staff_name || '';
+        staffField.readOnly = Boolean(requirement.staff_name);
+        staffField.placeholder = requirement.staff_name ? '' : 'Enter staff name';
+    }
     ['lashStaffSignature','lashLiftStaffSignature','laserTherapistSignature','massageTherapistSignature','nailStaffSignature','saunaStaffSignature','tcaStaffSignature','waxingStaffSignature'].forEach(fieldId => {
         const field = document.getElementById(fieldId);
         if (field) {
@@ -2059,6 +2061,26 @@ document.getElementById('storeConsentForm')?.addEventListener('submit', async ev
         clientInformation={full_name:document.getElementById('waxingClientName').value.trim(),contact_number:appointmentRecords[id]?.contact_number||'',email:appointmentRecords[id]?.email||null};
         intakeDetails={acknowledged:document.getElementById('waxingAcknowledged').checked,staff_signature:document.getElementById('waxingStaffSignature').value.trim(),signed_date:new Date().toISOString().slice(0,10)};
         if(!clientInformation.full_name||!intakeDetails.acknowledged||!intakeDetails.staff_signature){document.getElementById('storeConsentHint').textContent='Client acknowledgement and staff signature are required.';return;}
+    } else {
+        const form = document.querySelector(`[data-consent-form="${requirement.form_key}"][data-generic-consent-form="1"]`);
+        if (!form) { document.getElementById('storeConsentHint').textContent = 'This consent form is not available.'; return; }
+        clientInformation = {
+            full_name: form.querySelector('[data-generic-client-name]').value.trim(),
+            contact_number: form.querySelector('[data-generic-contact-number]').value.trim(),
+            email: appointmentRecords[id]?.email || null,
+        };
+        intakeDetails = {
+            date_of_birth: form.querySelector('[data-generic-birthdate]').value || null,
+            emergency_contact_number: form.querySelector('[data-generic-emergency-number]').value.trim() || null,
+            details: form.querySelector('[data-generic-notes]').value.trim() || '',
+            acknowledged: form.querySelector('[data-generic-acknowledged]').checked,
+            staff_signature: form.querySelector('[data-generic-staff-signature]').value.trim(),
+            signed_date: new Date().toISOString().slice(0,10),
+        };
+        if (!clientInformation.full_name || !clientInformation.contact_number || !intakeDetails.acknowledged || !intakeDetails.staff_signature) {
+            document.getElementById('storeConsentHint').textContent = 'Full name, contact number, acknowledgement, and staff signature are required.';
+            return;
+        }
     }
     const response = await fetch(`/appointments/${id}/consent`, { method: 'POST', headers: { 'X-CSRF-TOKEN': csrfToken, 'Accept': 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify({ consent_accepted: true, consent_signature: signature, participant_id: requirement.participant_id, service_id: requirement.service_id, consent_template_id: requirement.template_id, client_information: clientInformation, intake_details: intakeDetails }) });
     const data = await response.json();
