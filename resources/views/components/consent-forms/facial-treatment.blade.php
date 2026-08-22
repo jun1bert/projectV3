@@ -13,7 +13,7 @@
             <p class="mt-2 text-xs text-[var(--muted)]">Saved details are filled automatically. Please complete or correct any missing information.</p>
             <div class="mt-4 grid gap-4 sm:grid-cols-2">
                 <label class="text-xs font-semibold text-[var(--muted)]">Full Name<input id="storeConsentFullName" class="theme-field mt-1.5 px-3 py-2.5" required></label>
-                <label class="text-xs font-semibold text-[var(--muted)]">Date of Birth<input id="storeConsentDob" type="date" max="{{ now()->subDay()->toDateString() }}" class="theme-field mt-1.5 px-3 py-2.5" required></label>
+                <label class="text-xs font-semibold text-[var(--muted)]">Date of Birth<input id="storeConsentDob" type="date" max="{{ now()->subDay()->toDateString() }}" class="theme-field mt-1.5 px-3 py-2.5"></label>
                 <label class="text-xs font-semibold text-[var(--muted)]">Contact Number<input id="storeConsentContact" type="tel" class="theme-field mt-1.5 px-3 py-2.5" required></label>
                 <label class="text-xs font-semibold text-[var(--muted)]">Email Address <span class="font-normal">(optional)</span><input id="storeConsentEmail" type="email" class="theme-field mt-1.5 px-3 py-2.5"></label>
                 <label class="text-xs font-semibold text-[var(--muted)] sm:col-span-2">Emergency Contact<input id="storeConsentEmergency" class="theme-field mt-1.5 px-3 py-2.5" placeholder="Name and contact number" required></label>

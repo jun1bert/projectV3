@@ -14,7 +14,7 @@
 
         <div>
             <label class="block font-semibold">Date of Birth:</label>
-            <input id="glutathioneDob" type="date" name="date_of_birth" class="theme-field mt-1 px-3 py-2" required>
+            <input id="glutathioneDob" type="date" name="date_of_birth" class="theme-field mt-1 px-3 py-2">
         </div>
 
         <div>

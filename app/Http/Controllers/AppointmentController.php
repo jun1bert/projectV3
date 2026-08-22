@@ -1169,7 +1169,7 @@ class AppointmentController extends Controller
             'service_package_id' => 'nullable|integer|exists:service_packages,id',
             'service_ids' => 'required|array|min:1',
             'service_ids.*' => 'integer|distinct|exists:services,id',
-            'date' => 'required|date|after_or_equal:today',
+            'date' => 'required|date',
             'time' => ['required', 'date_format:H:i', Rule::in($this->appointmentTimeSlots())],
             'assigned_staff_ids' => 'nullable|array',
             'assigned_staff_ids.*' => 'integer|distinct|exists:users,id',

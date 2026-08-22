@@ -591,7 +591,7 @@
                         <label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Date</label>
                         <div class="date-entry">
                             <input type="text" id="walkInDate" name="date" value="{{ now()->toDateString() }}" class="theme-field px-3 py-2.5" inputmode="numeric" pattern="\d{4}-\d{2}-\d{2}" placeholder="YYYY-MM-DD" required>
-                            <input type="date" min="{{ now()->toDateString() }}" value="{{ now()->toDateString() }}" class="theme-field date-picker-button px-2 py-2.5" aria-label="Pick walk-in date" data-date-picker-for="walkInDate">
+                            <input type="date" value="{{ now()->toDateString() }}" class="theme-field date-picker-button px-2 py-2.5" aria-label="Pick walk-in date" data-date-picker-for="walkInDate">
                         </div>
                     </div>
                     <div>
@@ -1985,7 +1985,7 @@ document.getElementById('storeConsentForm')?.addEventListener('submit', async ev
         if (!choice) { document.getElementById('storeConsentHint').textContent = 'Please answer every medical and skin history question.'; return; }
         intakeDetails[key] = choice.value === '1';
     }
-    if (!intakeDetails.date_of_birth || !intakeDetails.emergency_contact) { document.getElementById('storeConsentHint').textContent = 'Date of birth and emergency contact are required.'; return; }
+    if (!intakeDetails.emergency_contact) { document.getElementById('storeConsentHint').textContent = 'Date of birth and emergency contact are required.'; return; }
     } else if (requirement.form_key === 'glutathione-treatment-consent') {
         const form = document.querySelector('[data-consent-form="glutathione-treatment-consent"]');
         const data = new FormData(document.getElementById('storeConsentForm'));
@@ -2003,11 +2003,11 @@ document.getElementById('storeConsentForm')?.addEventListener('submit', async ev
             photo_consent_marketing: data.has('photo_consent_marketing'),
             printed_name: document.getElementById('glutathionePrintedName').value.trim(),
         };
-        if (!clientInformation.full_name || !clientInformation.contact_number || !intakeDetails.date_of_birth || !intakeDetails.printed_name) {
-            document.getElementById('storeConsentHint').textContent = 'Please complete all required Glutathione consent fields.';
-            form?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            return;
-        }
+        if (!clientInformation.full_name || !clientInformation.contact_number || !intakeDetails.printed_name) {
+    document.getElementById('storeConsentHint').textContent = 'Please complete all required Glutathione consent fields.';
+    form?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+}
     } else if (requirement.form_key === 'lash-extensions-consent') {
         clientInformation = { full_name: document.getElementById('lashClientName').value.trim(), contact_number: appointmentRecords[id]?.contact_number || '', email: appointmentRecords[id]?.email || null };
         intakeDetails = { acknowledged: document.getElementById('lashAcknowledged').checked, staff_signature: document.getElementById('lashStaffSignature').value.trim(), signed_date: new Date().toISOString().slice(0, 10) };
@@ -2019,7 +2019,7 @@ document.getElementById('storeConsentForm')?.addEventListener('submit', async ev
         const data = new FormData(document.getElementById('storeConsentForm'));
         clientInformation = { full_name: document.getElementById('laserClientName').value.trim(), contact_number: document.getElementById('laserContact').value.trim(), email: data.get('laser_email') || null };
         intakeDetails = { age: data.get('laser_age'), date_of_birth: data.get('laser_birthdate'), address: data.get('laser_address'), emergency_contact: data.get('laser_emergency_contact'), treatment_types: data.getAll('laser_treatment_types[]'), treatment_other: data.get('laser_treatment_other') || '', health_conditions: data.getAll('laser_health_conditions[]'), health_other: data.get('laser_health_other') || '', acknowledged: document.getElementById('laserAcknowledged').checked, therapist_signature: document.getElementById('laserTherapistSignature').value.trim(), signed_date: new Date().toISOString().slice(0,10) };
-        if (!clientInformation.full_name || !clientInformation.contact_number || !intakeDetails.age || !intakeDetails.date_of_birth || !intakeDetails.address || !intakeDetails.emergency_contact || !intakeDetails.acknowledged || !intakeDetails.therapist_signature || (!intakeDetails.treatment_types.length && !intakeDetails.treatment_other)) { document.getElementById('storeConsentHint').textContent = 'Please complete all required laser consent fields and select a treatment type.'; return; }
+        if (!clientInformation.full_name || !clientInformation.contact_number || !intakeDetails.age || !intakeDetails.address || !intakeDetails.emergency_contact || !intakeDetails.acknowledged || !intakeDetails.therapist_signature || (!intakeDetails.treatment_types.length && !intakeDetails.treatment_other)) { document.getElementById('storeConsentHint').textContent = 'Please complete all required laser consent fields and select a treatment type.'; return; }
     } else if (requirement.form_key === 'lash-lift-brow-lamination-consent') {
         clientInformation = { full_name: document.getElementById('lashLiftClientName').value.trim(), contact_number: appointmentRecords[id]?.contact_number || '', email: appointmentRecords[id]?.email || null };
         intakeDetails = { acknowledged: document.getElementById('lashLiftAcknowledged').checked, staff_signature: document.getElementById('lashLiftStaffSignature').value.trim(), signed_date: new Date().toISOString().slice(0,10) };
@@ -2028,7 +2028,7 @@ document.getElementById('storeConsentForm')?.addEventListener('submit', async ev
         const data = new FormData(document.getElementById('storeConsentForm'));
         clientInformation = { full_name: document.getElementById('massageClientName').value.trim(), contact_number: document.getElementById('massageContact').value.trim(), email: data.get('massage_email') || null };
         intakeDetails = { age:data.get('massage_age'), date_of_birth:data.get('massage_birthdate'), address:data.get('massage_address'), emergency_contact:data.get('massage_emergency_name'), emergency_relationship:data.get('massage_emergency_relationship'), emergency_contact_number:data.get('massage_emergency_number'), health_conditions:data.getAll('massage_health_conditions[]'), health_other:data.get('massage_health_other')||'', optional_consents:data.getAll('massage_optional_consents[]'), acknowledged:document.getElementById('massageAcknowledged').checked, therapist_signature:document.getElementById('massageTherapistSignature').value.trim(), signed_date:new Date().toISOString().slice(0,10) };
-        if (!clientInformation.full_name || !clientInformation.contact_number || !intakeDetails.age || !intakeDetails.date_of_birth || !intakeDetails.address || !intakeDetails.emergency_contact || !intakeDetails.emergency_relationship || !intakeDetails.emergency_contact_number || !intakeDetails.acknowledged || !intakeDetails.therapist_signature) { document.getElementById('storeConsentHint').textContent='Please complete all required massage waiver fields.'; return; }
+        if (!clientInformation.full_name || !clientInformation.contact_number || !intakeDetails.age || !intakeDetails.address || !intakeDetails.emergency_contact || !intakeDetails.emergency_relationship || !intakeDetails.emergency_contact_number || !intakeDetails.acknowledged || !intakeDetails.therapist_signature) { document.getElementById('storeConsentHint').textContent='Please complete all required massage waiver fields.'; return; }
     } else if (requirement.form_key === 'nail-services-consent') {
         clientInformation = { full_name:document.getElementById('nailClientName').value.trim(), contact_number:appointmentRecords[id]?.contact_number || '', email:appointmentRecords[id]?.email || null };
         intakeDetails = { acknowledged:document.getElementById('nailAcknowledged').checked, staff_signature:document.getElementById('nailStaffSignature').value.trim(), signed_date:new Date().toISOString().slice(0,10) };
