@@ -220,7 +220,7 @@
         </div>
 
         <div class="mt-4 flex gap-2 overflow-x-auto pb-1">
-            @foreach(['today' => 'Today', 'pending' => 'Pending', 'confirmed' => 'Confirmed', 'attention' => 'Needs attention', 'completed' => 'Completed', 'all' => 'All'] as $key => $label)
+            @foreach(['today' => 'Today', 'pending' => 'Pending', 'completed' => 'Completed', 'all' => 'All'] as $key => $label)
             <a href="{{ route('appointments.index', ['workflow' => $key]) }}" class="workflow-tab {{ $workflow === $key ? 'workflow-tab-active' : '' }} shrink-0 rounded-xl px-3 py-2 text-xs font-semibold">{{ $label }} <span class="ml-1 opacity-75">{{ $workflowCounts[$key] }}</span></a>
             @endforeach
         </div>
@@ -356,6 +356,13 @@
                                class="muted-button rounded-xl px-3 py-2 text-xs font-semibold transition">
                                 Receipt
                             </a>
+                            @if(($consentRecords[$appointment->id] ?? collect())->isNotEmpty())
+                            <button type="button"
+                                    class="consent-btn muted-button rounded-xl px-3 py-2 text-xs font-semibold transition"
+                                    data-id="{{ $appointment->id }}">
+                                View consent
+                            </button>
+                            @endif
                             @endif
 
                         </div>
@@ -490,6 +497,13 @@
                    class="muted-button rounded-xl px-3 py-2.5 text-center text-xs font-semibold transition">
                     Receipt
                 </a>
+                @if(($consentRecords[$appointment->id] ?? collect())->isNotEmpty())
+                <button type="button"
+                        class="consent-btn muted-button rounded-xl px-3 py-2.5 text-center text-xs font-semibold transition"
+                        data-id="{{ $appointment->id }}">
+                    View consent
+                </button>
+                @endif
                 @endif
 
             </div>
@@ -842,7 +856,7 @@
                     </div>
                 </details>
 
-                <div>
+                <div id="editGuidedWorkflowSection">
                     <div class="mb-2 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                         <div><label class="block text-sm font-semibold text-[var(--ink)]">Guided service workflow</label><p class="mt-1 text-xs text-[var(--muted)]">Complete each step in order: assign staff, collect consent, then deliver the service.</p></div>
                         <div class="flex shrink-0 items-center gap-2">
@@ -866,7 +880,7 @@
                     <div id="editServiceAssignments" class="service-workspace space-y-3"></div>
                 </div>
 
-                <div>
+                <div id="editNotesSection">
                     <label class="mb-1.5 block text-xs font-semibold text-[var(--muted)]">Notes</label>
                     <textarea id="edit_notes" name="notes" rows="3" class="theme-field resize-none px-3 py-2.5"></textarea>
                 </div>
@@ -1924,6 +1938,14 @@ function updateStoreConsentRequirement() {
     document.getElementById('tcaClientName').value = requirement.participant_name || appointment?.full_name || '';
     document.getElementById('tcaContact').value = appointment?.contact_number || '';
     document.getElementById('waxingClientName').value = requirement.participant_name || appointment?.full_name || '';
+    document.getElementById('vampireClientName').value = requirement.participant_name || appointment?.full_name || '';
+    document.getElementById('vampireContact').value = appointment?.contact_number || '';
+    document.getElementById('vampireSignature').value = requirement.participant_name || appointment?.full_name || '';
+    document.getElementById('vampireAppointmentDate').value = appointment?.date || '';
+    const vampireProvider = document.getElementById('vampireProviderSignature');
+    vampireProvider.value = requirement.staff_name || '';
+    vampireProvider.readOnly = Boolean(requirement.staff_name);
+    vampireProvider.placeholder = requirement.staff_name ? '' : 'Enter provider name';
     const genericForm = document.querySelector(`[data-consent-form="${requirement.form_key}"][data-generic-consent-form="1"]`);
     if (genericForm) {
         genericForm.querySelector('[data-generic-client-name]').value = requirement.participant_name || appointment?.full_name || '';
@@ -2061,6 +2083,11 @@ document.getElementById('storeConsentForm')?.addEventListener('submit', async ev
         clientInformation={full_name:document.getElementById('waxingClientName').value.trim(),contact_number:appointmentRecords[id]?.contact_number||'',email:appointmentRecords[id]?.email||null};
         intakeDetails={acknowledged:document.getElementById('waxingAcknowledged').checked,staff_signature:document.getElementById('waxingStaffSignature').value.trim(),signed_date:new Date().toISOString().slice(0,10)};
         if(!clientInformation.full_name||!intakeDetails.acknowledged||!intakeDetails.staff_signature){document.getElementById('storeConsentHint').textContent='Client acknowledgement and staff signature are required.';return;}
+    } else if (requirement.form_key === 'vampire-facial') {
+        const data = new FormData(document.getElementById('storeConsentForm'));
+        clientInformation={full_name:document.getElementById('vampireClientName').value.trim(),contact_number:document.getElementById('vampireContact').value.trim(),email:appointmentRecords[id]?.email||null};
+        intakeDetails={date_of_birth:data.get('vampire_date_of_birth')||null,contraindications:data.getAll('vampire_contraindications[]'),other_condition:data.has('vampire_other_condition'),other_condition_details:data.get('vampire_other_condition_details')||'',aftercare_agreement:document.getElementById('vampireAftercareAgreement').checked,e_signature:document.getElementById('vampireSignature').value.trim(),appointment_date:data.get('vampire_appointment_date')||null,treatment_notes:data.get('vampire_treatment_notes')||'',provider_signature:document.getElementById('vampireProviderSignature').value.trim(),signed_date:new Date().toISOString().slice(0,10)};
+        if(!clientInformation.full_name||!clientInformation.contact_number||!intakeDetails.date_of_birth||!intakeDetails.appointment_date||!intakeDetails.aftercare_agreement||!intakeDetails.e_signature||!intakeDetails.provider_signature){document.getElementById('storeConsentHint').textContent='Please complete all required Vampire Facial consent fields, including date of birth.';return;}
     } else {
         const form = document.querySelector(`[data-consent-form="${requirement.form_key}"][data-generic-consent-form="1"]`);
         if (!form) { document.getElementById('storeConsentHint').textContent = 'This consent form is not available.'; return; }
@@ -2136,17 +2163,18 @@ function updateConsentViewRecord() {
             'laser-treatment-consent':'Laser Treatment Consent & Waiver Form', 'lash-lift-brow-lamination-consent':'Lash Lift & Brow Lamination Consent',
             'massage-waiver-health-declaration':'Massage Waiver & Health Declaration Form', 'nail-services-consent':'Nail Services Consent & Waiver',
             'sauna-consent-waiver':'Sauna Consent & Liability Waiver Form', 'tca-chemical-peel-consent':'TCA Chemical Peel Consent Form',
-            'waxing-consent':'Waxing Consent & Waiver'
+            'waxing-consent':'Waxing Consent & Waiver', 'vampire-facial':'Vampire Facial (PRP Microneedling) Consent'
         };
         document.getElementById('consentViewFormTitle').textContent = titles[record.form_key] || record.service;
         document.getElementById('consentViewFormClient').innerHTML = [['Full name',record.name],['Contact number',record.contact],['Email',record.email||'Not provided'],['Signed',record.signed_at],['Service / Form',record.service]].map(([k,v])=>`<div class="rounded-lg bg-white px-3 py-2"><dt class="text-xs font-semibold text-[var(--muted)]">${escapeHtml(k)}</dt><dd class="mt-1 font-semibold">${escapeHtml(v||'Not provided')}</dd></div>`).join('');
-        const labels = {date_of_birth:'Date of birth',age:'Age',address:'Address',emergency_contact:'Emergency contact',emergency_contact_number:'Emergency contact number',emergency_relationship:'Emergency relationship',health_conditions:'Health conditions',other_medical_conditions:'Other medical conditions',health_other:'Other health conditions',treatment_types:'Treatment types',treatment_areas:'Treatment areas',treatment_other:'Other treatment',health_disclosure:'Health disclosure',optional_consents:'Optional consents',session_minutes:'Recommended session minutes',photo_consent_medical:'Medical photo consent',photo_consent_marketing:'Marketing photo consent',printed_name:'Printed name',staff_signature:'Staff signature',therapist_signature:'Therapist signature',acknowledged:'Acknowledged',signed_date:'Date signed'};
+        const labels = {date_of_birth:'Date of birth',age:'Age',address:'Address',emergency_contact:'Emergency contact',emergency_contact_number:'Emergency contact number',emergency_relationship:'Emergency relationship',health_conditions:'Health conditions',contraindications:'Contraindications',other_medical_conditions:'Other medical conditions',health_other:'Other health conditions',other_condition:'Other condition checked',other_condition_details:'Other condition details',treatment_types:'Treatment types',treatment_areas:'Treatment areas',treatment_other:'Other treatment',treatment_notes:'Treatment notes',health_disclosure:'Health disclosure',optional_consents:'Optional consents',session_minutes:'Recommended session minutes',photo_consent_medical:'Medical photo consent',photo_consent_marketing:'Marketing photo consent',printed_name:'Printed name',staff_signature:'Staff signature',therapist_signature:'Therapist signature',provider_signature:'Provider signature',e_signature:'E-signature',aftercare_agreement:'Aftercare agreement',appointment_date:'Appointment date',acknowledged:'Acknowledged',signed_date:'Date signed'};
         const optionSets = {
             'glutathione-treatment-consent': { health_conditions:['pregnant_breastfeeding','asthma','kidney_disease','liver_disease','heart_condition','diabetes','allergies','taking_medications'] },
             'laser-treatment-consent': { treatment_types:['Diode Laser Hair Removal','Carbon Laser Facial','Skin Rejuvenation Laser'], health_conditions:['Pregnant / breastfeeding','High blood pressure','Diabetes','Skin disease or infection','Keloid or poor wound healing history','Taking photosensitizing medications','Recent sun exposure / tanning','Epilepsy or seizures','Allergies to skincare products'] },
             'massage-waiver-health-declaration': { health_conditions:['Pregnant','High blood pressure','Heart condition','Diabetes','Cancer or undergoing treatment','Recent surgery (last 6–12 months)','Skin allergies or skin disease','Varicose veins','Epilepsy or seizures','Back pain or chronic pain','Allergic to oils, lotions, or fragrances'], optional_consents:['Essential oils / aromatherapy','Deep tissue soreness understood','Additional recommended treatments'] },
             'sauna-consent-waiver': { health_conditions:['High blood pressure','Heart condition','Diabetes','Pregnancy','Asthma or breathing condition','Skin condition or open wounds','Fever or infection','Epilepsy / seizures','Low/high blood pressure episodes'] },
-            'tca-chemical-peel-consent': { treatment_areas:['Face','Underarms (UA)','Groin Area','Buttocks','Neck & Nape','Arms','Legs','Full Body'] }
+            'tca-chemical-peel-consent': { treatment_areas:['Face','Underarms (UA)','Groin Area','Buttocks','Neck & Nape','Arms','Legs','Full Body'] },
+            'vampire-facial': { contraindications:['Pregnancy or breastfeeding','Active skin infection (bacterial, viral, or fungal)','Active acne or rosacea flare-up','Blood disorders or bleeding tendency','Use of blood thinners (e.g., aspirin, warfarin, etc.)','History of keloid scarring','Autoimmune disease','Cancer or undergoing cancer treatment','Diabetes (uncontrolled)','Herpes simplex (active breakout)','Hepatitis, HIV, or other communicable diseases','Recent facial surgery or chemical peel (within the last 3 months)','Use of Accutane/isotretinoin (within the last 6 months)'] }
         };
         const friendlyOptions = {pregnant_breastfeeding:'Pregnant or breastfeeding',asthma:'Asthma',kidney_disease:'Kidney disease',liver_disease:'Liver disease',heart_condition:'Heart condition',diabetes:'Diabetes',allergies:'Allergies to medications or supplements',taking_medications:'Currently taking medications'};
         document.getElementById('consentViewFormDetails').innerHTML = Object.entries(record.intake_details).map(([key,value]) => {
@@ -2264,6 +2292,7 @@ function openEditAppointmentModal(id) {
     document.getElementById('workflowViewConsent').dataset.id = appointment.id;
     renderServiceAssignmentEditor(appointment);
     updateOperationalBanner(appointment);
+    updateCancelledEditState(appointment, true);
 
     const serviceSelect = document.getElementById('edit_service_id');
     const lockHint = document.getElementById('editServiceLockHint');
@@ -2283,9 +2312,21 @@ function openEditAppointmentModal(id) {
     document.getElementById('addServicePanel')?.classList.add('hidden');
     document.getElementById('editBookingDetails').open = false;
     updateEditServiceSummary();
+    updateCancelledEditState(appointment);
 
     modal.classList.remove('hidden');
     setBodyLock(true);
+}
+
+function updateCancelledEditState(appointment, resetFields = false) {
+    const cancelled = appointment.status === 'cancelled';
+    document.getElementById('editGuidedWorkflowSection')?.classList.toggle('hidden', cancelled);
+    document.getElementById('editNotesSection')?.classList.toggle('hidden', cancelled);
+    document.getElementById('editAppointmentSubmitBtn')?.classList.toggle('hidden', cancelled);
+    if (!cancelled && !resetFields) return;
+    document.getElementById('editBookingDetails')?.querySelectorAll('input, select, textarea, button').forEach(field => {
+        field.disabled = cancelled;
+    });
 }
 
 function updateOperationalBanner(appointment) {
@@ -2329,6 +2370,7 @@ async function updateAppointmentStatusFromManage(button, statusValue, loadingTex
         document.getElementById('edit_status').value = statusValue;
         renderServiceAssignmentEditor(appointment);
         updateOperationalBanner(appointment);
+        updateCancelledEditState(appointment);
         showToast(successMessage, 'success');
     } catch (error) {
         showToast(error.message || 'Unable to update appointment.');

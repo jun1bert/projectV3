@@ -3,12 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\Appointment;
+use App\Models\AppointmentParticipantService;
 use App\Models\ConsentForm;
 use App\Models\Client;
 use App\Models\ClientMembership;
 use App\Models\Invoice;
 use App\Models\InvoicePayment;
 use App\Models\MembershipPlan;
+use App\Models\ServicePackage;
 use App\Support\ServicePricing;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -265,10 +267,15 @@ class AppointmentPaymentController extends Controller
             $invoice->status = $invoice->amount_paid >= (float) $invoice->grand_total ? 'paid' : 'partially_paid';
             $invoice->save();
 
+            if ($invoice->status === 'paid') {
+                $this->completePaidAppointment($appointment);
+            }
+
             return response()->json([
                 'success' => true,
                 'invoice_id' => $invoice->id,
                 'status' => $invoice->status,
+                'appointment_status' => $appointment->fresh()->status,
                 'balance' => $invoice->balance,
             ]);
         });
@@ -385,5 +392,46 @@ class AppointmentPaymentController extends Controller
         }
 
         return true;
+    }
+
+    private function completePaidAppointment(Appointment $appointment): void
+    {
+        $appointment->refresh();
+
+        if ($appointment->status === 'completed') {
+            return;
+        }
+
+        AppointmentParticipantService::whereHas(
+            'participant',
+            fn ($query) => $query->where('appointment_id', $appointment->id)
+        )
+            ->whereIn('status', ['scheduled', 'in_progress', 'not_completed'])
+            ->update([
+                'status' => 'completed',
+                'completed_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+        $oldStatus = $appointment->status;
+        $appointment->forceFill(['status' => 'completed'])->save();
+        $this->handlePackageSessionCompletion($appointment, $oldStatus);
+    }
+
+    private function handlePackageSessionCompletion(Appointment $appointment, string $oldStatus): void
+    {
+        if (! $appointment->service_package_id || $oldStatus === 'completed' || $appointment->package_session_consumed) {
+            return;
+        }
+
+        $package = ServicePackage::lockForUpdate()->findOrFail($appointment->service_package_id);
+        if ($package->remaining_sessions < 1) {
+            return;
+        }
+
+        $package->increment('used_sessions');
+        $appointment->forceFill(['package_session_consumed' => true])->save();
+        $package->refresh();
+        $package->update(['status' => $package->remaining_sessions === 0 ? 'completed' : 'active']);
     }
 }

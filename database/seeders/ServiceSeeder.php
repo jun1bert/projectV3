@@ -1733,7 +1733,7 @@ class ServiceSeeder extends Seeder
               'requires_consent' => true,
             ),
             array (
-              'category' => 'Facial Services',
+              'category' => 'Warts Removal',
               'name' => 'Warts Removal',
               'price' => 500.0,
               'duration' => NULL,

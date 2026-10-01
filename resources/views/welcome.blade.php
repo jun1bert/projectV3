@@ -105,6 +105,12 @@
         .service-luxe-card::before { content: ""; position: absolute; inset: 0 0 auto; height: 4px; background: linear-gradient(90deg, #8f7545, #e2c781 48%, #9d7d3e); }
         .service-luxe-card::after { content: ""; position: absolute; z-index: -1; width: 9rem; height: 9rem; right: -4rem; bottom: -5rem; border-radius: 999px; background: radial-gradient(circle, rgba(212,175,92,.20), transparent 68%); }
         .service-luxe-card:hover { transform: translateY(-4px); border-color: rgba(164,141,120,.48); box-shadow: 0 24px 62px rgba(77,64,55,.15); }
+        .service-description {
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 6;
+            overflow: hidden;
+        }
         .service-gold-text { color: #765823; }
         .service-gold-link { color: #765823; text-decoration-color: rgba(118,88,35,.35); }
         .service-gold-link:hover { color: #4f3916; }
@@ -520,7 +526,7 @@
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+                    <div class="grid grid-cols-1 items-start gap-4 md:grid-cols-2 lg:grid-cols-3">
                         @foreach($categoryServices as $service)
                             <article class="service-luxe-card warm-panel flex min-h-[210px] flex-col rounded-2xl p-6 pt-7">
                                 <div class="flex items-start justify-between gap-4">
@@ -537,7 +543,7 @@
                                     @endif
                                 </div>
                                 @if($service->description)
-                                    <p class="mt-3 text-sm leading-relaxed text-[var(--muted)]">{{ $service->description }}</p>
+                                    <p class="service-description mt-3 text-sm leading-relaxed text-[var(--muted)]">{{ $service->description }}</p>
                                 @endif
                                 <a href="#book"
                                    data-book-service="{{ $service->id }}"

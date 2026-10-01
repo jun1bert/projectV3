@@ -116,4 +116,10 @@ return [
         'view' => 'components.consent-forms.waxing-consent',
         'terms' => 'I understand that waxing may cause temporary redness, irritation, sensitivity, minor swelling, and possible ingrown hairs. I receive waxing services voluntarily, agree to follow all aftercare instructions, and release Martinis and Manicures and its staff from liability for reactions or skin issues before, during, or after the service, except in cases of negligence.',
     ],
+
+    'vampire-facial' => [
+        'name' => 'Vampire Facial (PRP Microneedling) Consent',
+        'view' => 'components.consent-forms.vampire-facial',
+        'terms' => 'I understand that Vampire Facial treatment using platelet-rich plasma (PRP) and microneedling is a cosmetic procedure intended to improve skin tone, texture, firmness, and overall appearance. I understand that the procedure uses a small amount of my own blood to prepare PRP, which may be applied topically after microneedling and/or used as part of the treatment according to the provider’s protocol. I understand that possible temporary effects include redness, swelling, tenderness, mild bruising, pinpoint bleeding, itching, dryness, temporary sensitivity, and temporary acne flare-ups. Possible risks include infection, allergic reaction, uneven results, scarring, and pigmentation changes. I understand that results vary, are not guaranteed, and may require multiple treatment sessions. I agree to disclose relevant medical conditions, medications, allergies, pregnancy or breastfeeding, blood or bleeding disorders, blood-thinning medications, autoimmune conditions, cancer or cancer treatment, uncontrolled diabetes, active herpes or other infections, recent facial surgery or chemical peels, recent isotretinoin (Accutane) use, and other relevant health concerns. I agree to follow all pre-care and aftercare instructions and voluntarily consent to treatment.',
+    ],
 ];

@@ -123,6 +123,8 @@ class AppointmentController extends Controller
             return app(CustomerBookingController::class)->index();
         }
 
+        $this->completePaidOpenAppointments();
+
         $calendarFrom = now()->startOfMonth()->startOfWeek(\Carbon\Carbon::SUNDAY)->toDateString();
         $calendarTo = now()->endOfMonth()->endOfWeek(\Carbon\Carbon::SATURDAY)->toDateString();
         $query = Appointment::query()->whereBetween('date', [$calendarFrom, $calendarTo]);
@@ -147,6 +149,29 @@ class AppointmentController extends Controller
         }
 
         return view('dashboard', compact('appointments'));
+    }
+
+    private function completePaidOpenAppointments(): void
+    {
+        $appointments = Appointment::query()
+            ->whereIn('status', ['confirmed', 'in_progress'])
+            ->whereHas('invoice', fn ($invoice) => $invoice->where('status', 'paid'))
+            ->get();
+
+        foreach ($appointments as $appointment) {
+            AppointmentParticipantService::whereHas(
+                'participant',
+                fn ($query) => $query->where('appointment_id', $appointment->id)
+            )
+                ->whereIn('status', ['scheduled', 'in_progress', 'not_completed'])
+                ->update([
+                    'status' => 'completed',
+                    'completed_at' => now(),
+                    'updated_at' => now(),
+                ]);
+
+            $appointment->forceFill(['status' => 'completed'])->save();
+        }
     }
 
     /*
