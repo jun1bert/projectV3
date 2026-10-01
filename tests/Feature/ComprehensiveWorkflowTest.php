@@ -36,7 +36,7 @@ function comprehensiveAppointment(Service $service, string $status = 'confirmed'
 
 it('renders every configured consent form and keeps its registry complete', function () {
     $forms = config('consent-forms');
-    expect($forms)->toHaveCount(23);
+    expect($forms)->toHaveCount(24);
 
     foreach ($forms as $key => $form) {
         expect($form)->toHaveKeys(['name', 'view', 'terms'])
