@@ -13,8 +13,8 @@
         </div>
 
         <div>
-            <label class="block font-semibold">Date of Birth:</label>
-            <input id="cherryLipsDob" type="date" name="date_of_birth" class="theme-field mt-1 px-3 py-2">
+            <label for="cherryLipsDob" class="block font-semibold">Date of Birth <span class="text-sm font-normal">(YYYY-MM-DD)</span></label>
+            <input id="cherryLipsDob" type="text" name="date_of_birth" pattern="[0-9]{4}-[0-9]{2}-[0-9]{2}" title="Enter the date as YYYY-MM-DD" placeholder="YYYY-MM-DD" autocomplete="bday" class="theme-field mt-1 px-3 py-2">
         </div>
 
         <div>
@@ -121,19 +121,16 @@
     {{-- Signature --}}
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6 border-t pt-6">
         <div>
-            <label class="block font-semibold">Client Signature:</label>
-            <p class="mt-1 text-sm text-gray-600">Sign using the signature pad below.</p>
-        </div>
-
-        <div>
             <label class="block font-semibold">Date:</label>
             <input type="date" name="signature_date" value="{{ now()->toDateString() }}" class="theme-field mt-1 px-3 py-2" readonly>
         </div>
 
-        <div class="md:col-span-2">
+        <div>
             <label class="block font-semibold">Printed Name:</label>
             <input id="cherryLipsPrintedName" type="text" name="printed_name" class="theme-field mt-1 px-3 py-2" required>
         </div>
     </div>
+
+    <div id="cherryLipsSigningArea"></div>
 
 </section>

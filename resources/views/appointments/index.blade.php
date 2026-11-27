@@ -924,12 +924,16 @@
                     @foreach(config('consent-forms') as $consentForm)
                         @include($consentForm['view'])
                     @endforeach
-                    <div class="mt-4"><p class="text-xs font-semibold text-[var(--ink)]">Consent &amp; acknowledgement</p><div class="mt-2 rounded-xl bg-white p-3"><p id="storeConsentServices" class="text-xs font-semibold text-[var(--desert-rock)]"></p><p id="storeConsentTerms" class="mt-2 max-h-48 overflow-y-auto whitespace-pre-line text-sm leading-relaxed text-[var(--ink)]"></p></div></div>
-                    <label class="mt-3 flex items-start gap-2 rounded-xl border border-[rgba(164,141,120,.18)] bg-white/70 p-3 text-xs font-medium text-[var(--ink)]"><input id="storeConsentAccepted" type="checkbox" class="mt-0.5 h-4 w-4 accent-[var(--desert-rock)]"> <span>The client confirms that they have read, understood, and accepted these terms.</span></label>
-                    <div class="mt-4 flex items-center gap-2"><span class="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--desert-rock)] text-[10px] font-bold text-white">3</span><p class="text-xs font-semibold text-[var(--ink)]">Ask the client to sign below</p></div>
-                    <div class="mt-2 rounded-xl border border-[rgba(164,141,120,.22)] bg-white p-2"><canvas id="storeConsentCanvas" class="h-36 w-full touch-none rounded-lg bg-white"></canvas></div>
-                    <input type="hidden" id="storeConsentSignature">
-                    <div class="mt-2 flex justify-between gap-3"><p id="storeConsentHint" class="text-xs text-amber-700"></p><button type="button" onclick="clearStoreConsentSignature()" class="text-xs font-semibold text-[var(--desert-rock)]">Clear signature</button></div>
+                    <div id="storeConsentDefaultSigningArea">
+                        <div id="storeConsentSigningControls">
+                            <div class="mt-4"><p class="text-xs font-semibold text-[var(--ink)]">Consent &amp; acknowledgement</p><div class="mt-2 rounded-xl bg-white p-3"><p id="storeConsentServices" class="text-xs font-semibold text-[var(--desert-rock)]"></p><p id="storeConsentTerms" class="mt-2 max-h-48 overflow-y-auto whitespace-pre-line text-sm leading-relaxed text-[var(--ink)]"></p></div></div>
+                            <label class="mt-3 flex items-start gap-2 rounded-xl border border-[rgba(164,141,120,.18)] bg-white/70 p-3 text-xs font-medium text-[var(--ink)]"><input id="storeConsentAccepted" type="checkbox" class="mt-0.5 h-4 w-4 accent-[var(--desert-rock)]"> <span>The client confirms that they have read, understood, and accepted these terms.</span></label>
+                            <div class="mt-4 flex items-center gap-2"><span class="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--desert-rock)] text-[10px] font-bold text-white">3</span><p class="text-xs font-semibold text-[var(--ink)]">Ask the client to sign below</p></div>
+                            <div class="mt-2 rounded-xl border border-[rgba(164,141,120,.22)] bg-white p-2"><canvas id="storeConsentCanvas" class="h-36 w-full touch-none rounded-lg bg-white"></canvas></div>
+                            <input type="hidden" id="storeConsentSignature">
+                            <div class="mt-2 flex justify-between gap-3"><p id="storeConsentHint" class="text-xs text-amber-700"></p><button type="button" onclick="clearStoreConsentSignature()" class="text-xs font-semibold text-[var(--desert-rock)]">Clear signature</button></div>
+                        </div>
+                    </div>
                 </div>
                 <div class="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                     <button type="button" onclick="closeStoreConsent()" class="muted-button rounded-xl px-4 py-3 text-sm font-semibold">Cancel</button>
@@ -1967,7 +1971,13 @@ function updateStoreConsentRequirement() {
         }
     });
     document.getElementById('storeConsentAccepted').checked = false;
+    const signingArea = document.getElementById(requirement.form_key === 'cherry-lips-rejuvenation-lip-booster'
+        ? 'cherryLipsSigningArea'
+        : 'storeConsentDefaultSigningArea');
+    const signingControls = document.getElementById('storeConsentSigningControls');
+    if (signingControls.parentElement !== signingArea) signingArea.append(signingControls);
     clearStoreConsentSignature();
+    if (!document.getElementById('storeConsentModal').classList.contains('hidden')) resizeStoreConsentCanvas();
 }
 document.getElementById('storeConsentRequirement')?.addEventListener('change', updateStoreConsentRequirement);
 
