@@ -1926,6 +1926,9 @@ function updateStoreConsentRequirement() {
     document.getElementById('glutathioneClientName').value = requirement.participant_name || appointment?.full_name || '';
     document.getElementById('glutathioneContact').value = appointment?.contact_number || '';
     document.getElementById('glutathionePrintedName').value = requirement.participant_name || appointment?.full_name || '';
+    document.getElementById('cherryLipsClientName').value = requirement.participant_name || appointment?.full_name || '';
+    document.getElementById('cherryLipsContact').value = appointment?.contact_number || '';
+    document.getElementById('cherryLipsPrintedName').value = requirement.participant_name || appointment?.full_name || '';
     document.getElementById('lashClientName').value = requirement.participant_name || appointment?.full_name || '';
     document.getElementById('laserClientName').value = requirement.participant_name || appointment?.full_name || '';
     document.getElementById('laserContact').value = appointment?.contact_number || '';
@@ -2022,28 +2025,30 @@ document.getElementById('storeConsentForm')?.addEventListener('submit', async ev
         if (!choice) { document.getElementById('storeConsentHint').textContent = 'Please answer every medical and skin history question.'; return; }
         intakeDetails[key] = choice.value === '1';
     }
-    } else if (requirement.form_key === 'glutathione-treatment-consent') {
-        const form = document.querySelector('[data-consent-form="glutathione-treatment-consent"]');
+    } else if (requirement.form_key === 'glutathione-treatment-consent' || requirement.form_key === 'cherry-lips-rejuvenation-lip-booster') {
+        const form = document.querySelector(`[data-consent-form="${requirement.form_key}"]`);
         const data = new FormData(document.getElementById('storeConsentForm'));
         const healthConditions = data.getAll('health_conditions[]');
         clientInformation = {
-            full_name: document.getElementById('glutathioneClientName').value.trim(),
-            contact_number: document.getElementById('glutathioneContact').value.trim(),
+            full_name: form.querySelector('[name="client_name"]').value.trim(),
+            contact_number: form.querySelector('[name="contact_no"]').value.trim(),
             email: null,
         };
         intakeDetails = {
-            date_of_birth: document.getElementById('glutathioneDob').value,
+            date_of_birth: form.querySelector('[name="date_of_birth"]').value,
             health_conditions: healthConditions,
             other_medical_conditions: data.get('other_medical_conditions') || '',
             photo_consent_medical: data.has('photo_consent_medical'),
             photo_consent_marketing: data.has('photo_consent_marketing'),
-            printed_name: document.getElementById('glutathionePrintedName').value.trim(),
+            printed_name: form.querySelector('[name="printed_name"]').value.trim(),
         };
         if (!clientInformation.full_name || !clientInformation.contact_number || !intakeDetails.printed_name) {
-    document.getElementById('storeConsentHint').textContent = 'Please complete all required Glutathione consent fields.';
-    form?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    return;
-}
+            document.getElementById('storeConsentHint').textContent = requirement.form_key === 'glutathione-treatment-consent'
+                ? 'Please complete all required Glutathione consent fields.'
+                : 'Please complete all required consent fields.';
+            form?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            return;
+        }
     } else if (requirement.form_key === 'lash-extensions-consent') {
         clientInformation = { full_name: document.getElementById('lashClientName').value.trim(), contact_number: appointmentRecords[id]?.contact_number || '', email: appointmentRecords[id]?.email || null };
         intakeDetails = { acknowledged: document.getElementById('lashAcknowledged').checked, staff_signature: document.getElementById('lashStaffSignature').value.trim(), signed_date: new Date().toISOString().slice(0, 10) };
@@ -2159,6 +2164,7 @@ function updateConsentViewRecord() {
     document.getElementById('consentViewFilledForm').classList.toggle('hidden', !filledForm);
     if (filledForm) {
         const titles = {
+            'cherry-lips-rejuvenation-lip-booster':'Cherry Lips Rejuvenation/Lip booster',
             'glutathione-treatment-consent':'Glutathione Treatment Consent & Waiver Form', 'lash-extensions-consent':'Lash Extensions Consent & Waiver',
             'laser-treatment-consent':'Laser Treatment Consent & Waiver Form', 'lash-lift-brow-lamination-consent':'Lash Lift & Brow Lamination Consent',
             'massage-waiver-health-declaration':'Massage Waiver & Health Declaration Form', 'nail-services-consent':'Nail Services Consent & Waiver',
@@ -2170,6 +2176,7 @@ function updateConsentViewRecord() {
         const labels = {date_of_birth:'Date of birth',age:'Age',address:'Address',emergency_contact:'Emergency contact',emergency_contact_number:'Emergency contact number',emergency_relationship:'Emergency relationship',health_conditions:'Health conditions',contraindications:'Contraindications',other_medical_conditions:'Other medical conditions',health_other:'Other health conditions',other_condition:'Other condition checked',other_condition_details:'Other condition details',treatment_types:'Treatment types',treatment_areas:'Treatment areas',treatment_other:'Other treatment',treatment_notes:'Treatment notes',health_disclosure:'Health disclosure',optional_consents:'Optional consents',session_minutes:'Recommended session minutes',photo_consent_medical:'Medical photo consent',photo_consent_marketing:'Marketing photo consent',printed_name:'Printed name',staff_signature:'Staff signature',therapist_signature:'Therapist signature',provider_signature:'Provider signature',e_signature:'E-signature',aftercare_agreement:'Aftercare agreement',appointment_date:'Appointment date',acknowledged:'Acknowledged',signed_date:'Date signed'};
         const optionSets = {
             'glutathione-treatment-consent': { health_conditions:['pregnant_breastfeeding','asthma','kidney_disease','liver_disease','heart_condition','diabetes','allergies','taking_medications'] },
+            'cherry-lips-rejuvenation-lip-booster': { health_conditions:['pregnant_breastfeeding','asthma','kidney_disease','liver_disease','heart_condition','diabetes','allergies','taking_medications'] },
             'laser-treatment-consent': { treatment_types:['Diode Laser Hair Removal','Carbon Laser Facial','Skin Rejuvenation Laser'], health_conditions:['Pregnant / breastfeeding','High blood pressure','Diabetes','Skin disease or infection','Keloid or poor wound healing history','Taking photosensitizing medications','Recent sun exposure / tanning','Epilepsy or seizures','Allergies to skincare products'] },
             'massage-waiver-health-declaration': { health_conditions:['Pregnant','High blood pressure','Heart condition','Diabetes','Cancer or undergoing treatment','Recent surgery (last 6–12 months)','Skin allergies or skin disease','Varicose veins','Epilepsy or seizures','Back pain or chronic pain','Allergic to oils, lotions, or fragrances'], optional_consents:['Essential oils / aromatherapy','Deep tissue soreness understood','Additional recommended treatments'] },
             'sauna-consent-waiver': { health_conditions:['High blood pressure','Heart condition','Diabetes','Pregnancy','Asthma or breathing condition','Skin condition or open wounds','Fever or infection','Epilepsy / seizures','Low/high blood pressure episodes'] },

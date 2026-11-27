@@ -36,6 +36,11 @@ return [
         'view' => 'components.consent-forms.glutathione-treatment-consent',
         'terms' => 'I voluntarily consent to receive Glutathione treatment. I understand the expected benefits, risks, possible side effects, and alternatives; that results vary; and that no outcome is guaranteed. I certify that I have disclosed all relevant medical conditions, medications, and allergies and agree to follow all aftercare instructions.',
     ],
+    'cherry-lips-rejuvenation-lip-booster' => [
+        'name' => 'Cherry Lips Rejuvenation/Lip booster',
+        'view' => 'components.consent-forms.cherry-lips-rejuvenation-lip-booster',
+        'terms' => 'I voluntarily consent to receive Glutathione treatment. I understand the expected benefits, risks, possible side effects, and alternatives; that results vary; and that no outcome is guaranteed. I certify that I have disclosed all relevant medical conditions, medications, and allergies and agree to follow all aftercare instructions.',
+    ],
     'head-scalp-spa-consent' => [
         'name' => 'Head & Scalp Spa Consent',
         'view' => 'components.consent-forms.head-scalp-spa-consent',
