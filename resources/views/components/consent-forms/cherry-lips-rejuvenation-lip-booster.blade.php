@@ -32,8 +32,7 @@
     <section class="mb-6">
         <h2 class="text-lg font-bold uppercase mb-2">Informed Consent</h2>
         <p class="text-sm leading-7 text-gray-700">
-            I voluntarily consent to receive Glutathione treatment. I understand that Glutathione is commonly used
-            for antioxidant support and skin brightening. The procedure, expected benefits, risks, and alternatives
+            I voluntarily consent to receive Lip Rejuvenation treatment. The procedure, expected benefits, risks, and alternatives
             have been explained to me, and I have had the opportunity to ask questions.
         </p>
     </section>
